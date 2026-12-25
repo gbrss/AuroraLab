@@ -253,7 +253,7 @@ jobs:
         with: { pattern: "paquetes-*", path: apk, merge-multiple: true }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          V=$(grep -oP 'versionDePrueba \?: "\K[^"]+' app/build.gradle.kts)
           mv apk/*.apk apk/AuroraLab-Android.apk
           (cd apk && sha256sum * > SHA256SUMS.txt)
           gh release create "v$V" apk/* --latest --title "AuroraLab $V" --notes-file docs/NOVEDADES.md --target "$GITHUB_SHA" || gh release upload "v$V" apk/* --clobber
