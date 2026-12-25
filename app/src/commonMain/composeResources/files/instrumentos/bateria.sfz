@@ -1,0 +1,102 @@
+// Batería y percusión, en el orden General MIDI
+// Virtuosity Drums, Versilian Studios, CC0 1.0
+// Palmas: Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=12.1 loop_mode=one_shot
+<region> key=36 sample=bateria.ogg hivel=84 offset=0 end=30868 volume=-4.6 seq_length=2 seq_position=1
+<region> key=36 sample=bateria.ogg hivel=84 offset=31893 end=62761 volume=-4.5 seq_length=2 seq_position=2
+<region> key=36 sample=bateria.ogg lovel=85 offset=63786 end=94654 volume=-4.1 seq_length=2 seq_position=1
+<region> key=36 sample=bateria.ogg lovel=85 offset=95679 end=126547 volume=-4.1 seq_length=2 seq_position=2
+<region> key=35 sample=bateria.ogg hivel=84 offset=0 end=30868 volume=-4.6 seq_length=2 seq_position=1 tune=-150
+<region> key=35 sample=bateria.ogg hivel=84 offset=31893 end=62761 volume=-4.5 seq_length=2 seq_position=2 tune=-150
+<region> key=35 sample=bateria.ogg lovel=85 offset=63786 end=94654 volume=-4.1 seq_length=2 seq_position=1 tune=-150
+<region> key=35 sample=bateria.ogg lovel=85 offset=95679 end=126547 volume=-4.1 seq_length=2 seq_position=2 tune=-150
+<region> key=38 sample=bateria.ogg hivel=50 offset=127572 end=149621 volume=-1.5 seq_length=2 seq_position=1
+<region> key=38 sample=bateria.ogg hivel=50 offset=150646 end=172695 volume=-0.8 seq_length=2 seq_position=2
+<region> key=38 sample=bateria.ogg lovel=51 hivel=96 offset=173720 end=195769 volume=-1.3 seq_length=2 seq_position=1
+<region> key=38 sample=bateria.ogg lovel=51 hivel=96 offset=196794 end=218843 volume=-0.5 seq_length=2 seq_position=2
+<region> key=38 sample=bateria.ogg lovel=97 offset=219868 end=241917 volume=-1.1 seq_length=2 seq_position=1
+<region> key=38 sample=bateria.ogg lovel=97 offset=242942 end=264991 volume=-0.1 seq_length=2 seq_position=2
+<region> key=40 sample=bateria.ogg offset=266016 end=290270 volume=-0.5 seq_length=2 seq_position=1
+<region> key=40 sample=bateria.ogg offset=291295 end=315549 volume=-0.2 seq_length=2 seq_position=2
+<region> key=37 sample=bateria.ogg offset=316574 end=332007 volume=-2.8 seq_length=2 seq_position=1
+<region> key=37 sample=bateria.ogg offset=333032 end=348465 volume=-3.2 seq_length=2 seq_position=2
+<region> key=42 sample=bateria.ogg hivel=80 offset=349490 end=367129 volume=-6.7 seq_length=2 seq_position=1 group=1 off_by=1
+<region> key=42 sample=bateria.ogg hivel=80 offset=368154 end=385793 volume=-7.0 seq_length=2 seq_position=2 group=1 off_by=1
+<region> key=42 sample=bateria.ogg lovel=81 offset=386818 end=404457 volume=-10.9 seq_length=2 seq_position=1 group=1 off_by=1
+<region> key=42 sample=bateria.ogg lovel=81 offset=405482 end=423121 volume=-9.6 seq_length=2 seq_position=2 group=1 off_by=1
+<region> key=44 sample=bateria.ogg offset=424146 end=439579 volume=-12.3 group=1 off_by=1
+<region> key=46 sample=bateria.ogg hivel=84 offset=440604 end=519983 volume=-8.1 group=1 off_by=1
+<region> key=46 sample=bateria.ogg lovel=85 offset=521008 end=600387 volume=-10.5 group=1 off_by=1
+<region> key=43 sample=bateria.ogg hivel=84 offset=601412 end=654331 volume=-3.6
+<region> key=43 sample=bateria.ogg lovel=85 offset=655356 end=708275 volume=-2.9
+<region> key=41 sample=bateria.ogg hivel=84 offset=601412 end=654331 volume=-3.6 tune=-300
+<region> key=41 sample=bateria.ogg lovel=85 offset=655356 end=708275 volume=-2.9 tune=-300
+<region> key=45 sample=bateria.ogg hivel=84 offset=601412 end=654331 volume=-3.6 tune=300
+<region> key=45 sample=bateria.ogg lovel=85 offset=655356 end=708275 volume=-2.9 tune=300
+<region> key=48 sample=bateria.ogg hivel=84 offset=709300 end=744579 volume=-1.4
+<region> key=48 sample=bateria.ogg lovel=85 offset=745604 end=780883 volume=-2.6
+<region> key=47 sample=bateria.ogg hivel=84 offset=709300 end=744579 volume=-1.4 tune=-200
+<region> key=47 sample=bateria.ogg lovel=85 offset=745604 end=780883 volume=-2.6 tune=-200
+<region> key=50 sample=bateria.ogg hivel=84 offset=709300 end=744579 volume=-1.4 tune=300
+<region> key=50 sample=bateria.ogg lovel=85 offset=745604 end=780883 volume=-2.6 tune=300
+<region> key=49 sample=bateria.ogg offset=781908 end=896567 volume=-8.9
+<region> key=57 sample=bateria.ogg offset=781908 end=896567 volume=-8.9 tune=200
+<region> key=55 sample=bateria.ogg offset=781908 end=896567 volume=-8.9 tune=500
+<region> key=52 sample=bateria.ogg offset=897592 end=976971 volume=-10.2
+<region> key=51 sample=bateria.ogg offset=977996 end=1057375 volume=-5.5 seq_length=2 seq_position=1
+<region> key=51 sample=bateria.ogg offset=1058400 end=1137779 volume=-7.9 seq_length=2 seq_position=2
+<region> key=59 sample=bateria.ogg offset=977996 end=1057375 volume=-5.5 seq_length=2 seq_position=1 tune=100
+<region> key=59 sample=bateria.ogg offset=1058400 end=1137779 volume=-7.9 seq_length=2 seq_position=2 tune=100
+<region> key=53 sample=bateria.ogg offset=1138804 end=1209363 volume=-13.7
+<region> key=39 sample=percusion.ogg offset=0 end=15433 volume=-1.0 seq_length=2 seq_position=1
+<region> key=39 sample=percusion.ogg offset=16458 end=31891 volume=0.2 seq_length=2 seq_position=2
+<region> key=54 sample=percusion.ogg offset=32916 end=50555 volume=-13.4 pan=30 seq_length=2 seq_position=1
+<region> key=54 sample=percusion.ogg offset=51580 end=69219 volume=-12.6 pan=30 seq_length=2 seq_position=2
+<region> key=56 sample=percusion.ogg hivel=84 offset=70244 end=92293 volume=-9.6 pan=15
+<region> key=56 sample=percusion.ogg lovel=85 offset=93318 end=115367 volume=-7.2 pan=15
+<region> key=58 sample=percusion.ogg offset=116392 end=164901 volume=-6.8 pan=-20
+<region> key=60 sample=percusion.ogg hivel=84 offset=165926 end=181359 volume=-4.9 pan=25 seq_length=2 seq_position=1
+<region> key=60 sample=percusion.ogg hivel=84 offset=182384 end=197817 volume=-4.1 pan=25 seq_length=2 seq_position=2
+<region> key=60 sample=percusion.ogg lovel=85 offset=198842 end=214275 volume=-5.0 pan=25 seq_length=2 seq_position=1
+<region> key=60 sample=percusion.ogg lovel=85 offset=215300 end=230733 volume=-5.1 pan=25 seq_length=2 seq_position=2
+<region> key=61 sample=percusion.ogg hivel=84 offset=231758 end=249397 volume=-7.0 pan=15 seq_length=2 seq_position=1
+<region> key=61 sample=percusion.ogg hivel=84 offset=250422 end=268061 volume=-7.4 pan=15 seq_length=2 seq_position=2
+<region> key=61 sample=percusion.ogg lovel=85 offset=269086 end=286725 volume=-6.1 pan=15 seq_length=2 seq_position=1
+<region> key=61 sample=percusion.ogg lovel=85 offset=287750 end=305389 volume=-6.1 pan=15 seq_length=2 seq_position=2
+<region> key=62 sample=percusion.ogg offset=306414 end=324053 volume=-7.9 pan=-10 seq_length=2 seq_position=1
+<region> key=62 sample=percusion.ogg offset=325078 end=342717 volume=-4.0 pan=-10 seq_length=2 seq_position=2
+<region> key=63 sample=percusion.ogg hivel=84 offset=343742 end=374610 volume=-8.5 pan=-15 seq_length=2 seq_position=1
+<region> key=63 sample=percusion.ogg hivel=84 offset=375635 end=406503 volume=-6.7 pan=-15 seq_length=2 seq_position=2
+<region> key=63 sample=percusion.ogg lovel=85 offset=407528 end=438396 volume=-7.9 pan=-15 seq_length=2 seq_position=1
+<region> key=63 sample=percusion.ogg lovel=85 offset=439421 end=470289 volume=-7.7 pan=-15 seq_length=2 seq_position=2
+<region> key=64 sample=percusion.ogg hivel=84 offset=471314 end=502183 volume=-7.9 pan=-25 seq_length=2 seq_position=1
+<region> key=64 sample=percusion.ogg hivel=84 offset=503208 end=532313 volume=-6.5 pan=-25 seq_length=2 seq_position=2
+<region> key=64 sample=percusion.ogg lovel=85 offset=533338 end=568617 volume=-7.5 pan=-25 seq_length=2 seq_position=1
+<region> key=64 sample=percusion.ogg lovel=85 offset=569642 end=604921 volume=-4.9 pan=-25 seq_length=2 seq_position=2
+<region> key=65 sample=percusion.ogg hivel=84 offset=605946 end=642989 volume=-5.7 pan=20
+<region> key=65 sample=percusion.ogg lovel=85 offset=644014 end=681057 volume=-5.9 pan=20
+<region> key=66 sample=percusion.ogg hivel=84 offset=682082 end=721771 volume=-8.8 pan=5
+<region> key=66 sample=percusion.ogg lovel=85 offset=722796 end=762926 volume=-8.7 pan=5
+<region> key=67 sample=percusion.ogg offset=763951 end=794379 volume=-6.3 pan=-30
+<region> key=68 sample=percusion.ogg offset=795404 end=826272 volume=-10.0 pan=-30
+<region> key=69 sample=percusion.ogg offset=827297 end=840526 volume=-15.0 pan=35 seq_length=2 seq_position=1
+<region> key=69 sample=percusion.ogg offset=841551 end=854780 volume=-15.0 pan=35 seq_length=2 seq_position=2
+<region> key=70 sample=percusion.ogg offset=855805 end=869034 volume=-15.0 pan=-35 seq_length=3 seq_position=1
+<region> key=70 sample=percusion.ogg offset=870059 end=883288 volume=-15.7 pan=-35 seq_length=3 seq_position=2
+<region> key=70 sample=percusion.ogg offset=884313 end=897542 volume=-14.1 pan=-35 seq_length=3 seq_position=3
+<region> key=82 sample=percusion.ogg offset=855805 end=869034 volume=-15.0 pan=-35 seq_length=3 seq_position=1
+<region> key=82 sample=percusion.ogg offset=870059 end=883288 volume=-15.7 pan=-35 seq_length=3 seq_position=2
+<region> key=82 sample=percusion.ogg offset=884313 end=897542 volume=-14.1 pan=-35 seq_length=3 seq_position=3
+<region> key=71 sample=percusion.ogg offset=898567 end=916206 volume=-16.4 pan=10
+<region> key=72 sample=percusion.ogg offset=917231 end=970150 volume=-19.0 pan=10
+<region> key=73 sample=percusion.ogg offset=971175 end=986608 volume=-8.5 pan=25 seq_length=2 seq_position=1
+<region> key=73 sample=percusion.ogg offset=987633 end=1003066 volume=-9.3 pan=25 seq_length=2 seq_position=2
+<region> key=74 sample=percusion.ogg offset=1004091 end=1034959 volume=-10.6 pan=25
+<region> key=75 sample=percusion.ogg offset=1035984 end=1049213 volume=-3.2 pan=-20
+<region> key=76 sample=percusion.ogg offset=1050238 end=1063467 volume=-5.1 pan=-5
+<region> key=77 sample=percusion.ogg offset=1050238 end=1063467 volume=-5.1 pan=-5 tune=-400
+<region> key=78 sample=percusion.ogg offset=1064492 end=1078389 volume=-14.4 pan=15
+<region> key=79 sample=percusion.ogg offset=1064492 end=1078389 volume=-14.4 pan=15 tune=-500
+<region> key=80 sample=percusion.ogg offset=1079414 end=1092643 volume=-15.2 pan=-30
+<region> key=81 sample=percusion.ogg offset=1093668 end=1190687 volume=-13.5 pan=-30

@@ -1,0 +1,24 @@
+// Marimba
+// Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=5.1 sample=marimba.ogg
+<region> lokey=0 hikey=44 pitch_keycenter=41 lovel=1 hivel=88 offset=0 end=97019 volume=-5.1 pan=-40
+<region> lokey=0 hikey=44 pitch_keycenter=41 lovel=89 hivel=127 offset=99068 end=196087 tune=-1 volume=-0.4 pan=-40
+<region> lokey=45 hikey=51 pitch_keycenter=48 lovel=1 hivel=88 offset=198136 end=283563 tune=-3 volume=-5.4 pan=-31
+<region> lokey=45 hikey=51 pitch_keycenter=48 lovel=89 hivel=127 offset=285612 end=371039 tune=-4 volume=-1.2 pan=-31
+<region> lokey=52 hikey=57 pitch_keycenter=55 lovel=1 hivel=88 offset=373088 end=448308 tune=1 volume=-6.0 pan=-22
+<region> lokey=52 hikey=57 pitch_keycenter=55 lovel=89 hivel=127 offset=450357 end=525577 tune=2 volume=-2.8 pan=-22
+<region> lokey=58 hikey=62 pitch_keycenter=59 lovel=1 hivel=88 offset=527626 end=593859 tune=-2 volume=-4.0 pan=-13
+<region> lokey=58 hikey=62 pitch_keycenter=59 lovel=89 hivel=127 offset=595908 end=662141 tune=-2 volume=-4.4 pan=-13
+<region> lokey=63 hikey=68 pitch_keycenter=65 lovel=1 hivel=88 offset=664190 end=722510 tune=1 volume=-5.4 pan=-4
+<region> lokey=63 hikey=68 pitch_keycenter=65 lovel=89 hivel=127 offset=724559 end=782879 volume=-4.0 pan=-4
+<region> lokey=69 hikey=75 pitch_keycenter=72 lovel=1 hivel=88 offset=784928 end=836280 tune=-4 volume=-3.1 pan=4
+<region> lokey=69 hikey=75 pitch_keycenter=72 lovel=89 hivel=127 offset=838329 end=889681 tune=-5 volume=-1.2 pan=4
+<region> lokey=76 hikey=81 pitch_keycenter=79 lovel=1 hivel=88 offset=891730 end=936947 tune=2 volume=-2.9 pan=13
+<region> lokey=76 hikey=81 pitch_keycenter=79 lovel=89 hivel=127 offset=938996 end=984213 tune=2 volume=-1.8 pan=13
+<region> lokey=82 hikey=86 pitch_keycenter=83 lovel=1 hivel=88 offset=986262 end=1026076 volume=-3.8 pan=22
+<region> lokey=82 hikey=86 pitch_keycenter=83 lovel=89 hivel=127 offset=1028125 end=1067939 volume=-3.4 pan=22
+<region> lokey=87 hikey=92 pitch_keycenter=89 lovel=1 hivel=88 offset=1069988 end=1105045 tune=2 volume=-1.3 pan=31
+<region> lokey=87 hikey=92 pitch_keycenter=89 lovel=89 hivel=127 offset=1107094 end=1142151 tune=2 volume=-2.3 pan=31
+<region> lokey=93 hikey=127 pitch_keycenter=96 lovel=1 hivel=88 offset=1144200 end=1171541 tune=-1 volume=0.5 pan=40
+<region> lokey=93 hikey=127 pitch_keycenter=96 lovel=89 hivel=127 offset=1173590 end=1200049 tune=-2 volume=0.6 pan=40

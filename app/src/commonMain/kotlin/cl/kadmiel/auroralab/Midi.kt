@@ -126,7 +126,8 @@ object Midi {
         }
         if (compases > 512) { avisos += tr("Es muy larga: entran los primeros 512 compases"); compases = 512 }
 
-        val ganancia = min(1f, 1.12f - lista.size * .035f)
+        // Las baterías y bajos grabados tienen golpes altos: se deja espacio para que el limitador no los aplaste.
+        val ganancia = 1 - lista.size * .03f
         val cuentas = HashMap<String, Int>()
         val pistas = lista.mapIndexed { n, p ->
             var notas = convertidas[n].filter { it.inicio < compases * 16 }
@@ -135,9 +136,9 @@ object Midi {
             val (patrones, clips) = trocear(notas, compases, id)
             val nombre = tr(ins.nombre); val v = (cuentas[nombre] ?: 0) + 1; cuentas[nombre] = v
             Pista(n, ins.tipo, if (v > 1) "$nombre $v" else nombre, preset = ins.preset, patrones = patrones, actual = clips.firstOrNull()?.patron ?: "A1",
-                octava = if (ins.tipo == Tipo.PULSO) 36 else (notas.map { it.altura }.sorted()[notas.size / 2] - 10).coerceIn(12, 84) / 12 * 12, clips = clips
-            ).copy(formulas = Fabrica.preset(ins.tipo, ins.preset).formulas).con(Fabrica.preset(ins.tipo, ins.preset).todos() + mapOf(
-                Ca.VOLUMEN to (.75f * p.volumen / 100f * ganancia).coerceIn(0f, 1f), Ca.LADO to if (p.lado == 64) .5f else p.lado / 127f, Ca.ESPACIO to ins.espacio))
+                octava = if (p.canal == 9) 36 else (notas.map { it.altura }.sorted()[notas.size / 2] - 10).coerceIn(12, 84) / 12 * 12, clips = clips
+            ).copy(formulas = Fabrica.preset(ins.tipo, ins.preset).formulas, grabaciones = Fabrica.preset(ins.tipo, ins.preset).grabaciones).con(Fabrica.preset(ins.tipo, ins.preset).todos() + mapOf(
+                Ca.VOLUMEN to (.75f * p.volumen / 100f * ganancia).coerceIn(0f, 1f), Ca.LADO to if (p.lado == 64) .5f else p.lado / 127f, Ca.ESPACIO to ins.espacio) + if (ins.efecto > 0) EFECTOS[ins.efecto - 1].perillas.mapIndexed { k, q -> Ca.EFECTO + 1 + k to q.inicial }.toMap() + (Ca.EFECTO to ins.efecto / 100f) else emptyMap())
         }
         if (danado) avisos += tr("El archivo está incompleto: entró lo que se pudo leer")
         val nombre = Archivos.limpiar(archivo.substringBeforeLast('.').replace('_', ' '), 40).ifEmpty { titulo }.ifEmpty { tr("Importada") }
@@ -182,7 +183,7 @@ object Midi {
         var libre = 0
         p.pistas.forEach { q ->
             // Los canales se acaban en dieciséis: después se comparten.
-            val canal = if (q.tipo == Tipo.PULSO) 9 else (libre++ % 15).let { if (it >= 9) it + 1 else it }
+            val canal = if (q.tipo == Tipo.PULSO || q.grabaciones?.instrumento == "bateria") 9 else (libre++ % 15).let { if (it >= 9) it + 1 else it }
             val n = p.corrido(q); val ev = ArrayList<Triple<Int, Int, IntArray>>()
             for (k in n.indices step 4) {
                 val t = (n[k] * div / 4).roundToInt(); val f = max(t + 1, ((n[k] + n[k + 1]) * div / 4).roundToInt()); val a = n[k + 2].toInt()
@@ -190,7 +191,7 @@ object Midi {
             }
             trozo(ArrayList<Byte>().apply {
                 nombre(q.nombre)?.let { b(0, 0xFF, 3); v(it.size); addAll(it.toList()) }
-                b(0, 0xC0 or canal, when (q.tipo) { Tipo.ACIDA -> 38; Tipo.PULSO -> 0; Tipo.PRISMA -> 81; Tipo.VELO -> 89; Tipo.COBRE -> 4; Tipo.GIRO -> 16; Tipo.FIBRA -> 24; Tipo.MAREA -> 90; Tipo.PIXEL -> 80 })
+                b(0, 0xC0 or canal, when (q.tipo) { Tipo.ACIDA -> 38; Tipo.PULSO -> 0; Tipo.PRISMA -> 81; Tipo.VELO -> 89; Tipo.COBRE -> 4; Tipo.GIRO -> 16; Tipo.FIBRA -> 24; Tipo.MAREA -> 90; Tipo.PIXEL -> 80; Tipo.CINTA -> PROGRAMAS[q.grabaciones?.instrumento] ?: 0 })
                 b(0, 0xB0 or canal, 7, (q.valores[Ca.VOLUMEN] / .75f * 100).roundToInt().coerceIn(0, 127), 0, 0xB0 or canal, 10, (q.valores[Ca.LADO] * 127 + .01f).roundToInt().coerceIn(0, 127))
                 var antes = 0
                 ev.sortedWith(compareBy({ it.first }, { it.second })).forEach { (t, _, m) -> v(t - antes); b(*m); antes = t }
@@ -201,42 +202,35 @@ object Midi {
     }
     private fun nombre(t: String) = t.takeIf { it.isNotEmpty() }?.encodeToByteArray()
 
-    private class Instrumento(val tipo: Tipo, val nombre: String, val preset: String, val espacio: Float = .3f)
+    /** El programa General MIDI de cada instrumento de Cinta. */
+    private val PROGRAMAS = mapOf("piano" to 0, "electrico" to 4, "clavecin" to 6, "glock" to 9, "vibrafono" to 11, "marimba" to 12, "xilofono" to 13, "campanas" to 14, "organo" to 19, "armonica" to 22, "guitarra" to 25, "limpia" to 27, "contrabajo" to 32, "bajo" to 33, "violin" to 40, "chelos" to 42,
+        "tremolo" to 44, "pizzicato" to 45, "arpa" to 46, "timbales" to 47, "cuerdas" to 48, "trompeta" to 56, "trombon" to 57, "tuba" to 58, "corno" to 60, "bronces" to 61, "saxo" to 66, "oboe" to 68, "fagot" to 70, "clarinete" to 71, "flauta" to 73, "dulce" to 74, "ocarina" to 79, "copas" to 92, "kalimba" to 108)
+
+    private class Instrumento(val tipo: Tipo, val nombre: String, val preset: String, val espacio: Float = .3f, val efecto: Int = 0)
     private fun instrumento(p: Parte, notas: List<Nota>): Instrumento {
-        if (p.canal == 9) return Instrumento(Tipo.PULSO, "Batería", "Galpón", .15f)
-        val g = p.programa
-        if (g in 32..39) {
-            val acordes = notas.zipWithNext().count { (a, b) -> b.inicio - a.inicio < .1f }
-            return if (acordes * 20 < notas.size) Instrumento(Tipo.ACIDA, "Bajo", "Cuerda", 0f) else Instrumento(Tipo.PRISMA, "Bajo", "Púa", 0f)
-        }
-        return when (g) {
-            4, 5 -> Instrumento(Tipo.COBRE, "Teclas", "Vereda")
-            6 -> Instrumento(Tipo.FIBRA, "Teclas", "Clavecín")
-            7 -> Instrumento(Tipo.COBRE, "Teclas", "Clavija")
-            in 0..7 -> Instrumento(Tipo.PRISMA, "Teclas", "Tecla")
-            in 11..13 -> Instrumento(Tipo.COBRE, "Campanas", "Alerce")
-            in 8..15 -> Instrumento(Tipo.COBRE, "Campanas", "Campanario", .45f)
-            19 -> Instrumento(Tipo.GIRO, "Órgano", "Capilla", .5f)
-            in 16..23 -> Instrumento(Tipo.GIRO, "Órgano", if (g == 18) "Válvula" else "Domingo")
-            24 -> Instrumento(Tipo.FIBRA, "Guitarra", "Nailon")
-            28 -> Instrumento(Tipo.FIBRA, "Guitarra", "Apagada")
-            in 24..31 -> Instrumento(Tipo.FIBRA, "Guitarra", "Acero")
-            in 40..43 -> Instrumento(Tipo.FIBRA, "Cuerdas", "Violín", .45f)
-            45 -> Instrumento(Tipo.FIBRA, "Cuerdas", "Apagada", .45f)
-            46 -> Instrumento(Tipo.FIBRA, "Arpa", "Arpa", .45f)
-            47 -> Instrumento(Tipo.PRISMA, "Timbal", "Púa", .45f)
-            in 40..51 -> Instrumento(Tipo.PRISMA, "Cuerdas", "Cuerdas", .45f)
+        fun c(preset: String, espacio: Float = .3f, efecto: Int = 0) = Instrumento(Tipo.CINTA, preset, preset, espacio, efecto)
+        if (p.canal == 9) return c("Batería", .15f)
+        return when (val g = p.programa) {
+            in 0..3 -> c("Piano"); 4, 5 -> c("Piano eléctrico"); 6 -> c("Clavecín"); 7 -> Instrumento(Tipo.COBRE, "Teclas", "Clavija")
+            8, 9, 10, 112 -> c("Glockenspiel", .4f); 11, 114 -> c("Vibráfono", .4f); 12 -> c("Marimba"); 13, 115 -> c("Xilófono"); 14 -> c("Campanas", .45f); 15 -> c("Arpa", .4f)
+            in 16..18, 20, 21 -> Instrumento(Tipo.GIRO, "Órgano", if (g == 18) "Válvula" else "Domingo"); 19 -> c("Órgano de tubos", .5f); 22, 23 -> c("Armónica")
+            24, 25 -> c("Guitarra"); 26, 27, 28 -> c("Guitarra limpia"); in 29..31 -> c("Guitarra limpia", .25f, 17)
+            32 -> c("Contrabajo", .1f); in 33..37 -> c("Bajo", 0f)
+            38, 39 -> notas.zipWithNext().count { (a, b) -> b.inicio - a.inicio < .1f }.let { acordes -> if (acordes * 20 < notas.size) Instrumento(Tipo.ACIDA, "Bajo", "Cuerda", 0f) else Instrumento(Tipo.PRISMA, "Bajo", "Púa", 0f) }
+            40, 110 -> c("Violín", .45f); in 41..43 -> c("Violonchelos", .45f); 44 -> c("Trémolo", .45f); 45 -> c("Pizzicato", .45f); 46 -> c("Arpa", .45f); 47 -> c("Timbales", .45f)
+            48, 49 -> c("Cuerdas", .45f); 50, 51 -> Instrumento(Tipo.PRISMA, "Cuerdas", "Cuerdas", .45f)
             in 52..54 -> Instrumento(Tipo.VELO, "Voces", "Quena", .5f)
-            in 55..60 -> Instrumento(Tipo.COBRE, "Bronces", "Latón")
-            in 61..63 -> Instrumento(Tipo.PRISMA, "Bronces", "Bronce")
-            in 64..71 -> Instrumento(Tipo.PRISMA, "Cañas", "Caña")
-            in 72..79 -> Instrumento(Tipo.COBRE, "Flauta", "Quilla", .4f)
+            56, 59 -> c("Trompeta"); 57 -> c("Trombón"); 58 -> c("Tuba"); 60 -> c("Corno", .4f); 55, 61 -> c("Bronces"); 62, 63 -> Instrumento(Tipo.PRISMA, "Bronces", "Bronce")
+            in 64..67 -> c("Saxofón"); 68, 69, 111 -> c("Oboe", .4f); 70 -> c("Fagot", .4f); 71 -> c("Clarinete", .4f); 72, 73 -> c("Flauta", .4f); in 74..78 -> c("Flauta dulce", .4f); 79 -> c("Ocarina", .4f)
             80 -> Instrumento(Tipo.PIXEL, "Solista", "Consola")
             in 81..87 -> Instrumento(Tipo.MAREA, "Solista", "Faro")
             90, 95 -> Instrumento(Tipo.MAREA, "Colchón", "Bruma", .4f)
+            92 -> c("Copas", .5f)
             in 88..103 -> Instrumento(Tipo.VELO, "Colchón", "Austral", .5f)
             104 -> Instrumento(Tipo.FIBRA, "Púas", "Hojalata")
+            108 -> c("Kalimba", .4f)
             in 105..111 -> Instrumento(Tipo.FIBRA, "Púas", "Charango")
+            116, 117, 118 -> c("Timbales", .3f)
             else -> Instrumento(Tipo.COBRE, "Efecto", "Escarcha", .4f)
         }
     }

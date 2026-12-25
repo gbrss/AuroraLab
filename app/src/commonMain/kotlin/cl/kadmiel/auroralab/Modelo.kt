@@ -20,6 +20,8 @@ interface Motor {
     fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray)
     /** Las dos fórmulas de Píxel. Devuelve -1 si se entienden, o el lugar del error (más 1000 en la segunda). */
     fun formulas(pista: Int, una: String, otra: String): Int
+    /** Las grabaciones de Cinta o Pulso: la dirección de cada audio y [Zona.DATOS] números por zona. Puede tardar. */
+    fun zonas(pista: Int, audios: LongArray, datos: DoubleArray)
     fun tempo(v: Float)
     fun shuffle(v: Float, semicorcheas: Boolean)
     fun metronomo(activo: Boolean, volumen: Float)
@@ -62,6 +64,25 @@ interface Sistema {
     /** Ejecuta [escribir] en otro hilo y, si devuelve true, guarda o comparte lo que escribió. */
     fun entregar(nombre: String, compartir: Boolean, escribir: (salida: (ByteArray, Int) -> Unit) -> Boolean)
     fun motorAparte(frecuencia: Int): MotorAparte
+    val audios: Audios
+    fun leerBytes(nombre: String): ByteArray?
+    fun escribirBytes(nombre: String, b: ByteArray): Boolean
+    /** Un archivo que viene dentro de la app. */
+    fun recurso(nombre: String): ByteArray?
+    /** SHA-256 en hexadecimal. */
+    fun huella(b: ByteArray): String
+    /** Convierte a WAV lo que solo entiende el sistema, como AAC u Opus. Null si tampoco puede. */
+    fun traducir(b: ByteArray): ByteArray?
+    fun empaquetar(a: List<Archivo>): ByteArray
+    /** Lo que trae un ZIP, o null si no lo es. */
+    fun desempaquetar(b: ByteArray): List<Archivo>?
+    /** De a uno a la vez entre todos los hilos. */
+    fun <T> turno(f: () -> T): T
+    /** Hace [trabajo] en otro hilo, en el orden en que se pide, y después [luego] en el de la interfaz. */
+    fun enFondo(trabajo: () -> Unit, luego: () -> Unit)
+    /** Graba con el micrófono hasta [dejarDeGrabar]. [nivel] recibe, varias veces por segundo, el volumen y los segundos que van; [fin], un WAV, o null si no se pudo. Las dos llegan en el hilo de la interfaz. */
+    fun grabar(nivel: (Float, Float) -> Unit, fin: (ByteArray?) -> Unit)
+    fun dejarDeGrabar()
     fun importar()
     /** Nombres de las salidas de audio que se pueden elegir; vacío si no hay qué elegir. */
     val salidas: List<String>
@@ -92,6 +113,13 @@ val NOTAS_PULSO = listOf(36, 38, 39, 37, 42, 46, 45, 56)
 private const val TABLA_GM = "3233333700312164646566564544575446666666774477333336645455300"
 fun golpeDe(n: Int) = if (n in 27..87) TABLA_GM[n - 27] - '0' else n and 7
 
+/** En inglés y alemán las notas se nombran con letras. */
+private val NOTAS = mapOf(
+    "es" to "Do Do# Re Re# Mi Fa Fa# Sol Sol# La La# Si", "en" to "C C# D D# E F F# G G# A A# B", "fr" to "Do Do# Ré Ré# Mi Fa Fa# Sol Sol# La La# Si",
+    "pt" to "Dó Dó# Ré Ré# Mi Fá Fá# Sol Sol# Lá Lá# Si", "de" to "C C# D D# E F F# G G# A A# H", "ru" to "До До# Ре Ре# Ми Фа Фа# Соль Соль# Ля Ля# Си").mapValues { it.value.split(' ') }
+fun nombreNota(n: Int) = NOTAS.getValue(Idioma.codigo)[n % 12] + (n / 12 - 1)
+fun esNegra(n: Int) = n % 12 in setOf(1, 3, 6, 8, 10)
+
 object Ac { const val CORTE = 0; const val RESO = 1; const val ENV = 2; const val CAIDA = 3; const val ACENTO = 4; const val SAT = 5; const val AFINAR = 6; const val RITMO = 7; const val FONDO = 8; const val DESLIZAR = 9; const val ONDA = 10; const val VOLUMEN = 11 }
 object Pr { const val ONDA1 = 0; const val ONDA2 = 1; const val DESAFINAR = 2; const val MEZCLA = 3; const val CORTE = 4; const val RESO = 5; const val ENV = 6; const val ATAQUE = 7; const val CAIDA = 8; const val SOSTEN = 9; const val SOLTAR = 10; const val RITMO = 11; const val FONDO = 12; const val VOLUMEN = 13 }
 object Ve { const val ATAQUE = 16; const val SOLTAR = 17; const val VAIVEN = 18; const val ANCHURA = 19; const val BRILLO = 20; const val AIRE = 21; const val VOLUMEN = 22 }
@@ -100,6 +128,7 @@ object Gi { const val PERCUSION = 9; const val CAIDA = 10; const val CLIC = 11; 
 object Fi { const val PUA = 0; const val POSICION = 1; const val DURACION = 2; const val BRILLO = 3; const val RIGIDEZ = 4; const val CUERPO = 5; const val ARCO = 6; const val DESAFINAR = 7; const val SOLTAR = 8; const val VAIVEN = 9; const val ANCHURA = 10; const val VOLUMEN = 11 }
 object Mr { const val DENSIDAD = 0; const val LADOS = 1; const val ANCHURA = 2; const val SUB = 3; const val RUIDO = 4; const val CORTE = 5; const val RESO = 6; const val ENV = 7; const val ATAQUE = 8; const val CAIDA = 9; const val SOSTEN = 10; const val SOLTAR = 11; const val RITMO = 12; const val FONDO = 13; const val DESLIZAR = 14; const val VOLUMEN = 15 }
 object Px { const val A = 0; const val B = 1; const val C = 2; const val MEZCLA = 3; const val RESOLUCION = 4; const val MUESTREO = 5; const val BARRIDO = 6; const val BARRIDO_TIEMPO = 7; const val ARPEGIO = 8; const val ARPEGIO_RITMO = 9; const val ATAQUE = 10; const val CAIDA = 11; const val SOSTEN = 12; const val SOLTAR = 13; const val VOLUMEN = 14 }
+object Ci { const val AFINAR = 0; const val FINO = 1; const val INICIO = 2; const val DESLIZAR = 3; const val FILTRO = 4; const val CORTE = 5; const val RESO = 6; const val ENV = 7; const val ATAQUE = 8; const val CAIDA = 9; const val SOSTEN = 10; const val SOLTAR = 11; const val RITMO = 12; const val FONDO = 13; const val DESTINO = 14; const val TOQUE = 15; const val ANCHURA = 16; const val MODO = 17; const val VOLUMEN = 18 }
 object Ca { const val VOLUMEN = 96; const val LADO = 97; const val GRAVES = 98; const val MEDIOS = 99; const val AGUDOS = 100; const val ECO = 101; const val ESPACIO = 102; const val MUDO = 103; const val EFECTO = 104 }
 object Ma { const val VOLUMEN = 8; const val EFECTO = 9 }
 
@@ -109,6 +138,9 @@ val RELACIONES = listOf("0.25", "0.5", "1", "1.41", "2", "2.5", "3", "3.5", "4",
 class Conexion(val entra: List<Int>, val suena: Int)
 val CONEXIONES = listOf(Conexion(listOf(2, 4, 8, 0), 1), Conexion(listOf(2, 12, 0, 0), 1), Conexion(listOf(6, 0, 8, 0), 1), Conexion(listOf(2, 0, 8, 0), 5), Conexion(listOf(8, 8, 8, 0), 7), Conexion(listOf(0, 4, 8, 0), 3), Conexion(listOf(0, 0, 8, 0), 7), Conexion(listOf(0, 0, 0, 0), 15))
 val BARRAS = listOf("16", "5.3", "8", "4", "2.7", "2", "1.6", "1.3", "1")
+val FILTROS = listOf("Graves", "Banda", "Agudos")
+val DESTINOS = listOf("Altura", "Filtro", "Volumen")
+val MODOS = listOf("Normal", "Completa", "Una voz")
 private val ARPEGIOS = listOf("Apagado", "Octava", "Quinta", "Mayor", "Menor", "Mayor 7", "Menor 7", "Suspendido")
 
 enum class Tipo(val num: Int, val clave: String, val nombre: String, val bajada: String, val octava: Int, val params: List<Par>) {
@@ -137,7 +169,11 @@ enum class Tipo(val num: Int, val clave: String, val nombre: String, val bajada:
         Triple("ataque", "Ataque", .03f), Triple("caida", "Caída", .5f), Triple("sosten", "Sostén", .75f), Triple("soltar", "Soltar", .35f), Triple("vaiven_ritmo", "Ritmo", .3f), Triple("vaiven_fondo", "Fondo", 0f), Triple("deslizar", "Deslizar", 0f), Triple("volumen", "Volumen", .75f))),
     PIXEL(9, "pixel", "Píxel", "Fórmulas de 8 bits", 60, pares(
         Triple("a", "a", .5f), Triple("b", "b", .25f), Triple("c", "c", .5f), Triple("mezcla", "Mezcla", 0f), Triple("resolucion", "Resolución", 1f), Triple("muestreo", "Muestreo", 1f), Triple("barrido", "Barrido", .5f), Triple("barrido_tiempo", "Tiempo", .3f),
-        Triple("arpegio", "Arpegio", 0f), Triple("arpegio_ritmo", "Ritmo", .6f), Triple("ataque", "Ataque", 0f), Triple("caida", "Caída", .4f), Triple("sosten", "Sostén", .7f), Triple("soltar", "Soltar", .15f), Triple("volumen", "Volumen", .75f), centrados = setOf("barrido")));
+        Triple("arpegio", "Arpegio", 0f), Triple("arpegio_ritmo", "Ritmo", .6f), Triple("ataque", "Ataque", 0f), Triple("caida", "Caída", .4f), Triple("sosten", "Sostén", .7f), Triple("soltar", "Soltar", .15f), Triple("volumen", "Volumen", .75f), centrados = setOf("barrido"))),
+    CINTA(10, "cinta", "Cinta", "Sonidos grabados", 60, pares(
+        Triple("afinar", "Afinar", .5f), Triple("fino", "Fino", .5f), Triple("inicio", "Inicio", 0f), Triple("deslizar", "Deslizar", 0f), Triple("filtro", "Tipo", 0f), Triple("corte", "Corte", 1f), Triple("resonancia", "Resonancia", 0f), Triple("envolvente", "Envolvente", 0f),
+        Triple("ataque", "Ataque", 0f), Triple("caida", "Caída", .5f), Triple("sosten", "Sostén", 1f), Triple("soltar", "Soltar", .3f), Triple("vaiven_ritmo", "Ritmo", .5f), Triple("vaiven_fondo", "Fondo", 0f), Triple("vaiven_destino", "Destino", 0f),
+        Triple("toque", "Toque", .7f), Triple("anchura", "Anchura", .5f), Triple("modo", "Modo", 0f), Triple("volumen", "Volumen", .75f), centrados = setOf("afinar", "fino")));
 
     /** Lo que se lee en la pantalla al mover una perilla que avanza por pasos, o null si es continua. */
     fun lectura(i: Int, v: Float): String? = when {
@@ -145,6 +181,11 @@ enum class Tipo(val num: Int, val clave: String, val nombre: String, val bajada:
         this == COBRE && i == Co.CONEXION -> "${(v * 7).roundToInt() + 1}"
         this == PIXEL && i == Px.ARPEGIO -> tr(ARPEGIOS[(v * 7).roundToInt()])
         this == PIXEL && i < 3 -> "${(v * 255).roundToInt()}"
+        this == CINTA && i == Ci.AFINAR -> ((v - .5f) * 48).roundToInt().let { if (it > 0) "+$it" else if (it < 0) "−${-it}" else "0" }
+        this == CINTA && i == Ci.FINO -> ((v - .5f) * 200).roundToInt().let { if (it > 0) "+$it" else if (it < 0) "−${-it}" else "0" }
+        this == CINTA && i == Ci.FILTRO -> tr(FILTROS[(v * 2).roundToInt()])
+        this == CINTA && i == Ci.DESTINO -> tr(DESTINOS[(v * 2).roundToInt()])
+        this == CINTA && i == Ci.MODO -> tr(MODOS[(v * 2).roundToInt()])
         else -> null
     }
 }
@@ -221,7 +262,9 @@ data class Pista(
     val id: Int, val tipo: Tipo, val nombre: String = tipo.nombre, val valores: List<Float> = iniciales(tipo), val preset: String = Fabrica.de(tipo)[0].nombre,
     val patrones: Map<String, Patron> = emptyMap(), val actual: String = "A1", val octava: Int = tipo.octava, val clips: List<Clip> = emptyList(), val solo: Boolean = false,
     /** Solo en Píxel: lo que suena. */
-    val formulas: Pair<String, String>? = Fabrica.de(tipo)[0].formulas
+    val formulas: Pair<String, String>? = Fabrica.de(tipo)[0].formulas,
+    /** En Cinta, siempre. En Pulso, si algún golpe usa una grabación. */
+    val grabaciones: Grabaciones? = Fabrica.de(tipo)[0].grabaciones
 ) {
     val mudo get() = valores[Ca.MUDO] > .5f
     val patron get() = patrones[actual] ?: Patron()
@@ -283,7 +326,7 @@ data class Proyecto(
     }
 }
 
-data class Preset(val tipo: Tipo, val nombre: String, val valores: Map<Int, Float>, val formulas: Pair<String, String>? = null) {
+data class Preset(val tipo: Tipo, val nombre: String, val valores: Map<Int, Float>, val formulas: Pair<String, String>? = null, val grabaciones: Grabaciones? = null) {
     fun valor(p: Par) = valores[p.i] ?: p.inicial
     fun todos() = tipo.params.associate { it.i to valor(it) }
 }

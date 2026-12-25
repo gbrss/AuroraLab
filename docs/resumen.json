@@ -1,8 +1,8 @@
 {
-  "es": ["Sonido más limpio en todas las máquinas y efectos", "Los ecos y las salas ya no se cortan al terminar la nota"],
-  "en": ["Cleaner sound in every machine and effect", "Echoes and rooms no longer cut off when the note ends"],
-  "fr": ["Un son plus propre sur toutes les machines et tous les effets", "Les échos et les réverbérations ne se coupent plus à la fin de la note"],
-  "pt": ["Som mais limpo em todas as máquinas e efeitos", "Os ecos e as salas não se cortam mais quando a nota termina"],
-  "de": ["Alle Maschinen und Effekte klingen sauberer", "Echos und Räume brechen am Ende der Note nicht mehr ab"],
-  "ru": ["Более чистый звук всех машин и эффектов", "Эхо и реверберация больше не обрываются в конце ноты"]
+  "es": ["Cinta: un sampler con 36 instrumentos grabados de verdad", "Importa tus propios sonidos o grábalos con el micrófono", "Tus canciones MIDI suenan con los instrumentos nuevos"],
+  "en": ["Cinta: a sampler with 36 real recorded instruments", "Import your own sounds or record them with the microphone", "Your MIDI songs play with the new instruments"],
+  "fr": ["Cinta : un sampler avec 36 instruments réellement enregistrés", "Importe tes propres sons ou enregistre-les au micro", "Tes morceaux MIDI jouent avec les nouveaux instruments"],
+  "pt": ["Cinta: um sampler com 36 instrumentos gravados de verdade", "Importe seus próprios sons ou grave com o microfone", "Suas músicas MIDI tocam com os novos instrumentos"],
+  "de": ["Cinta: ein Sampler mit 36 echt aufgenommenen Instrumenten", "Importiere eigene Klänge oder nimm sie mit dem Mikrofon auf", "Deine MIDI-Songs spielen mit den neuen Instrumenten"],
+  "ru": ["Cinta: сэмплер с 36 живыми инструментами", "Импортируй свои звуки или запиши их с микрофона", "Твои MIDI-песни звучат новыми инструментами"]
 }

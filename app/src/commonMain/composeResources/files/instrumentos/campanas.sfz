@@ -1,0 +1,9 @@
+// Campanas tubulares
+// Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=4.6 sample=campanas.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=62 pitch_keycenter=60 offset=0 end=148039 loop_start=81855 loop_end=147975 loop_crossfade=0.25 aurora_caida=4.4 tune=7 volume=-2.5
+<region> lokey=63 hikey=66 pitch_keycenter=64 offset=150088 end=291457 loop_start=228956 loop_end=291393 loop_crossfade=0.25 aurora_caida=3.48 tune=7 volume=-4.9
+<region> lokey=67 hikey=70 pitch_keycenter=68 offset=293506 end=431510 loop_start=376541 loop_end=431446 loop_crossfade=0.25 aurora_caida=3.08 tune=7 volume=-2.9
+<region> lokey=71 hikey=74 pitch_keycenter=72 offset=433559 end=560479 loop_start=511275 loop_end=560415 loop_crossfade=0.25 aurora_caida=1.03 tune=7 volume=-3.0
+<region> lokey=75 hikey=127 pitch_keycenter=76 offset=562528 end=692918 loop_start=636295 loop_end=692854 loop_crossfade=0.25 aurora_caida=3.35 tune=7 volume=-3.5

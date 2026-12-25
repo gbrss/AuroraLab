@@ -1,0 +1,19 @@
+// Conjunto de cuerdas
+// VSCO 2 Community Edition, Versilian Studios, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=3.5 sample=cuerdas.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=30 pitch_keycenter=28 offset=0 end=95760 loop_start=27199 loop_end=95696 loop_crossfade=0.25 volume=-0.8
+<region> lokey=31 hikey=35 pitch_keycenter=33 offset=97809 end=218090 loop_start=145081 loop_end=218026 loop_crossfade=0.25 volume=-3.5
+<region> lokey=36 hikey=40 pitch_keycenter=38 offset=220139 end=309266 loop_start=243676 loop_end=309202 loop_crossfade=0.25 volume=-0.0
+<region> lokey=41 hikey=45 pitch_keycenter=43 offset=311315 end=403153 loop_start=371602 loop_end=403089 loop_crossfade=0.25 volume=-2.0
+<region> lokey=46 hikey=50 pitch_keycenter=48 offset=405202 end=527552 loop_start=432996 loop_end=527488 loop_crossfade=0.25 volume=-1.5
+<region> lokey=51 hikey=55 pitch_keycenter=53 offset=529601 end=619546 loop_start=580412 loop_end=619482 loop_crossfade=0.25 volume=-1.1
+<region> lokey=56 hikey=60 pitch_keycenter=58 offset=621595 end=710065 loop_start=646908 loop_end=710001 loop_crossfade=0.25 volume=-0.8
+<region> lokey=61 hikey=65 pitch_keycenter=63 offset=712114 end=811262 loop_start=764716 loop_end=811198 loop_crossfade=0.1 volume=-2.0
+<region> lokey=66 hikey=70 pitch_keycenter=68 offset=813311 end=920493 loop_start=901154 loop_end=920429 loop_crossfade=0.16 volume=-3.0
+<region> lokey=71 hikey=75 pitch_keycenter=73 offset=922542 end=1002263 loop_start=953520 loop_end=1002199 loop_crossfade=0.25 volume=-3.0
+<region> lokey=76 hikey=80 pitch_keycenter=78 offset=1004312 end=1090457 loop_start=1026812 loop_end=1090393 loop_crossfade=0.1 volume=-3.1
+<region> lokey=81 hikey=85 pitch_keycenter=83 offset=1092506 end=1176943 loop_start=1119219 loop_end=1176879 loop_crossfade=0.06 volume=-3.3
+<region> lokey=86 hikey=90 pitch_keycenter=88 offset=1178992 end=1281685 loop_start=1224919 loop_end=1281621 loop_crossfade=0.1 volume=-3.1
+<region> lokey=91 hikey=95 pitch_keycenter=93 offset=1283734 end=1362568 loop_start=1319926 loop_end=1362504 loop_crossfade=0.06 tune=-1 volume=-3.5
+<region> lokey=96 hikey=127 pitch_keycenter=98 offset=1364617 end=1461287 loop_start=1429563 loop_end=1461223 loop_crossfade=0.1 tune=5 volume=-4.2

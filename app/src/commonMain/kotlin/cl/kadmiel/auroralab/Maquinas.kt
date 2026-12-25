@@ -52,7 +52,7 @@ import kotlin.math.roundToInt
 
 /** Lo que comparten todas: encabezado, perillas de 152 unidades de alto, patrones y teclado. */
 @Composable
-private fun Cuerpo(e: Estudio, t: Tipo, abajo: (@Composable ColumnScope.() -> Unit)? = null, perillas: @Composable RowScope.() -> Unit) = Placa(t.placa) {
+internal fun Cuerpo(e: Estudio, t: Tipo, abajo: (@Composable ColumnScope.() -> Unit)? = null, perillas: @Composable RowScope.() -> Unit) = Placa(t.placa) {
     Encabezado(e)
     Row(Modifier.fillMaxWidth().height(152.dp), Arrangement.spacedBy(5.dp), content = perillas)
     if (abajo != null) abajo() else { FilaPatrones(e, Modifier.fillMaxWidth().height(46.dp)); Teclado(e, Modifier.fillMaxWidth().weight(1f)) }
@@ -60,7 +60,7 @@ private fun Cuerpo(e: Estudio, t: Tipo, abajo: (@Composable ColumnScope.() -> Un
 
 /** Un cuadro con dos filas de perillas; cada par de la lista es una columna. */
 @Composable
-private fun Grupo(e: Estudio, titulo: String, color: Color, vararg pares: Int, paso: Dp = 58.dp, tam: Dp = 46.dp, nombre: (Par) -> String = { it.nombre }) {
+internal fun Grupo(e: Estudio, titulo: String, color: Color, vararg pares: Int, paso: Dp = 58.dp, tam: Dp = 46.dp, nombre: (Par) -> String = { it.nombre }) {
     val a = e.pista.tipo.params
     Seccion(titulo, Modifier.width(paso * ((pares.size + 1) / 2) + 8.dp).fillMaxHeight()) {
         Row { for (k in pares.indices step 2) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { for (j in k..minOf(k + 1, pares.lastIndex)) Perilla(e, e.p.sel, a[pares[j]], tam, paso, color, nombre(a[pares[j]]), if (e.pista.tipo == Tipo.COBRE && pares[j] < 16) titulo else "") } }
@@ -68,7 +68,7 @@ private fun Grupo(e: Estudio, titulo: String, color: Color, vararg pares: Int, p
 }
 
 @Composable
-private fun Volumen(e: Estudio, i: Int, vararg otras: Int) = Seccion("Salida", Modifier.width(66.dp).fillMaxHeight()) {
+internal fun Volumen(e: Estudio, i: Int, vararg otras: Int) = Seccion("Salida", Modifier.width(66.dp).fillMaxHeight()) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { otras.forEach { Perilla(e, e.p.sel, e.pista.tipo.params[it], color = e.pista.tipo.color) }; if (otras.isEmpty()) Perilla(e, e.p.sel, e.pista.tipo.params[i], 54.dp, 62.dp, C.calipso) else Perilla(e, e.p.sel, e.pista.tipo.params[i], color = C.calipso) }
 }
 

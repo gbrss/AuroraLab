@@ -1,0 +1,17 @@
+// Armónica Hohner
+// Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=0.3 sample=armonica.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=50 pitch_keycenter=48 offset=0 end=95209 loop_start=36406 loop_end=95145 loop_crossfade=0.25 tune=2 volume=-3.0
+<region> lokey=51 hikey=53 pitch_keycenter=52 offset=97258 end=190815 loop_start=166676 loop_end=190751 loop_crossfade=0.25 tune=2 volume=-1.9
+<region> lokey=54 hikey=57 pitch_keycenter=55 offset=192864 end=277494 loop_start=254620 loop_end=277430 loop_crossfade=0.25 tune=3 volume=-3.0
+<region> lokey=58 hikey=62 pitch_keycenter=60 offset=279543 end=365508 loop_start=347398 loop_end=365444 loop_crossfade=0.2046 volume=-1.6
+<region> lokey=63 hikey=65 pitch_keycenter=64 offset=367557 end=456483 loop_start=413746 loop_end=456419 loop_crossfade=0.25 tune=1 volume=-2.7
+<region> lokey=66 hikey=69 pitch_keycenter=67 offset=458532 end=543957 loop_start=505854 loop_end=543893 loop_crossfade=0.25 volume=-2.6
+<region> lokey=70 hikey=74 pitch_keycenter=72 offset=546006 end=618795 loop_start=584332 loop_end=618731 loop_crossfade=0.25 tune=1 volume=-5.5
+<region> lokey=75 hikey=77 pitch_keycenter=76 offset=620844 end=702115 loop_start=680563 loop_end=702051 loop_crossfade=0.2436 tune=1 volume=-2.9
+<region> lokey=78 hikey=81 pitch_keycenter=79 offset=704164 end=787149 loop_start=722976 loop_end=787085 loop_crossfade=0.25 volume=-6.1
+<region> lokey=82 hikey=86 pitch_keycenter=84 offset=789198 end=856380 loop_start=826177 loop_end=856316 loop_crossfade=0.25 tune=1 volume=-2.6
+<region> lokey=87 hikey=89 pitch_keycenter=88 offset=858429 end=937936 loop_start=909854 loop_end=937872 loop_crossfade=0.25 volume=-6.3
+<region> lokey=90 hikey=93 pitch_keycenter=91 offset=939985 end=1003643 loop_start=985887 loop_end=1003579 loop_crossfade=0.2006 tune=-7 volume=-4.4
+<region> lokey=94 hikey=127 pitch_keycenter=96 offset=1005692 end=1083186 loop_start=1059391 loop_end=1083122 loop_crossfade=0.16 volume=-8.5

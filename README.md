@@ -12,7 +12,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 [![Linux](https://img.shields.io/badge/⬇_Linux-Debian_y_Ubuntu-e85fd9?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-linux)
 [![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
-![Versión](https://img.shields.io/badge/versión-0.4.1_de_prueba-a855f7)
+![Versión](https://img.shields.io/badge/versión-0.5.0_de_prueba-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
 ![C++17](https://img.shields.io/badge/motor-C++17-00599c?logo=cplusplus&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/interfaz-Kotlin-7f52ff?logo=kotlin&logoColor=white)
@@ -31,9 +31,9 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 
 | | |
 | --- | --- |
-| 📥 **Importar MIDI** | Un archivo `.mid` se convierte en canción: cada instrumento en su máquina y los compases repetidos en un mismo patrón |
+| 📥 **Importar MIDI** | Un archivo `.mid` se convierte en canción: cada parte con su instrumento grabado y los compases repetidos en un mismo patrón |
 | 🎛️ **Ácida** | Bajo de filtro resonante: cuatro ondas, acento, vaivén, saturación y deslizamiento |
-| 🥁 **Pulso** | Caja de ritmos de ocho golpes sintetizados, con tono, golpe, caída y nivel |
+| 🥁 **Pulso** | Caja de ritmos de ocho golpes, sintetizados o con grabaciones, con tono, golpe, caída y nivel |
 | 🔺 **Prisma** | Sintetizador de ocho voces en estéreo, con dos osciladores, filtro y envolvente |
 | 🌌 **Velo** | Pad armónico para acordes: dibujas con el dedo los 16 armónicos del sonido |
 | 🔔 **Cobre** | Síntesis FM de cuatro operadores y ocho conexiones: pianos eléctricos, campanas y metales |
@@ -41,6 +41,8 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 | 🎸 **Fibra** | Cuerdas calculadas con su física: nailon, acero, arpa, clavecín y arco |
 | 🌊 **Marea** | Siete sierras por voz para acordes y melodías enormes |
 | 👾 **Píxel** | El sonido se escribe con fórmulas de 8 bits, y dos de ellas se mezclan |
+| 📼 **Cinta** | Sampler con 36 instrumentos grabados de verdad: piano, guitarras, cuerdas, vientos, percusión y batería. También toca tus propios sonidos |
+| 🎙️ **Tus sonidos** | Impórtalos en WAV, FLAC, MP3, OGG, AIFF o SFZ, o grábalos con el micrófono. AuroraLab reconoce la nota, busca el bucle y los corta en golpes |
 | ✨ **Efectos** | 24 distintos, con hasta cuatro perillas: distorsión, compresor, coro, flanger, fases, retardo, sala, ecualizador, cabina, vinilo, puerta y más. Dos por máquina y dos en el máster |
 | 📈 **Automatización** | Cualquier perilla se mueve sola: grábala en vivo o dibuja su curva |
 | 📤 **Exportar** | Canción, zona o patrón a WAV en estéreo, y las notas a MIDI |
@@ -55,7 +57,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 | ⚡ **Baja latencia** | AAudio u OpenSL ES en Android, WASAPI en Windows, PulseAudio, ALSA o JACK en Linux |
 | 🔄 **Se actualiza sola** | Avisa cuando hay una versión nueva y la instala desde el menú |
 | 🌍 **Seis idiomas** | Español, inglés, francés, portugués, alemán y ruso |
-| 🔒 **Privado** | No pide permisos ni usa internet |
+| 🔒 **Privado** | Nada tuyo sale del equipo. El micrófono se pide recién si quieres grabar |
 
 ## 📸 Capturas
 
@@ -100,6 +102,18 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 ### Píxel
 
 <img src="docs/formulas.png" alt="Editor de fórmulas de 8 bits" width="760">
+
+### Cinta
+
+<img src="docs/cinta.png" alt="Sampler con la onda del sonido, tono, filtro, forma y vaivén" width="760">
+
+### Editor de grabaciones
+
+<img src="docs/cinta-editor.png" alt="La onda con su comienzo, final y bucle, y el mapa de teclas" width="760">
+
+### Tus sonidos
+
+<img src="docs/grabaciones.png" alt="Grabaciones propias, con botones para importar y grabar" width="760">
 
 ### Efectos
 
@@ -164,9 +178,27 @@ Al abrir, AuroraLab consulta el número de la última versión. Si hay una nueva
 - Cada archivo se comprueba con su huella SHA-256 antes de instalarlo.
 - No se envía nada tuyo, y puedes apagar el aviso en la misma pantalla.
 
+### 🎙️ Tocar tus propios sonidos
+
+1. En **Cinta**, pulsa **+** y luego **Importar sonidos** o **Grabar con el micrófono**. Desde Android también puedes compartir un audio de otra app con AuroraLab.
+2. AuroraLab se salta el silencio, reconoce la nota y deja el sonido repartido en el teclado. Con varios archivos, cada uno va a su nota.
+3. Toca la onda para abrir el editor. Arrastra el comienzo, el final y el bucle, y acércate con dos dedos o la rueda.
+
+| Herramienta | Qué hace |
+| --- | --- |
+| **Buscar bucle** | Encuentra un tramo que se puede repetir sin que se note la unión |
+| **Afinar** | Escucha la nota y ajusta la raíz |
+| **Cortar en golpes** | Separa un ritmo y deja un golpe por tecla |
+| **Repartir por nota** | Ordena todas las grabaciones en el teclado |
+| **El mapa** | Mueve o estira cada grabación por teclas y por fuerza |
+
+- En **Pulso**, toca el nombre de un golpe para reemplazarlo por un sonido tuyo.
+- Los instrumentos **SFZ** se importan junto con sus sonidos, o en un ZIP.
+- Una canción o un preset con grabaciones propias se exporta con ellas dentro: en otro equipo suena igual.
+
 ### 📥 Importar un MIDI
 
-1. Abre **Menú > Importar MIDI o canción** y elige el archivo. También puedes abrirlo desde el explorador con AuroraLab.
+1. Abre **Menú > Importar un archivo** y elige el archivo. También puedes abrirlo desde el explorador con AuroraLab.
 2. Entra en **Canción** con todo en su lugar: toca un trozo dos veces para editar sus notas.
 3. Cambia los sonidos con las flechas de cada máquina y equilibra todo en **Mezcla**.
 
@@ -180,7 +212,7 @@ Se respetan notas, fuerza, pedal, volumen y lado. Si el archivo cambia de tempo,
 
 ### 💾 Formato de los presets
 
-Un archivo `.aurora` es texto JSON. Cada parámetro va de 0 a 1 y los que falten toman su valor inicial.
+Un archivo `.aurora` es texto JSON. Cada parámetro va de 0 a 1 y los que falten toman su valor inicial. Si usa grabaciones propias es un ZIP, con ese texto y los sonidos dentro.
 
 ```json
 {
@@ -203,7 +235,7 @@ Un archivo `.aurora` es texto JSON. Cada parámetro va de 0 a 1 y los que falten
 - [x] Versiones para Windows y Linux
 - [x] Inglés, francés, portugués, alemán y ruso
 - [x] Cobre, Giro, Fibra, Marea, Píxel y 24 efectos
-- [ ] Cinta, un sampler con tus grabaciones, y muestras propias en Pulso
+- [x] Cinta, un sampler con instrumentos grabados y tus propios sonidos, también en Pulso
 - [ ] Verbo, un vocoder, y Trama, una máquina modular
 - [ ] Ajustes según el uso real, y versión 1.0
 - [ ] [Comunidad](docs/COMUNIDAD.md): compartir sonidos, skins y canciones, remixes y colaboraciones
@@ -236,7 +268,15 @@ cp build/motor/libauroralab.so app/src/desktopMain/resources/nativo/    # aurora
 ./gradlew :app:capturas           # dibuja las pantallas en docs/
 ```
 
-En cada cambio, GitHub Actions prueba el motor en Linux y Windows, compila el APK y lo usa en Android 11, 14 y 15 emulados: cambia de idioma, pone efectos, exporta a WAV y MIDI, importa canciones y presets y conecta un controlador virtual. También instala el programa en Windows y Linux, lo hace sonar y exporta una canción.
+En cada cambio, GitHub Actions prueba el motor en Linux y Windows, compila el APK y lo usa en Android 11, 14 y 15 emulados: cambia de idioma, pone efectos, exporta a WAV y MIDI, importa sonidos, canciones y presets, graba con el micrófono y conecta un controlador virtual. También instala el programa en Windows y Linux, lo hace sonar, importa un sonido y exporta canciones.
+
+**Los instrumentos de Cinta**, desde las grabaciones originales (con Python, numpy, scipy y soundfile):
+
+```bash
+python3 herramientas/instrumentos.py traer          # baja solo las que se usan, unos 3 GB
+python3 herramientas/instrumentos.py armar piano    # recorta, afina, busca bucles e iguala el volumen
+python3 herramientas/instrumentos.py medir piano    # lo toca con el motor y mide el resultado
+```
 
 **El sonido**, medido sin oírlo (con Python, numpy y scipy):
 
@@ -257,16 +297,18 @@ engine/                 Motor en C++17, sin dependencias
   tests/                Afinación, aliasing, ritmo, MIDI e hilos
 app/src/
   commonMain/           Estado e interfaz (Compose Multiplatform)
-  nativoMain/           Puente JNI con el motor, común a los tres sistemas
+  nativoMain/           Puente JNI con el motor y lectura de archivos de audio, común a los tres sistemas
   androidMain/          Oboe, MIDI USB y archivos
   desktopMain/          Programa para Windows y Linux, con miniaudio
 herramientas/
   laboratorio/          Mide el sonido: clics, ruido digital, sonoridad y consumo
+  instrumentos.py       Arma los instrumentos de Cinta con grabaciones de dominio público
   prueba_android.py     Usa la app en un Android emulado
 ```
 
 - El hilo de audio no reserva memoria ni espera a otros hilos: recibe órdenes por colas.
 - Los osciladores usan PolyBLEP y el filtro trabaja al doble de frecuencia para reducir el aliasing.
+- Las grabaciones se leen con 16 puntos por muestra y copias a media velocidad, para subir varias octavas sin ruido digital.
 - El secuenciador ubica cada nota en su muestra exacta, sin depender del tamaño del búfer.
 
 ## 📄 Licencia
@@ -275,4 +317,18 @@ Copyright © 2026 [Kadmiel Software](https://kadmiel.cl). AuroraLab es software 
 
 Usa [Oboe](https://github.com/google/oboe) y [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) (Apache 2.0), [miniaudio](https://github.com/mackron/miniaudio) (dominio público o MIT-0) y las tipografías [Saira](https://github.com/Omnibus-Type/Saira) ([OFL](docs/LICENCIA-Saira.txt)) y, en ruso, [Roboto Condensed](https://github.com/googlefonts/roboto-classic) ([OFL](docs/LICENCIA-Roboto.txt)).
 
-AuroraLab es un proyecto independiente. Todo su código, sonidos y gráficos son propios.
+Los archivos de audio se abren con [dr_libs](https://github.com/mackron/dr_libs) y [stb_vorbis](https://github.com/nothings/stb), ambas de dominio público o MIT.
+
+### 🎻 Instrumentos grabados
+
+Los instrumentos de Cinta y las baterías de Pulso parten de colecciones que sus autores dejaron en el dominio público ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.es)). Gracias a quienes las grabaron:
+
+| Colección | Autores | Qué aporta |
+| --- | --- | --- |
+| [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | Versilian Studios y su comunidad | Piano, órgano, clavecín, arpa, saxofón, armónica, flauta dulce, ocarina, láminas, campanas, kalimba, copas y timbales |
+| [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Sam Gossner, de Versilian Studios, y Simon Dalzell, de Ivy Audio | Cuerdas, maderas y bronces |
+| [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Versilian Studios, con Austin McMahon en la batería y percusión de Karoryfer | Batería y percusión latina |
+| [Fashionbass](https://github.com/sfzinstruments/karoryfer.fashionbass), [Meatbass](https://github.com/sfzinstruments/karoryfer.meatbass) y [Emilyguitar](https://github.com/sfzinstruments/karoryfer.emilyguitar) | D. Smolken, de Karoryfer Samples | Bajo, contrabajo y guitarra limpia |
+| [Discord SFZ GM Bank](https://github.com/sfzinstruments/Discord-SFZ-GM-Bank) | Jeff Learman y Versilian Studios | Piano eléctrico, guitarra acústica, pizzicato y trémolo |
+
+AuroraLab es un proyecto independiente. Su código, sus gráficos y sus sonidos sintetizados son propios.

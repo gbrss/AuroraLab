@@ -1,4 +1,6 @@
 """Instala el APK en un Android emulado, lo usa y falla si algo no responde."""
+import array
+import math
 import pathlib
 import re
 import subprocess
@@ -162,11 +164,49 @@ revisar("pone el efecto", hay("Distorsión de Ácida"))
 foto("5-efectos")
 
 # Las máquinas nuevas: agregar cada una, tocar una nota y mirar que siga viva.
-for maquina in ("Cobre", "Giro", "Fibra", "Marea", "Píxel"):
+for maquina in ("Cobre", "Giro", "Fibra", "Marea", "Píxel", "Cinta"):
     revisar("abre el rack", riel("Rack") and hay("Agregar " + maquina))
     revisar("agrega " + maquina, buscar(f"^\\s*Agregar {maquina}") and hay("Editar"))
     sh(f"input swipe {int(400 * E)} {int(370 * E)} {int(400 * E)} {int(370 * E)} 600")
     foto("5-" + maquina[:3])
+
+# Cinta: un sonido del teléfono, uno en el formato de los chats, y uno grabado aquí mismo.
+android = int(sh("getprop ro.build.version.sdk"))
+son = pathlib.Path(__file__).parent
+
+
+def traer_sonido(archivo, nota):
+    """Lo importa desde la pantalla de sonidos y revisa que se le reconozca la nota."""
+    adb("push", str(son / archivo), "/sdcard/Download/" + archivo)
+    sh(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/{archivo}")
+    buscar("^\\s*(Poner|Agregar) un sonido")
+    hay("Tus grabaciones")
+    buscar("^\\s*Importar sonidos")
+    revisar("abre el selector para " + archivo, hay("documentsui", 15))
+    elegir(archivo)
+    time.sleep(3)
+    if android == 30 and not al_frente():
+        print("omitido: importar en Android 11")
+        sh("input keyevent 4")
+        buscar("^\\s*Volver")
+        return
+    revisar("reconoce la nota de " + archivo, hay("raíz " + nota, 10))
+    foto("5-" + archivo.split(".")[1])
+
+
+traer_sonido("prueba.flac", "Do4")
+traer_sonido("prueba.m4a", "Sol3")
+buscar("^\\s*(Poner|Agregar) un sonido")
+buscar("^\\s*Grabar con el micrófono")
+buscar(r"(?i)^\s*(while using the app|mientras se usa la app|allow|permitir)\s*$", 4)
+revisar("graba con el micrófono", hay("Grabando con el micrófono", 10))
+time.sleep(2)
+foto("5-microfono")
+buscar("^\\s*Terminar")
+revisar("guarda lo grabado", hay("Grabación 1", 12))
+foto("5-grabado")
+buscar("^\\s*Listo")
+riel("Píxel")
 if buscar("^\\s*Fórmula 1, editar"):
     revisar("ofrece fórmulas", buscar(r"^\s*Usar sin\(t\)\s*$"))
     foto("5-formulas")
@@ -204,7 +244,6 @@ ir(200, 380, "documentsui")
 revisar("aparece al importar", elegir("Neblina.aurora"))
 time.sleep(1)
 foto("8-importado")
-android = int(sh("getprop ro.build.version.sdk"))
 importa = al_frente()
 if android == 30 and not importa:
     # El selector de este emulador no responde a toques simulados: ahí no se puede comprobar.
@@ -249,7 +288,7 @@ revisar("se ofrece para abrir archivos MIDI", APP in sh("cmd package query-activ
 sh("rm -f /sdcard/Download/*.mid")
 adb("push", cancion, "/sdcard/Download/prueba.mid")
 sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/prueba.mid")
-revisar("abre el menú de archivos", ir(32, 29, "Importar MIDI"))
+revisar("abre el menú de archivos", ir(32, 29, "Importar un archivo"))
 ir(180, 90, "documentsui")
 elegir("prueba.mid")
 time.sleep(1)
@@ -264,6 +303,20 @@ else:
     tocar(32, 29, 3)
     foto("13-uso")
     tocar(-37, 38)
+
+    # Sus instrumentos son grabaciones: si alguna no abriera en Android, el archivo saldría en silencio.
+    sh("rm -f /sdcard/Download/*.wav")
+    buscar("Exportar o compartir")
+    hay("Audio para escuchar")
+    tocar(170, 160, 1)
+    buscar("Guardar archivo")
+    revisar("exporta la canción importada", guardar_en_sistema())
+    f = sh("ls /sdcard/Download/*.wav").strip().splitlines()[0]
+    adb("pull", f, "/tmp/importada.wav")
+    d = array.array("h", pathlib.Path("/tmp/importada.wav").read_bytes()[44:44 + 58 * 48000 * 4])
+    por_segundo = [math.sqrt(sum(v * v for v in d[i:i + 96000:7]) / (96000 / 7)) / 32768 for i in range(0, len(d) - 96000, 96000)]
+    revisar("suenan sus instrumentos", len(por_segundo) > 50 and min(por_segundo[2:50]) > .01 and max(por_segundo) < .5, " ".join(f"{v:.3f}" for v in por_segundo[::6]))
+    buscar("^\\s*Volver")
 
 print(sh(f"monkey -p {APP} --throttle 40 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 -s 7 1500")[-400:])
 time.sleep(2)

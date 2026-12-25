@@ -22,6 +22,10 @@ import java.awt.Dimension
 import java.awt.EventQueue
 import java.awt.FileDialog
 import java.awt.Frame
+import java.awt.datatransfer.DataFlavor
+import java.awt.dnd.DnDConstants
+import java.awt.dnd.DropTarget
+import java.awt.dnd.DropTargetDropEvent
 import java.io.File
 import java.net.URI
 import java.util.Locale
@@ -30,6 +34,8 @@ import javax.sound.midi.MidiDevice
 import javax.sound.midi.MidiMessage
 import javax.sound.midi.MidiSystem
 import javax.sound.midi.Receiver
+import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.AudioSystem
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
@@ -44,28 +50,20 @@ private fun cargarMotor() {
     System.load(f.absolutePath)
 }
 
-class SistemaEscritorio : Sistema {
+class SistemaEscritorio : SistemaJvm {
     lateinit var estudio: Estudio
     var ventana: Frame? = null
     private val datos = (if (windows) File(System.getenv("APPDATA") ?: System.getProperty("user.home"), "AuroraLab")
         else File(System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotEmpty() } ?: (System.getProperty("user.home") + "/.local/share"), "auroralab")).apply { mkdirs() }
 
-    override fun leer(nombre: String): String? = runCatching { File(datos, nombre).takeIf { it.exists() }?.readText() }.getOrNull()
-    override fun escribir(nombre: String, texto: String): Boolean = runCatching {
-        val f = File(datos, nombre); f.parentFile.mkdirs()
-        val t = File(f.parentFile, f.name + ".nuevo"); t.writeText(texto)
-        java.nio.file.Files.move(t.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); true
-    }.getOrDefault(false)
-    override fun borrar(nombre: String) { File(datos, nombre).delete() }
-    override fun listar(carpeta: String): List<String> = File(datos, carpeta).list()?.toList().orEmpty()
+    override val carpeta get() = datos
+    override fun enInterfaz(f: () -> Unit) = EventQueue.invokeLater(f)
+    override fun traducir(b: ByteArray): ByteArray? = null
 
-    private fun dialogo(titulo: String, modo: Int, nombre: String? = null): File? {
-        val d = FileDialog(ventana, titulo, modo).apply { if (nombre != null) file = nombre; isVisible = true }
-        return d.file?.let { File(d.directory, it) }
-    }
+    private fun dialogo(titulo: String, modo: Int, nombre: String? = null): List<File> = FileDialog(ventana, titulo, modo).apply { isMultipleMode = modo == FileDialog.LOAD; if (nombre != null) file = nombre; isVisible = true }.files.toList()
     override fun entregar(nombre: String, compartir: Boolean, escribir: ((ByteArray, Int) -> Unit) -> Boolean) {
         EventQueue.invokeLater {
-            var f = dialogo(tr("Guardar archivo"), FileDialog.SAVE, nombre) ?: return@invokeLater estudio.cancelarExportacion().also { thread { escribir { _, _ -> } } }
+            var f = dialogo(tr("Guardar archivo"), FileDialog.SAVE, nombre).firstOrNull() ?: return@invokeLater estudio.cancelarExportacion().also { thread { escribir { _, _ -> } } }
             if (f.extension.isEmpty()) f = File(f.path + "." + nombre.substringAfterLast('.'))
             aArchivo(f, escribir)
         }
@@ -77,8 +75,35 @@ class SistemaEscritorio : Sistema {
         if (!listo) t.delete()
         EventQueue.invokeLater { if (listo) estudio.decir("Archivo guardado") else if (bien != false) estudio.decir("No se pudo guardar el archivo") }
     }
-    override fun importar() { EventQueue.invokeLater { dialogo(tr("Importar archivo"), FileDialog.LOAD)?.let(::abrir) } }
-    fun abrir(f: File) { val b = runCatching { require(f.length() <= 8_000_000); f.readBytes() }.getOrNull(); if (b == null) estudio.decir("No se pudo leer ese archivo") else estudio.recibir(f.name, b) }
+    override fun importar() { EventQueue.invokeLater { dialogo(tr("Importar archivo"), FileDialog.LOAD).takeIf { it.isNotEmpty() }?.let(::abrir) } }
+    fun abrir(f: List<File>) {
+        val l = ArrayList<Archivo>()
+        enFondo({
+            var total = 0L; fun sumar(x: File, nombre: String) = runCatching { require(x.length() + total <= tope); l += Archivo(nombre, x.readBytes()); total += x.length() }.isSuccess
+            f.take(1024).forEach { sumar(it, it.name) }
+            // Un SFZ solo nombra sus sonidos: se buscan en su carpeta.
+            if (f.size == 1 && l.size == 1 && f[0].extension.equals("sfz", true)) Sfz.leer(l[0].bytes.decodeToString()) { r -> if (sumar(File(f[0].parentFile, r), r)) l.last().bytes.decodeToString() else null }.archivos.take(1024).forEach { r -> sumar(File(f[0].parentFile, r), r) }
+        }) { if (l.isEmpty()) estudio.decir("No se pudo leer ese archivo") else estudio.recibir(l) }
+    }
+
+    // Micrófono
+    @Volatile private var grabando = false
+    override fun dejarDeGrabar() { grabando = false }
+    override fun grabar(nivel: (Float, Float) -> Unit, fin: (ByteArray?) -> Unit) {
+        grabando = true
+        thread(name = "microfono", isDaemon = true) {
+            var b: ByteArray? = null
+            for (fs in listOf(48000, 44100)) {
+                val toma = Toma(fs) { v, s -> EventQueue.invokeLater { nivel(v, s) } }
+                val bien = runCatching {
+                    val x = AudioSystem.getTargetDataLine(AudioFormat(fs.toFloat(), 16, 1, true, false)); x.open(x.format, fs / 2); x.start()
+                    try { val t = ByteArray(4096); while (grabando && !toma.lleno) { val n = x.read(t, 0, t.size); if (n <= 0) break; toma.sumar(t, n) } } finally { x.stop(); x.close() }
+                }.isSuccess
+                b = toma.terminar(); if (bien || b != null) break
+            }
+            grabando = false; EventQueue.invokeLater { fin(b) }
+        }
+    }
 
     override fun motorAparte(frecuencia: Int): MotorAparte = MotorNativo(Jni.crear(frecuencia))
     override val salidas = emptyList<String>()
@@ -129,6 +154,15 @@ private class EntradaMidiEscritorio(private val motor: MotorNativo, private val 
     }
 }
 
+/** Archivos arrastrados hasta la ventana. */
+private class Soltar(private val sistema: SistemaEscritorio) : DropTarget() {
+    override fun drop(d: DropTargetDropEvent) {
+        d.acceptDrop(DnDConstants.ACTION_COPY)
+        val l = runCatching { (d.transferable.getTransferData(DataFlavor.javaFileListFlavor) as List<*>).filterIsInstance<File>().filter { it.isFile } }.getOrNull().orEmpty()
+        d.dropComplete(l.isNotEmpty()); if (l.isNotEmpty()) sistema.abrir(l)
+    }
+}
+
 /** Las dos filas de letras tocan como un piano: Z es el primer do y Q el de la octava siguiente. */
 private val PIANO = listOf(Key.Z, Key.S, Key.X, Key.D, Key.C, Key.V, Key.G, Key.B, Key.H, Key.N, Key.J, Key.M).withIndex().associate { it.value to it.index } +
     listOf(Key.Q, Key.Two, Key.W, Key.Three, Key.E, Key.R, Key.Five, Key.T, Key.Six, Key.Y, Key.Seven, Key.U, Key.I).withIndex().associate { it.value to it.index + 12 }
@@ -141,7 +175,7 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == "--prueba") return prueba(e, sistema, File(args[1]))
     e.buscarAlAbrir()
     if (args.firstOrNull() == "--prueba-actualizar") return pruebaActualizar(e, sistema, File(args[1]))
-    args.firstOrNull()?.let { File(it) }?.takeIf { it.isFile }?.let(sistema::abrir)
+    args.map(::File).filter { it.isFile }.takeIf { it.isNotEmpty() }?.let(sistema::abrir)
     abrirVentana(e, sistema)
 }
 
@@ -164,6 +198,7 @@ private fun abrirVentana(e: Estudio, sistema: SistemaEscritorio, alAbrir: ((Fram
     }) {
         window.minimumSize = Dimension(860, 420)
         sistema.ventana = window
+        androidx.compose.runtime.LaunchedEffect(window) { runCatching { window.contentPane.dropTarget = Soltar(sistema) } }
         androidx.compose.runtime.LaunchedEffect(Unit) { alAbrir?.invoke(window) }
         Box(Modifier.fillMaxSize()) { App(e) }
     }
@@ -175,7 +210,7 @@ private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
     val informe = StringBuilder(); var bien = true
     fun ver(que: String, si: Boolean, d: Any = "") { informe.append(if (si) "bien  " else "FALLA ").append(que).append(' ').append(d).append('\n'); File(carpeta, "informe.txt").writeText(informe.toString()); if (!si) bien = false }
     informe.append("${System.getProperty("os.name")} ${System.getProperty("os.version")}, idioma ${Idioma.codigo}\n")
-    thread(isDaemon = true) { Thread.sleep(150_000); println("se pasó el tiempo\n$informe"); exitProcess(3) }
+    thread(isDaemon = true) { Thread.sleep(240_000); println("se pasó el tiempo\n$informe"); exitProcess(3) }
     abrirVentana(e, sistema) { v ->
         thread {
             runCatching {
@@ -192,10 +227,26 @@ private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
                 runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "ventana.png")) }.onFailure { informe.append("sin foto: $it\n") }
                 val w = File(carpeta, "cancion.wav"); val p = e.p.paraArchivo(false)
                 val m = sistema.motorAparte(48000); val t = System.nanoTime()
-                w.outputStream().buffered().use { s -> Sonido.wav(m, p, null, 48000, { b, n -> s.write(b, 0, n) }) { true } }; m.cerrar()
+                w.outputStream().buffered().use { s -> Sonido.wav(m, p, null, 48000, { t, g -> e.muestras.mandar(m, t, g) }, { b, n -> s.write(b, 0, n) }) { true } }; m.cerrar()
                 val s = p.compases * 240.0 / p.tempo + 3
                 ver("exporta", kotlin.math.abs(w.length() - 44 - s * 48000 * 4) < 9000, "${w.length()} bytes, ${"%.0f".format(s / ((System.nanoTime() - t) / 1e9))} veces más rápido que en vivo")
                 EventQueue.invokeAndWait { e.parar() }
+                fun esperar(si: () -> Boolean): Boolean { repeat(600) { if (si()) return true; Thread.sleep(50) }; return false }
+                fun tocar(n: Int): Float { val t = e.p.sel; e.motor.notaOn(t, n, .9f); var p = 0f; repeat(25) { Thread.sleep(25); p = maxOf(p, e.motor.nivel()) }; e.motor.notaOff(t, n); Thread.sleep(1200); return p }
+                fun enCinta() = e.muestras.cargando.isEmpty() && !e.muestras.pensando && e.pista.tipo == Tipo.CINTA && e.muestras.deTecla()?.let { e.muestras.entera(it.audio) } != null
+                EventQueue.invokeAndWait { e.agregar(Tipo.CINTA) }
+                ver("carga un instrumento grabado", esperar(::enCinta), e.muestras.todas.size); val piano = tocar(60); ver("suena el piano", piano > .02f, piano)
+                val la = File(carpeta, "propio.wav").apply { writeBytes(wav(ByteArray(96_000 * 2) { i -> val v = (9000 * kotlin.math.sin(2 * kotlin.math.PI * 220 * (i / 2) / 48000)).toInt(); (if (i % 2 == 0) v else v shr 8).toByte() }, 1, 48000)) }
+                EventQueue.invokeAndWait { sistema.abrir(listOf(la)) }
+                ver("recibe un sonido y reconoce su nota", esperar { enCinta() && e.pista.grabaciones?.zonas?.singleOrNull()?.raiz == 57 }, "${e.mensaje} ${e.pista.grabaciones?.zonas}"); val propio = tocar(57); ver("suena el propio", propio > .02f, propio)
+                EventQueue.invokeAndWait { e.muestras.editar(true) }; Thread.sleep(1200)
+                runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "cinta.png")) }
+                File("herramientas/prueba.mid").takeIf { it.isFile }?.let { mid ->
+                    EventQueue.invokeAndWait { sistema.abrir(listOf(mid)) }; ver("importa la canción", esperar { e.p.compases == 24 && e.muestras.cargando.isEmpty() }, e.p.pistas.map { it.nombre })
+                    val q = e.p.paraArchivo(false); val x = sistema.motorAparte(48000); var suma = 0.0; var n = 0L
+                    Sonido.wav(x, q, null, 48000, { t, g -> e.muestras.mandar(x, t, g) }, { b, k -> for (i in 0 until k - 1 step 2) { val y = ((b[i].toInt() and 255) or (b[i + 1].toInt() shl 8)) / 32768.0; suma += y * y; n++ } }) { true }; x.cerrar()
+                    val r = kotlin.math.sqrt(suma / n); ver("se exporta con sus instrumentos", r > .02 && r < .4, r)
+                }
             }.onFailure { ver("sin errores", false, it.stackTraceToString()) }
             File(carpeta, "informe.txt").writeText(informe.toString()); println(informe); System.out.flush()
             Runtime.getRuntime().halt(if (bien) 0 else 1)

@@ -1,0 +1,14 @@
+// Trompeta
+// VSCO 2 Community Edition, Versilian Studios, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=3.6 sample=trompeta.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=55 pitch_keycenter=53 offset=0 end=104106 loop_start=79640 loop_end=104042 loop_crossfade=0.1 tune=1 volume=-0.3
+<region> lokey=56 hikey=58 pitch_keycenter=57 offset=106155 end=188229 loop_start=158236 loop_end=188165 loop_crossfade=0.25 volume=-1.2
+<region> lokey=59 hikey=61 pitch_keycenter=60 offset=190278 end=269327 loop_start=248766 loop_end=269263 loop_crossfade=0.16 volume=1.9
+<region> lokey=62 hikey=65 pitch_keycenter=63 offset=271376 end=342559 loop_start=307945 loop_end=342495 loop_crossfade=0.1 tune=-2 volume=-1.2
+<region> lokey=66 hikey=68 pitch_keycenter=67 offset=344608 end=427858 loop_start=404044 loop_end=427794 loop_crossfade=0.25 tune=2 volume=-2.4
+<region> lokey=69 hikey=72 pitch_keycenter=70 offset=429907 end=518919 loop_start=496537 loop_end=518855 loop_crossfade=0.16 tune=1 volume=-4.0
+<region> lokey=73 hikey=75 pitch_keycenter=74 offset=520968 end=608490 loop_start=587015 loop_end=608426 loop_crossfade=0.1 tune=4 volume=-3.6
+<region> lokey=76 hikey=79 pitch_keycenter=77 offset=610539 end=700548 loop_start=663016 loop_end=700484 loop_crossfade=0.1 tune=-2 volume=-3.9
+<region> lokey=80 hikey=82 pitch_keycenter=81 offset=702597 end=772544 loop_start=731260 loop_end=772480 loop_crossfade=0.25 tune=-1 volume=-5.4
+<region> lokey=83 hikey=127 pitch_keycenter=84 offset=774593 end=848876 loop_start=830362 loop_end=848812 loop_crossfade=0.2092 tune=4 volume=-5.0

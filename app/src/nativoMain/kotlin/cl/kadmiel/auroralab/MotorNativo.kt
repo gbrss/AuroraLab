@@ -11,6 +11,7 @@ internal object Jni {
     external fun param(h: Long, pista: Int, p: Int, v: Float)
     external fun patron(h: Long, pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray)
     external fun formulas(h: Long, pista: Int, una: String, otra: String): Int
+    external fun zonas(h: Long, pista: Int, audios: LongArray, datos: DoubleArray)
     external fun tempo(h: Long, v: Float)
     external fun shuffle(h: Long, v: Float, semicorcheas: Boolean)
     external fun metronomo(h: Long, activo: Boolean, volumen: Float)
@@ -33,6 +34,15 @@ internal object Jni {
     external fun carga(h: Long): Float
     external fun onda(h: Long, destino: FloatArray)
 
+    // Grabaciones. La dirección hay que soltarla cuando ya no se use.
+    external fun abrirAudio(datos: ByteArray, maximo: Int, ficha: DoubleArray): Long
+    external fun soltarAudio(h: Long)
+    external fun dibujar(h: Long, desde: Int, hasta: Int, destino: FloatArray)
+    external fun nota(h: Long, desde: Int, hasta: Int): Float
+    external fun pico(h: Long, desde: Int, hasta: Int): Float
+    external fun golpes(h: Long, sensibilidad: Float, desde: Int, hasta: Int): IntArray
+    external fun bucle(h: Long, desde: Int, hasta: Int, destino: DoubleArray)
+
     // Salida de audio, propia de cada sistema.
     external fun abrir(api: Int): Boolean
     external fun cerrar()
@@ -45,6 +55,7 @@ class MotorNativo internal constructor(private val h: Long) : MotorAparte {
     override fun param(pista: Int, p: Int, v: Float) = Jni.param(h, pista, p, v)
     override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray) = Jni.patron(h, pista, compases, notas, puntos)
     override fun formulas(pista: Int, una: String, otra: String) = Jni.formulas(h, pista, una, otra)
+    override fun zonas(pista: Int, audios: LongArray, datos: DoubleArray) = Jni.zonas(h, pista, audios, datos)
     override fun tempo(v: Float) = Jni.tempo(h, v)
     override fun shuffle(v: Float, semicorcheas: Boolean) = Jni.shuffle(h, v, semicorcheas)
     override fun metronomo(activo: Boolean, volumen: Float) = Jni.metronomo(h, activo, volumen)

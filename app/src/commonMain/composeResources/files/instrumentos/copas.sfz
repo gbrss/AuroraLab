@@ -1,0 +1,8 @@
+// Copas de cristal
+// Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=0.4 sample=copas.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=76 pitch_keycenter=75 offset=0 end=174468 loop_start=21082 loop_end=174404 loop_crossfade=0.25 tune=-29 volume=-1.7
+<region> lokey=77 hikey=80 pitch_keycenter=78 offset=176517 end=298018 loop_start=218843 loop_end=297954 loop_crossfade=0.25 tune=11 volume=-3.6
+<region> lokey=81 hikey=84 pitch_keycenter=82 offset=300067 end=440035 loop_start=372958 loop_end=439971 loop_crossfade=0.25 tune=-55 volume=-2.9
+<region> lokey=85 hikey=127 pitch_keycenter=86 offset=442084 end=570836 loop_start=455056 loop_end=570772 loop_crossfade=0.25 tune=-8 volume=-3.1

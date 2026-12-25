@@ -1,0 +1,10 @@
+// Glockenspiel
+// Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=8.8 sample=glock.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=81 pitch_keycenter=79 offset=0 end=94494 loop_start=56364 loop_end=94430 loop_crossfade=0.25 aurora_caida=7.15 tune=-6 volume=-3.6 pan=-20
+<region> lokey=82 hikey=87 pitch_keycenter=84 offset=96543 end=177453 loop_start=146592 loop_end=177389 loop_crossfade=0.2474 aurora_caida=7.05 tune=-12 volume=-3.9 pan=-12
+<region> lokey=88 hikey=93 pitch_keycenter=91 offset=179502 end=251124 loop_start=228883 loop_end=251060 loop_crossfade=0.25 aurora_caida=11.42 tune=-3 volume=-2.4 pan=-4
+<region> lokey=94 hikey=99 pitch_keycenter=96 offset=253173 end=314916 loop_start=296016 loop_end=314852 loop_crossfade=0.2136 aurora_caida=11.35 tune=-15 volume=-1.8 pan=4
+<region> lokey=100 hikey=105 pitch_keycenter=103 offset=316965 end=368852 loop_start=351092 loop_end=368788 loop_crossfade=0.1924 aurora_caida=14.74 tune=-16 volume=-4.2 pan=12
+<region> lokey=106 hikey=127 pitch_keycenter=108 offset=370901 end=442342 loop_mode=no_loop tune=-24 volume=2.1 pan=20

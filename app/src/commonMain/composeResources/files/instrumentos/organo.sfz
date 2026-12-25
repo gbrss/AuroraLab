@@ -1,0 +1,15 @@
+// Órgano de tubos
+// Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=1.8 sample=organo.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=39 pitch_keycenter=36 offset=0 end=112182 loop_start=28836 loop_end=112118 loop_crossfade=0.25 tune=3 volume=-0.7
+<region> lokey=40 hikey=45 pitch_keycenter=42 offset=114231 end=222834 loop_start=162976 loop_end=222770 loop_crossfade=0.16 tune=3 volume=-1.0
+<region> lokey=46 hikey=51 pitch_keycenter=48 offset=224883 end=349611 loop_start=253989 loop_end=349547 loop_crossfade=0.25 tune=3 volume=-2.0
+<region> lokey=52 hikey=57 pitch_keycenter=54 offset=351660 end=464478 loop_start=421303 loop_end=464414 loop_crossfade=0.25 tune=3 volume=-1.4
+<region> lokey=58 hikey=63 pitch_keycenter=60 offset=466527 end=561107 loop_start=489544 loop_end=561043 loop_crossfade=0.25 tune=3 volume=-3.0
+<region> lokey=64 hikey=69 pitch_keycenter=66 offset=563156 end=676589 loop_start=599404 loop_end=676525 loop_crossfade=0.25 tune=3 volume=-3.7
+<region> lokey=70 hikey=75 pitch_keycenter=72 offset=678638 end=792649 loop_start=745229 loop_end=792585 loop_crossfade=0.25 tune=3 volume=-3.1
+<region> lokey=76 hikey=81 pitch_keycenter=78 offset=794698 end=884634 loop_start=817702 loop_end=884570 loop_crossfade=0.25 tune=3 volume=-2.2
+<region> lokey=82 hikey=87 pitch_keycenter=84 offset=886683 end=968054 loop_start=899493 loop_end=967990 loop_crossfade=0.25 tune=3 volume=-4.1
+<region> lokey=88 hikey=93 pitch_keycenter=90 offset=970103 end=1060760 loop_start=990988 loop_end=1060696 loop_crossfade=0.25 tune=3 volume=-5.3
+<region> lokey=94 hikey=127 pitch_keycenter=96 offset=1062809 end=1166922 loop_start=1085384 loop_end=1166858 loop_crossfade=0.25 tune=3 volume=-5.9

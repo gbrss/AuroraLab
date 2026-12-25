@@ -1,16 +1,18 @@
-Sonido más limpio en todas las máquinas y efectos.
+Llegó **Cinta**, el sampler: instrumentos grabados de verdad y tus propios sonidos.
 
-- **Los ecos ya no se cortan**: el retardo, la sala y los demás efectos de una máquina siguen sonando hasta apagarse, aunque la nota haya terminado.
-- **Sin clics** al repetir una nota, al tocar más notas de las que caben o al mover el volumen y el ecualizador.
-- **Notas agudas limpias**: Prisma, Marea, Cobre y Ácida ya no agregan ruido digital.
-- **Fibra** suena más real: se oye dónde se pulsa la cuerda, y con más fuerza la nota es más brillante.
-- **Cobre** queda centrado, sin cargarse a un lado.
-- **Reverberación nueva**, más densa y natural, en el espacio general y en el efecto Sala.
-- **Octavador, Pliegue, Distorsión, Cabina y Limitador** rehechos.
-- **Todos los presets se oyen igual de fuertes**, y muchas máquinas juntas ya no distorsionan.
-- Los ecos largos siguen el tempo también en canciones lentas.
+- **36 instrumentos y dos baterías**: piano, piano eléctrico, órgano, guitarras, bajos, cuerdas, maderas, bronces, láminas, percusión y más.
+- **Tus canciones MIDI los usan**: cada parte entra con su instrumento.
+- **Tus propios sonidos**: importa WAV, FLAC, MP3, OGG o AIFF, comparte un audio desde otra app o graba con el micrófono.
+- **AuroraLab ayuda**: reconoce la nota, busca un bucle que no se note y corta un ritmo en golpes, uno por tecla.
+- **Editor de grabaciones**: comienzo, final y bucle sobre la onda, y un mapa para decidir con qué teclas y fuerza suena cada una.
+- **Pulso acepta grabaciones**: toca el nombre de un golpe para cambiarlo por un sonido tuyo.
+- **Instrumentos SFZ**, sueltos o en un ZIP.
+- **Canciones y presets con tus sonidos dentro**, para abrirlos en otro equipo.
+- **Pedal de sostener** del controlador MIDI.
 
-Es posible que una canción hecha con la 0.4.0 suene un poco distinta: revisa los volúmenes de la mezcla.
+El micrófono se pide recién cuando quieres grabar. Los instrumentos son de dominio público; [aquí están sus autores](https://github.com/gbrss/AuroraLab#-instrumentos-grabados).
+
+La descarga pesa unos 10 MB más que la anterior.
 
 | Sistema | Archivo |
 | --- | --- |

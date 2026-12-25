@@ -1,0 +1,16 @@
+// Saxofón tenor
+// Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=0.8 sample=saxo.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=48 pitch_keycenter=46 offset=0 end=83624 loop_start=39231 loop_end=83560 loop_crossfade=0.25 tune=4 volume=-3.0
+<region> lokey=49 hikey=52 pitch_keycenter=50 offset=85673 end=171728 loop_start=110298 loop_end=171664 loop_crossfade=0.25 tune=-3 volume=-2.3
+<region> lokey=53 hikey=56 pitch_keycenter=54 offset=173777 end=265685 loop_start=193180 loop_end=265621 loop_crossfade=0.25 tune=1 volume=-2.2
+<region> lokey=57 hikey=60 pitch_keycenter=58 offset=267734 end=346808 loop_start=328941 loop_end=346744 loop_crossfade=0.2019 tune=5 volume=-2.9
+<region> lokey=61 hikey=64 pitch_keycenter=62 offset=348857 end=445955 loop_start=394324 loop_end=445891 loop_crossfade=0.25 tune=-5 volume=-2.0
+<region> lokey=65 hikey=68 pitch_keycenter=66 offset=448004 end=544079 loop_start=505758 loop_end=544015 loop_crossfade=0.25 tune=6 volume=-3.7
+<region> lokey=69 hikey=72 pitch_keycenter=70 offset=546128 end=615966 loop_start=598229 loop_end=615902 loop_crossfade=0.2004 tune=3 volume=-2.6
+<region> lokey=73 hikey=75 pitch_keycenter=74 offset=618015 end=691111 loop_start=653315 loop_end=691047 loop_crossfade=0.25 tune=-5 volume=-4.4
+<region> lokey=76 hikey=78 pitch_keycenter=76 offset=693160 end=780006 loop_start=739066 loop_end=779942 loop_crossfade=0.25 tune=3 volume=-3.0
+<region> lokey=79 hikey=82 pitch_keycenter=80 offset=782055 end=846937 loop_start=828991 loop_end=846873 loop_crossfade=0.2027 tune=-1 volume=-5.5
+<region> lokey=83 hikey=85 pitch_keycenter=84 offset=848986 end=915729 loop_start=875929 loop_end=915665 loop_crossfade=0.25 tune=-1 volume=-4.1
+<region> lokey=86 hikey=127 pitch_keycenter=86 offset=917778 end=995838 loop_start=943905 loop_end=995774 loop_crossfade=0.25 tune=-8 volume=-4.5

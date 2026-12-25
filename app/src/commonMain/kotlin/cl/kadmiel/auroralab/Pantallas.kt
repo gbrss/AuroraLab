@@ -103,7 +103,7 @@ private fun Marco(e: Estudio, animar: Boolean) {
                 when (e.vista) {
                     Vista.MAQUINA -> if (e.editando) Placa(e.pista.tipo.placa) { Editor(e) } else when (e.pista.tipo) {
                         Tipo.ACIDA -> Acida(e) { tiempo }
-                        Tipo.PULSO -> Pulso(e)
+                        Tipo.PULSO -> if (e.muestras.editando) EditorDeGrabaciones(e) else Pulso(e)
                         Tipo.PRISMA -> Prisma(e) { tiempo }
                         Tipo.VELO -> Velo(e)
                         Tipo.COBRE -> Cobre(e)
@@ -111,7 +111,9 @@ private fun Marco(e: Estudio, animar: Boolean) {
                         Tipo.FIBRA -> Fibra(e) { tiempo }
                         Tipo.MAREA -> Marea(e)
                         Tipo.PIXEL -> Pixel(e)
+                        Tipo.CINTA -> Cinta(e)
                     }
+                    Vista.GRABACIONES -> Grabaciones(e)
                     Vista.PRESETS -> Presets(e)
                     Vista.AGREGAR -> Agregar(e)
                     Vista.EFECTOS -> Efectos(e)
@@ -168,7 +170,7 @@ private fun Riel(e: Estudio) = Column(Modifier.width(66.dp).fillMaxHeight().back
             Canvas(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x73000000))) { e.pulso; drawRect(luz, size = Size(size.width * nivel().coerceIn(.04f, 1f), size.height)) }
         }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 5.dp), Arrangement.spacedBy(4.dp)) {
-        e.p.pistas.forEach { q -> Ficha(q.nombre, (e.vista == Vista.MAQUINA || e.vista == Vista.PRESETS) && e.p.sel == q.id, q.tipo.placa, q.tipo.color, { e.niveles[q.id] }) { e.elegirPista(q.id) } }
+        e.p.pistas.forEach { q -> Ficha(q.nombre, (e.vista == Vista.MAQUINA || e.vista == Vista.PRESETS || e.vista == Vista.GRABACIONES) && e.p.sel == q.id, q.tipo.placa, q.tipo.color, { e.niveles[q.id] }) { e.elegirPista(q.id) } }
         Ficha("Rack", e.vista == Vista.AGREGAR, listOf(Color(0xFF1D1940), C.riel), C.lila, { 0f }) { e.vista = Vista.AGREGAR }
         Ficha("Efectos", e.vista == Vista.EFECTOS, listOf(Color(0xFF17445E), Color(0xFF0A1424)), C.acida, { 0f }) { e.vista = Vista.EFECTOS }
         Ficha("Mezcla", e.vista == Vista.MEZCLA, listOf(Color(0xFF231E5C), Color(0xFF0F0C28)), C.calipso, { e.nivel }) { e.vista = Vista.MEZCLA }
@@ -245,6 +247,7 @@ internal fun Encabezado(e: Estudio) = Row(Modifier.fillMaxWidth().height(44.dp),
         }
     }
     if (e.asignando) Boton("Listo", Modifier.width(76.dp).fillMaxHeight(), true, C.fucsia, 15.sp) { e.modoAsignar() } else {
+        if (q.tipo == Tipo.PULSO) BotonDeGolpes(e)
         Boton("M", Modifier.width(44.dp).fillMaxHeight(), q.mudo, C.rojo, 16.sp, etiqueta = if (q.mudo) "Quitar silencio" else "Silenciar") { e.mudo(q.id) }
         Boton("S", Modifier.width(44.dp).fillMaxHeight(), q.solo, C.calipso, 16.sp, etiqueta = if (q.solo) "Quitar solo" else "Oír solo esta") { e.solo(q.id) }
         Deshacer(e)
@@ -308,7 +311,9 @@ private fun Pulso(e: Estudio) = Placa(Tipo.PULSO.placa) {
     Encabezado(e)
     Row(Modifier.fillMaxWidth().height(152.dp), Arrangement.spacedBy(5.dp)) {
         GOLPES.forEachIndexed { g, n ->
-            Seccion(n, Modifier.weight(1f).fillMaxHeight()) {
+            // Los que suenan con una grabación llevan el nombre encendido.
+            val grabado = e.pista.grabaciones != null && e.muestras.todas.any { it.desde == g }
+            Seccion(n, Modifier.weight(1f).fillMaxHeight(), if (grabado) C.claro else C.lila, { e.muestras.editar(true, g) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     for (f in 0..1) Row { for (c in 0..1) Perilla(e, e.p.sel, Tipo.PULSO.params[g * 4 + f * 2 + c], 40.dp, 43.dp, C.violeta, grupo = n) }
                 }
@@ -390,7 +395,7 @@ private fun Agregar(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B09
         }
     }
     Texto("Agregar otra", 15.sp, C.claro, FontWeight.Bold)
-    // Tres filas de tres, para que las nueve se vean de una vez.
+    // En tres filas, para que se vean todas de una vez.
     Tipo.entries.chunked((Tipo.entries.size + 2) / 3).forEach { fila ->
         Row(Modifier.fillMaxWidth().height(50.dp), Arrangement.spacedBy(6.dp)) {
             fila.forEach { t ->
@@ -460,7 +465,7 @@ private fun Presets(e: Estudio) = Placa(e.pista.tipo.placa) {
     LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         items(e.presets(e.pista.tipo), key = { it.nombre }) { p ->
             val on = p.nombre == actual; val propio = p in e.propios
-            Row(Modifier.height(60.dp).clip(RoundedCornerShape(10.dp)).background(if (on) color else C.tecla).tocable(tr("Preset {0}", p.nombre)) { e.cargar(p) }.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.height(60.dp).clip(RoundedCornerShape(10.dp)).background(if (on) color else C.tecla).tocable(tr("Preset {0}", tr(p.nombre))) { e.cargar(p) }.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Texto(p.nombre, 17.sp, if (on) C.fondo else C.claro, FontWeight.SemiBold); Texto(if (propio) "Tuyo" else "De fábrica", 12.sp, if (on) C.fondo else C.lila) }
                 if (propio) Box(Modifier.size(48.dp, 60.dp).tocable(tr("Borrar {0}", p.nombre)) { e.borrarPreset(p) }, Alignment.Center) { Icono("M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13", if (on) C.fondo else C.lila, Modifier.size(20.dp)) }
             }
@@ -533,7 +538,7 @@ private fun Menu(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920)
     Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1.08f).fillMaxHeight(), Arrangement.spacedBy(6.dp)) {
             val f = Modifier.fillMaxWidth().weight(1f)
-            Accion("Importar MIDI o canción", "M12 3v12M7 10l5 5 5-5M4 19h16", f, true) { foco.clearFocus(); e.importar() }
+            Accion("Importar un archivo", "M12 3v12M7 10l5 5 5-5M4 19h16", f, true) { foco.clearFocus(); e.importar() }
             Accion("Abrir", "M3 6h6l2 3h10v10H3z", f) { foco.clearFocus(); e.verCanciones() }
             Accion("Guardar", "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6", f) { foco.clearFocus(); e.guardarCancion() }
             Accion("Proyecto nuevo", "M12 5v14M5 12h14", f) { foco.clearFocus(); e.nuevo() }
@@ -583,6 +588,7 @@ private fun Actualizar(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0
             } else {
                 Texto("Software libre bajo licencia GPL-3.0.", 16.sp, C.claro, lineas = 2)
                 Texto("kadmiel.cl/AuroraLab", 16.sp, C.calipso)
+                Texto("Instrumentos grabados por Versilian Studios, Ivy Audio, Karoryfer y Jeff Learman, de dominio público.", 14.sp, C.lila, lineas = 3)
                 Spacer(Modifier.weight(1f))
                 Texto("Solo se consulta el número de la última versión. No se envía nada tuyo.", 14.sp, C.lila, lineas = 3)
             }

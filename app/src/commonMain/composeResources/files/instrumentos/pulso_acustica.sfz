@@ -1,0 +1,29 @@
+// Batería acústica
+// Virtuosity Drums, Versilian Studios, CC0 1.0
+// Palmas: Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=12.8 loop_mode=one_shot
+<region> key=0 sample=bateria.ogg hivel=84 offset=0 end=30868 volume=-4.6 seq_length=2 seq_position=1
+<region> key=0 sample=bateria.ogg hivel=84 offset=31893 end=62761 volume=-4.5 seq_length=2 seq_position=2
+<region> key=0 sample=bateria.ogg lovel=85 offset=63786 end=94654 volume=-4.1 seq_length=2 seq_position=1
+<region> key=0 sample=bateria.ogg lovel=85 offset=95679 end=126547 volume=-4.1 seq_length=2 seq_position=2
+<region> key=1 sample=bateria.ogg hivel=50 offset=127572 end=149621 volume=-1.5 seq_length=2 seq_position=1
+<region> key=1 sample=bateria.ogg hivel=50 offset=150646 end=172695 volume=-0.8 seq_length=2 seq_position=2
+<region> key=1 sample=bateria.ogg lovel=51 hivel=96 offset=173720 end=195769 volume=-1.3 seq_length=2 seq_position=1
+<region> key=1 sample=bateria.ogg lovel=51 hivel=96 offset=196794 end=218843 volume=-0.5 seq_length=2 seq_position=2
+<region> key=1 sample=bateria.ogg lovel=97 offset=219868 end=241917 volume=-1.1 seq_length=2 seq_position=1
+<region> key=1 sample=bateria.ogg lovel=97 offset=242942 end=264991 volume=-0.1 seq_length=2 seq_position=2
+<region> key=2 sample=percusion.ogg offset=0 end=15433 volume=-1.0 seq_length=2 seq_position=1
+<region> key=2 sample=percusion.ogg offset=16458 end=31891 volume=0.2 seq_length=2 seq_position=2
+<region> key=3 sample=bateria.ogg offset=316574 end=332007 volume=-2.8 seq_length=2 seq_position=1
+<region> key=3 sample=bateria.ogg offset=333032 end=348465 volume=-3.2 seq_length=2 seq_position=2
+<region> key=4 sample=bateria.ogg hivel=80 offset=349490 end=367129 volume=-6.7 seq_length=2 seq_position=1 group=1 off_by=1
+<region> key=4 sample=bateria.ogg hivel=80 offset=368154 end=385793 volume=-7.0 seq_length=2 seq_position=2 group=1 off_by=1
+<region> key=4 sample=bateria.ogg lovel=81 offset=386818 end=404457 volume=-10.9 seq_length=2 seq_position=1 group=1 off_by=1
+<region> key=4 sample=bateria.ogg lovel=81 offset=405482 end=423121 volume=-9.6 seq_length=2 seq_position=2 group=1 off_by=1
+<region> key=5 sample=bateria.ogg hivel=84 offset=440604 end=519983 volume=-8.1 group=1 off_by=1
+<region> key=5 sample=bateria.ogg lovel=85 offset=521008 end=600387 volume=-10.5 group=1 off_by=1
+<region> key=6 sample=bateria.ogg hivel=84 offset=601412 end=654331 volume=-3.6
+<region> key=6 sample=bateria.ogg lovel=85 offset=655356 end=708275 volume=-2.9
+<region> key=7 sample=percusion.ogg hivel=84 offset=70244 end=92293 volume=-9.6 pan=15
+<region> key=7 sample=percusion.ogg lovel=85 offset=93318 end=115367 volume=-7.2 pan=15

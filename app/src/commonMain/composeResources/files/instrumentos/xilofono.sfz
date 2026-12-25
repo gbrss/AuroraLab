@@ -1,0 +1,12 @@
+// Xilófono
+// Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=7.6 sample=xilofono.ogg
+<region> lokey=0 hikey=69 pitch_keycenter=67 offset=0 end=48509 tune=-13 volume=-0.2 pan=-30
+<region> lokey=70 hikey=75 pitch_keycenter=72 offset=50558 end=93899 tune=-12 volume=-1.3 pan=-21
+<region> lokey=76 hikey=81 pitch_keycenter=79 offset=95948 end=134672 tune=-14 volume=-3.6 pan=-13
+<region> lokey=82 hikey=87 pitch_keycenter=84 offset=136721 end=171320 tune=-15 volume=-4.3 pan=-4
+<region> lokey=88 hikey=93 pitch_keycenter=91 offset=173369 end=204282 tune=-15 volume=-1.9 pan=4
+<region> lokey=94 hikey=99 pitch_keycenter=96 offset=206331 end=232790 tune=-17 volume=-5.3 pan=13
+<region> lokey=100 hikey=105 pitch_keycenter=103 offset=234839 end=259516 tune=-18 volume=-3.6 pan=21
+<region> lokey=106 hikey=127 pitch_keycenter=108 offset=261565 end=282732 tune=-16 volume=-2.4 pan=30

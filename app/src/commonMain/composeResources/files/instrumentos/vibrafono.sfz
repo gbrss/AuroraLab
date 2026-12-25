@@ -1,0 +1,26 @@
+// Vibráfono
+// Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=2.4 sample=vibrafono.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=55 pitch_keycenter=53 lovel=1 hivel=84 offset=0 end=130189 loop_start=72823 loop_end=130125 loop_crossfade=0.25 aurora_caida=4.46 volume=-2.3 pan=-35
+<region> lokey=0 hikey=55 pitch_keycenter=53 lovel=85 hivel=127 offset=132238 end=233667 loop_mode=no_loop volume=0.1 pan=-35
+<region> lokey=56 hikey=58 pitch_keycenter=57 lovel=1 hivel=84 offset=235716 end=359389 loop_start=308616 loop_end=359325 loop_crossfade=0.25 aurora_caida=4.55 tune=1 volume=-1.1 pan=-28
+<region> lokey=56 hikey=58 pitch_keycenter=57 lovel=85 hivel=127 offset=361438 end=485105 loop_start=455752 loop_end=485041 loop_crossfade=0.25 aurora_caida=5.08 tune=2 volume=0.2 pan=-28
+<region> lokey=59 hikey=62 pitch_keycenter=60 lovel=1 hivel=84 offset=487154 end=604793 loop_start=556173 loop_end=604729 loop_crossfade=0.25 aurora_caida=6.7 volume=-1.8 pan=-21
+<region> lokey=59 hikey=62 pitch_keycenter=60 lovel=85 hivel=127 offset=606842 end=723647 loop_start=675679 loop_end=723583 loop_crossfade=0.25 aurora_caida=7.4 volume=1.6 pan=-21
+<region> lokey=63 hikey=65 pitch_keycenter=64 lovel=1 hivel=84 offset=725696 end=837351 loop_start=791666 loop_end=837287 loop_crossfade=0.25 aurora_caida=3.34 volume=-3.2 pan=-14
+<region> lokey=63 hikey=65 pitch_keycenter=64 lovel=85 hivel=127 offset=839400 end=951087 loop_start=903130 loop_end=951023 loop_crossfade=0.25 aurora_caida=5.3 volume=-1.8 pan=-14
+<region> lokey=66 hikey=69 pitch_keycenter=67 lovel=1 hivel=84 offset=953136 end=1059036 loop_start=1015657 loop_end=1058972 loop_crossfade=0.25 aurora_caida=2.78 volume=-3.5 pan=-7
+<region> lokey=66 hikey=69 pitch_keycenter=67 lovel=85 hivel=127 offset=1061085 end=1167021 loop_start=1123644 loop_end=1166957 loop_crossfade=0.25 aurora_caida=3.66 volume=-1.8 pan=-7
+<region> lokey=70 hikey=72 pitch_keycenter=71 lovel=1 hivel=84 offset=1169070 end=1269740 loop_start=1228334 loop_end=1269676 loop_crossfade=0.25 aurora_caida=3.92 volume=-2.8
+<region> lokey=70 hikey=72 pitch_keycenter=71 lovel=85 hivel=127 offset=1271789 end=1372409 loop_start=1331097 loop_end=1372345 loop_crossfade=0.25 aurora_caida=4.69 volume=-3.7
+<region> lokey=73 hikey=75 pitch_keycenter=74 lovel=1 hivel=84 offset=1374458 end=1470040 loop_start=1431683 loop_end=1469976 loop_crossfade=0.25 aurora_caida=4.43 volume=-2.8 pan=7
+<region> lokey=73 hikey=75 pitch_keycenter=74 lovel=85 hivel=127 offset=1472089 end=1567664 loop_start=1528857 loop_end=1567600 loop_crossfade=0.25 aurora_caida=4.84 volume=-3.2 pan=7
+<region> lokey=76 hikey=79 pitch_keycenter=77 lovel=1 hivel=84 offset=1569713 end=1660449 loop_start=1623640 loop_end=1660385 loop_crossfade=0.25 aurora_caida=6.53 volume=-4.1 pan=14
+<region> lokey=76 hikey=79 pitch_keycenter=77 lovel=85 hivel=127 offset=1662498 end=1753274 loop_start=1716843 loop_end=1753210 loop_crossfade=0.25 aurora_caida=9.08 volume=-2.4 pan=14
+<region> lokey=80 hikey=82 pitch_keycenter=81 lovel=1 hivel=84 offset=1755323 end=1841477 loop_start=1806786 loop_end=1841413 loop_crossfade=0.2493 aurora_caida=5.8 volume=-4.4 pan=21
+<region> lokey=80 hikey=82 pitch_keycenter=81 lovel=85 hivel=127 offset=1843526 end=1929663 loop_start=1894972 loop_end=1929599 loop_crossfade=0.2489 aurora_caida=7.41 volume=-4.5 pan=21
+<region> lokey=83 hikey=86 pitch_keycenter=84 lovel=1 hivel=84 offset=1931712 end=2013441 loop_start=1981015 loop_end=2013377 loop_crossfade=0.2412 aurora_caida=13.16 volume=-4.5 pan=28
+<region> lokey=83 hikey=86 pitch_keycenter=84 lovel=85 hivel=127 offset=2015490 end=2097214 loop_start=2064662 loop_end=2097150 loop_crossfade=0.2385 aurora_caida=14.97 volume=-3.9 pan=28
+<region> lokey=87 hikey=127 pitch_keycenter=88 lovel=1 hivel=84 offset=2099263 end=2176809 loop_start=2151895 loop_end=2176745 loop_crossfade=0.25 aurora_caida=11.89 volume=-4.4 pan=35
+<region> lokey=87 hikey=127 pitch_keycenter=88 lovel=85 hivel=127 offset=2178858 end=2256433 loop_start=2231653 loop_end=2256369 loop_crossfade=0.25 aurora_caida=12.94 volume=-5.4 pan=35

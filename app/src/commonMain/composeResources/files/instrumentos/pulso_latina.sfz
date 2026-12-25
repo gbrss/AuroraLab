@@ -1,0 +1,26 @@
+// Percusión latina
+// Virtuosity Drums, Versilian Studios, CC0 1.0
+// Palmas: Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=16.5 loop_mode=one_shot
+<region> key=0 sample=percusion.ogg hivel=84 offset=471314 end=502183 volume=-7.9 pan=-25 seq_length=2 seq_position=1
+<region> key=0 sample=percusion.ogg hivel=84 offset=503208 end=532313 volume=-6.5 pan=-25 seq_length=2 seq_position=2
+<region> key=0 sample=percusion.ogg lovel=85 offset=533338 end=568617 volume=-7.5 pan=-25 seq_length=2 seq_position=1
+<region> key=0 sample=percusion.ogg lovel=85 offset=569642 end=604921 volume=-4.9 pan=-25 seq_length=2 seq_position=2
+<region> key=1 sample=percusion.ogg hivel=84 offset=605946 end=642989 volume=-5.7 pan=20
+<region> key=1 sample=percusion.ogg lovel=85 offset=644014 end=681057 volume=-5.9 pan=20
+<region> key=2 sample=percusion.ogg hivel=84 offset=165926 end=181359 volume=-4.9 pan=25 seq_length=2 seq_position=1
+<region> key=2 sample=percusion.ogg hivel=84 offset=182384 end=197817 volume=-4.1 pan=25 seq_length=2 seq_position=2
+<region> key=2 sample=percusion.ogg lovel=85 offset=198842 end=214275 volume=-5.0 pan=25 seq_length=2 seq_position=1
+<region> key=2 sample=percusion.ogg lovel=85 offset=215300 end=230733 volume=-5.1 pan=25 seq_length=2 seq_position=2
+<region> key=3 sample=percusion.ogg offset=1035984 end=1049213 volume=-3.2 pan=-20
+<region> key=4 sample=percusion.ogg offset=855805 end=869034 volume=-15.0 pan=-35 seq_length=3 seq_position=1
+<region> key=4 sample=percusion.ogg offset=870059 end=883288 volume=-15.7 pan=-35 seq_length=3 seq_position=2
+<region> key=4 sample=percusion.ogg offset=884313 end=897542 volume=-14.1 pan=-35 seq_length=3 seq_position=3
+<region> key=5 sample=percusion.ogg offset=1004091 end=1034959 volume=-10.6 pan=25
+<region> key=6 sample=percusion.ogg hivel=84 offset=343742 end=374610 volume=-8.5 pan=-15 seq_length=2 seq_position=1
+<region> key=6 sample=percusion.ogg hivel=84 offset=375635 end=406503 volume=-6.7 pan=-15 seq_length=2 seq_position=2
+<region> key=6 sample=percusion.ogg lovel=85 offset=407528 end=438396 volume=-7.9 pan=-15 seq_length=2 seq_position=1
+<region> key=6 sample=percusion.ogg lovel=85 offset=439421 end=470289 volume=-7.7 pan=-15 seq_length=2 seq_position=2
+<region> key=7 sample=percusion.ogg hivel=84 offset=70244 end=92293 volume=-9.6 pan=15
+<region> key=7 sample=percusion.ogg lovel=85 offset=93318 end=115367 volume=-7.2 pan=15

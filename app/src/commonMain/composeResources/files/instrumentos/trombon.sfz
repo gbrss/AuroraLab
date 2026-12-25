@@ -1,0 +1,12 @@
+// Trombón
+// VSCO 2 Community Edition, Versilian Studios, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=3.9 sample=trombon.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=36 pitch_keycenter=34 offset=0 end=94627 loop_start=40070 loop_end=94563 loop_crossfade=0.25 volume=1.1
+<region> lokey=37 hikey=40 pitch_keycenter=39 offset=96676 end=192859 loop_start=123047 loop_end=192795 loop_crossfade=0.25 volume=-0.1
+<region> lokey=41 hikey=43 pitch_keycenter=41 offset=194908 end=285865 loop_start=235280 loop_end=285801 loop_crossfade=0.25 volume=-1.1
+<region> lokey=44 hikey=48 pitch_keycenter=46 offset=287914 end=381461 loop_start=318200 loop_end=381397 loop_crossfade=0.25 volume=-2.4
+<region> lokey=49 hikey=51 pitch_keycenter=50 offset=383510 end=473736 loop_start=410300 loop_end=473672 loop_crossfade=0.25 volume=-3.6
+<region> lokey=52 hikey=56 pitch_keycenter=53 offset=475785 end=565692 loop_start=508552 loop_end=565628 loop_crossfade=0.25 volume=-6.0
+<region> lokey=57 hikey=62 pitch_keycenter=60 offset=567741 end=656392 loop_start=590591 loop_end=656328 loop_crossfade=0.25 volume=-7.2
+<region> lokey=63 hikey=127 pitch_keycenter=65 offset=658441 end=744707 loop_start=692616 loop_end=744643 loop_crossfade=0.25 volume=-7.2

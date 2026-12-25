@@ -1,0 +1,18 @@
+// Piano eléctrico Rhodes Mark I
+// Jeff Learman, en el Discord SFZ GM Bank, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=1.6 sample=electrico.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=32 pitch_keycenter=29 offset=0 end=128231 loop_start=99015 loop_end=128167 loop_crossfade=0.25 aurora_caida=1.47 tune=-11 volume=3.4
+<region> lokey=33 hikey=37 pitch_keycenter=35 offset=130280 end=248580 loop_start=209896 loop_end=248516 loop_crossfade=0.25 aurora_caida=2.15 tune=-2 volume=0.7
+<region> lokey=38 hikey=42 pitch_keycenter=40 offset=250629 end=358388 loop_start=331699 loop_end=358324 loop_crossfade=0.25 aurora_caida=1.36 tune=-8 volume=0.3
+<region> lokey=43 hikey=47 pitch_keycenter=45 offset=360437 end=458634 loop_start=433775 loop_end=458570 loop_crossfade=0.25 aurora_caida=1.96 tune=-4 volume=-0.4
+<region> lokey=48 hikey=52 pitch_keycenter=50 offset=460683 end=549990 loop_start=527796 loop_end=549926 loop_crossfade=0.25 aurora_caida=3.02 tune=-7 volume=-1.1
+<region> lokey=53 hikey=57 pitch_keycenter=55 offset=552039 end=633557 loop_start=601150 loop_end=633493 loop_crossfade=0.2463 aurora_caida=2.61 tune=-3 volume=-3.3
+<region> lokey=58 hikey=62 pitch_keycenter=59 offset=635606 end=709636 loop_start=686209 loop_end=709572 loop_crossfade=0.25 aurora_caida=3.55 tune=-2 volume=-2.9
+<region> lokey=63 hikey=68 pitch_keycenter=65 offset=711685 end=779036 loop_start=758133 loop_end=778972 loop_crossfade=0.2363 aurora_caida=3.96 volume=-5.3
+<region> lokey=69 hikey=73 pitch_keycenter=71 offset=781085 end=841898 loop_start=819560 loop_end=841834 loop_crossfade=0.2092 aurora_caida=4.55 tune=-4 volume=-3.3
+<region> lokey=74 hikey=78 pitch_keycenter=76 offset=843947 end=899348 loop_start=878937 loop_end=899284 loop_crossfade=0.1921 aurora_caida=10.2 tune=-5 volume=-4.6
+<region> lokey=79 hikey=83 pitch_keycenter=81 offset=901397 end=951873 loop_start=933565 loop_end=951809 loop_crossfade=0.1795 aurora_caida=6.3 tune=-4 volume=-3.1
+<region> lokey=84 hikey=88 pitch_keycenter=86 offset=953922 end=999776 loop_start=983718 loop_end=999712 loop_crossfade=0.1761 aurora_caida=7.07 tune=-4 volume=-4.2
+<region> lokey=89 hikey=93 pitch_keycenter=91 offset=1001825 end=1043505 loop_start=1029113 loop_end=1043441 loop_crossfade=0.1609 aurora_caida=15.13 tune=-5 volume=-3.6
+<region> lokey=94 hikey=127 pitch_keycenter=96 offset=1045554 end=1076064 loop_mode=no_loop tune=-4 volume=-2.3

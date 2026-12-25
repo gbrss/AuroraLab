@@ -1,0 +1,19 @@
+// Guitarra acústica Martin HD-28
+// Jeff Learman, en el Discord SFZ GM Bank, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=6.0 sample=guitarra.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=41 pitch_keycenter=40 offset=0 end=83442 loop_start=68813 loop_end=83378 loop_crossfade=0.16 aurora_caida=4.14 tune=13 volume=-2.7
+<region> lokey=42 hikey=44 pitch_keycenter=43 offset=85491 end=157933 loop_start=133238 loop_end=157869 loop_crossfade=0.2454 aurora_caida=15.3 tune=7 volume=-3.9
+<region> lokey=45 hikey=47 pitch_keycenter=46 offset=159982 end=221968 loop_start=204031 loop_end=221904 loop_crossfade=0.2027 aurora_caida=5.39 tune=8 volume=-3.5
+<region> lokey=48 hikey=50 pitch_keycenter=49 offset=224017 end=290134 loop_start=279179 loop_end=290070 loop_crossfade=0.1235 aurora_caida=9.27 tune=10 volume=-4.4
+<region> lokey=51 hikey=53 pitch_keycenter=52 offset=292183 end=352582 loop_start=333964 loop_end=352518 loop_crossfade=0.2104 aurora_caida=6.74 tune=8 volume=-3.8
+<region> lokey=54 hikey=56 pitch_keycenter=55 offset=354631 end=411288 loop_start=390031 loop_end=411224 loop_crossfade=0.1914 aurora_caida=14.09 tune=7 volume=-3.6
+<region> lokey=57 hikey=59 pitch_keycenter=58 offset=413337 end=458125 loop_start=446249 loop_end=458061 loop_crossfade=0.1339 aurora_caida=5.25 tune=12 volume=-0.1
+<region> lokey=60 hikey=62 pitch_keycenter=61 offset=460174 end=508445 loop_start=491085 loop_end=508381 loop_crossfade=0.1718 aurora_caida=5.64 tune=11 volume=-1.4
+<region> lokey=63 hikey=66 pitch_keycenter=64 offset=510494 end=554963 loop_start=548016 loop_end=554899 loop_crossfade=0.078 aurora_caida=9.67 tune=13 volume=-3.8
+<region> lokey=67 hikey=69 pitch_keycenter=68 offset=557012 end=597970 loop_start=591493 loop_end=597906 loop_crossfade=0.0727 aurora_caida=8.74 tune=11 volume=-1.6
+<region> lokey=70 hikey=72 pitch_keycenter=71 offset=600019 end=657047 loop_mode=no_loop tune=12 volume=-2.5
+<region> lokey=73 hikey=75 pitch_keycenter=74 offset=659096 end=693726 loop_start=681553 loop_end=693662 loop_crossfade=0.1253 aurora_caida=23.38 tune=13 volume=0.3
+<region> lokey=76 hikey=78 pitch_keycenter=77 offset=695775 end=727973 loop_start=720629 loop_end=727909 loop_crossfade=0.0825 aurora_caida=14.67 tune=11 volume=-5.8
+<region> lokey=79 hikey=81 pitch_keycenter=80 offset=730022 end=759583 loop_start=749458 loop_end=759519 loop_crossfade=0.1086 aurora_caida=16.56 tune=13 volume=-1.5
+<region> lokey=82 hikey=127 pitch_keycenter=83 offset=761632 end=792782 loop_mode=no_loop tune=16 volume=-3.0

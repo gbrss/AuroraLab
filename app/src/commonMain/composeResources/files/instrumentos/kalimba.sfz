@@ -1,0 +1,10 @@
+// Kalimba de Kenia
+// Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=6.8 sample=kalimba.ogg
+<region> lokey=0 hikey=61 pitch_keycenter=59 offset=0 end=79379 tune=8 volume=1.1 pan=-25
+<region> lokey=62 hikey=65 pitch_keycenter=63 offset=81428 end=150531 tune=-6 volume=-3.3 pan=-15
+<region> lokey=66 hikey=70 pitch_keycenter=68 offset=152580 end=212737 tune=-40 volume=-3.1 pan=-5
+<region> lokey=71 hikey=75 pitch_keycenter=73 offset=214786 end=267156 tune=-18 volume=-5.9 pan=5
+<region> lokey=76 hikey=80 pitch_keycenter=78 offset=269205 end=314795 tune=-41 volume=-2.9 pan=15
+<region> lokey=81 hikey=127 pitch_keycenter=83 offset=316844 end=356533 tune=-18 volume=3.5 pan=25

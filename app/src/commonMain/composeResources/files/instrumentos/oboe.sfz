@@ -1,0 +1,13 @@
+// Oboe
+// VSCO 2 Community Edition, Versilian Studios, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=-0.2 sample=oboe.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=60 pitch_keycenter=58 offset=0 end=102728 loop_start=83945 loop_end=102664 loop_crossfade=0.2122 tune=-3 volume=0.7
+<region> lokey=61 hikey=63 pitch_keycenter=62 offset=104777 end=179941 loop_start=153755 loop_end=179877 loop_crossfade=0.25 tune=-1 volume=-1.0
+<region> lokey=64 hikey=67 pitch_keycenter=65 offset=181990 end=270887 loop_start=207196 loop_end=270823 loop_crossfade=0.25 tune=-1 volume=-3.1
+<region> lokey=68 hikey=72 pitch_keycenter=70 offset=272936 end=364969 loop_start=327894 loop_end=364905 loop_crossfade=0.25 volume=-3.0
+<region> lokey=73 hikey=75 pitch_keycenter=74 offset=367018 end=442859 loop_start=404583 loop_end=442795 loop_crossfade=0.25 tune=-3 volume=-1.5
+<region> lokey=76 hikey=79 pitch_keycenter=77 offset=444908 end=536375 loop_start=470246 loop_end=536311 loop_crossfade=0.25 tune=-1 volume=-4.4
+<region> lokey=80 hikey=84 pitch_keycenter=82 offset=538424 end=626527 loop_start=599015 loop_end=626463 loop_crossfade=0.25 tune=-2 volume=-0.9
+<region> lokey=85 hikey=87 pitch_keycenter=86 offset=628576 end=704698 loop_start=686175 loop_end=704634 loop_crossfade=0.2093 tune=6 volume=-3.9
+<region> lokey=88 hikey=127 pitch_keycenter=89 offset=706747 end=790796 loop_start=760842 loop_end=790732 loop_crossfade=0.25 tune=2 volume=-5.2

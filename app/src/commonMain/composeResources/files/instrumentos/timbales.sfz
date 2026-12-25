@@ -1,0 +1,14 @@
+// Timbales de orquesta
+// Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=13.5 sample=timbales.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=44 pitch_keycenter=42 lovel=1 hivel=88 offset=0 end=102325 loop_start=64413 loop_end=102261 loop_crossfade=0.25 aurora_caida=11.7 tune=44 volume=-4.8
+<region> lokey=0 hikey=44 pitch_keycenter=42 lovel=89 hivel=127 offset=104374 end=207002 loop_start=179401 loop_end=206938 loop_crossfade=0.1 aurora_caida=8.57 tune=44 volume=-4.1
+<region> lokey=45 hikey=48 pitch_keycenter=47 lovel=1 hivel=88 offset=209051 end=304964 loop_start=280662 loop_end=304900 loop_crossfade=0.25 aurora_caida=8.01 tune=20 volume=-2.0
+<region> lokey=45 hikey=48 pitch_keycenter=47 lovel=89 hivel=127 offset=307013 end=403009 loop_start=372282 loop_end=402945 loop_crossfade=0.1 aurora_caida=22.18 tune=20 volume=-2.5
+<region> lokey=49 hikey=51 pitch_keycenter=50 lovel=1 hivel=88 offset=405058 end=492280 loop_start=460665 loop_end=492216 loop_crossfade=0.25 aurora_caida=10.7 tune=46 volume=-3.7
+<region> lokey=49 hikey=51 pitch_keycenter=50 lovel=89 hivel=127 offset=494329 end=584145 loop_start=554628 loop_end=584081 loop_crossfade=0.25 aurora_caida=10.26 tune=46 volume=-2.7
+<region> lokey=52 hikey=53 pitch_keycenter=52 lovel=1 hivel=88 offset=586194 end=669661 loop_start=633939 loop_end=669597 loop_crossfade=0.1914 aurora_caida=12.28 tune=-50 volume=-4.3
+<region> lokey=52 hikey=53 pitch_keycenter=52 lovel=89 hivel=127 offset=671710 end=755141 loop_start=733998 loop_end=755077 loop_crossfade=0.239 aurora_caida=12.81 tune=-50 volume=-3.3
+<region> lokey=54 hikey=127 pitch_keycenter=55 lovel=1 hivel=88 offset=757190 end=824196 loop_start=803838 loop_end=824132 loop_crossfade=0.2301 aurora_caida=13.31 tune=37 volume=-1.7
+<region> lokey=54 hikey=127 pitch_keycenter=55 lovel=89 hivel=127 offset=826245 end=902671 loop_start=881201 loop_end=902607 loop_crossfade=0.2427 aurora_caida=13.41 tune=37 volume=-2.1

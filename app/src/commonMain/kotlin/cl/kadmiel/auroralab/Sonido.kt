@@ -10,9 +10,9 @@ object Sonido {
     private const val COLA = 3
     private const val CUADROS = 2048
 
-    fun wav(m: MotorAparte, p: Proyecto, zona: Pair<Int, Int>?, fs: Int, salida: (ByteArray, Int) -> Unit, avance: (Float) -> Boolean): Boolean {
+    fun wav(m: MotorAparte, p: Proyecto, zona: Pair<Int, Int>?, fs: Int, grabaciones: (Int, Grabaciones?) -> Unit, salida: (ByteArray, Int) -> Unit, avance: (Float) -> Boolean): Boolean {
         val a = zona?.first ?: 0; val b = zona?.second ?: p.compases
-        enviar(m, p.copy(repetir = false), null)
+        enviar(m, p.copy(repetir = false), null, grabaciones)
         m.zona(a * 16.0, b * 16.0, false)
         m.tocar(a * 16.0)
         val cuerpo = ceil((b - a) * 240.0 / p.tempo * fs).toLong(); val total = cuerpo + COLA * fs

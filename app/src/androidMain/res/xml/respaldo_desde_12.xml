@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Al pasar a otro teléfono va todo; en la nube, sin las grabaciones, que superan lo que Android permite. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="muestras/" />
+    </cloud-backup>
+</data-extraction-rules>

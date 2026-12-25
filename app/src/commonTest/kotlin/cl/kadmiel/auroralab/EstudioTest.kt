@@ -10,11 +10,13 @@ class MotorFalso : MotorAparte {
     val tipos = IntArray(PISTAS); val params = Array(PISTAS + 1) { FloatArray(PARAMS) }; val compases = IntArray(PISTAS); val notas = Array(PISTAS) { FloatArray(0) }; val puntos = Array(PISTAS) { FloatArray(0) }; var pos = 0.0
     var esCancion = false; var zona = Triple(0.0, 0.0, false); var desde = -1.0; var enviados = 0; var tempo = 0f; var midi = -1
     val cola = ArrayDeque<DoubleArray>()
-    override fun tipo(pista: Int, tipo: Int) { tipos[pista] = tipo; params[pista].fill(-1f) }
+    override fun tipo(pista: Int, tipo: Int) { tipos[pista] = tipo; params[pista].fill(-1f); zonas[pista] = null }
     override fun param(pista: Int, p: Int, v: Float) { params[pista][p] = v; enviados++ }
     override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray) { this.compases[pista] = compases; this.notas[pista] = notas; this.puntos[pista] = puntos; enviados++ }
     val formulas = arrayOfNulls<Pair<String, String>>(PISTAS)
     override fun formulas(pista: Int, una: String, otra: String): Int { if ("!!" in una) return 1; formulas[pista] = una to otra; return -1 }
+    val zonas = arrayOfNulls<Pair<List<Long>, List<List<Double>>>>(PISTAS)
+    override fun zonas(pista: Int, audios: LongArray, datos: DoubleArray) { assertEquals(audios.size * Zona.DATOS, datos.size); zonas[pista] = audios.toList() to datos.toList().chunked(Zona.DATOS) }
     override fun vivos(pista: Int, destino: FloatArray) {}
     override fun render(destino: FloatArray) { destino.fill(.5f) }
     override fun cerrar() {}
@@ -40,11 +42,47 @@ class MotorFalso : MotorAparte {
     override fun onda(destino: FloatArray) {}
 }
 
-class SistemaFalso : Sistema {
+/** Aquí un sonido es "RIFF", la nota que se le oye (o 0) y relleno: cada byte vale por cien cuadros. */
+class AudiosFalsos : Audios {
+    val abiertos = HashSet<Long>(); private var van = 0L; var golpes = intArrayOf(); var vuelta = doubleArrayOf(1000.0, 5000.0, .02, .9)
+    override fun abrir(b: ByteArray, maximo: Int): Audio? { if (b.size < 8 || b.decodeToString(0, 4) != "RIFF") return null; abiertos += ++van; notas[van] = b[4].toInt(); return Audio(van, minOf(maximo, b.size * 100), 1, 48000, cortada = b.size * 100 > maximo) }
+    override fun soltar(a: Audio) { assertTrue(abiertos.remove(a.h)) }
+    private val notas = HashMap<Long, Int>()
+    override fun dibujar(a: Audio, desde: Int, hasta: Int, destino: FloatArray) { assertTrue(a.h in abiertos); destino.fill(.5f) }
+    override fun nota(a: Audio, desde: Int, hasta: Int): Float { assertTrue(a.h in abiertos); return notas.getValue(a.h).let { if (it == 0) -1f else it - .25f } }
+    override fun pico(a: Audio, desde: Int, hasta: Int) = .5f
+    override fun golpes(a: Audio, sensibilidad: Float, desde: Int, hasta: Int) = golpes
+    override fun bucle(a: Audio, desde: Int, hasta: Int) = vuelta
+}
+fun sonido(nota: Int, largo: Int = 100) = "RIFF".encodeToByteArray() + ByteArray(largo) { if (it == 0) nota.toByte() else 7 }
+
+open class SistemaFalso : Sistema {
+    override val audios = AudiosFalsos()
+    val binarios = HashMap<String, ByteArray>()
+    override fun leerBytes(nombre: String) = binarios[nombre]
+    override fun escribirBytes(nombre: String, b: ByteArray): Boolean { binarios[nombre] = b; return true }
+    override fun recurso(nombre: String) = when { nombre.endsWith("bateria.sfz") -> "<region> sample=bateria.ogg key=36 offset=5 end=99 <region> sample=bateria.ogg key=38 offset=100 end=199"
+        nombre.endsWith(".sfz") -> nombre.substringAfter('/').replace(".sfz", ".ogg").let { "<global> sample=$it <region> hikey=59 pitch_keycenter=48 offset=0 end=1999 <region> lokey=60 pitch_keycenter=72 offset=2000 end=3999" }
+        else -> "RIFF $nombre" }.encodeToByteArray()
+    override fun huella(b: ByteArray): String { var h = 1125899906842597L; for (x in b) h = 31 * h + x; return h.toULong().toString(16).padStart(16, '0').repeat(4) }
+    override fun traducir(b: ByteArray) = if (b.decodeToString().startsWith("M4A")) sonido(b[3].toInt()) else null
+    /** Un paquete de mentira: "PK" y cada archivo con su nombre y su largo. */
+    override fun empaquetar(a: List<Archivo>) = "PK".encodeToByteArray() + a.map { "${it.nombre}|${it.bytes.size}|".encodeToByteArray() + it.bytes }.fold(ByteArray(0)) { x, y -> x + y }
+    override fun desempaquetar(b: ByteArray): List<Archivo>? {
+        val l = ArrayList<Archivo>(); var i = 2
+        fun hasta(): String? { val f = (i until b.size).firstOrNull { b[it].toInt() == '|'.code } ?: return null; return b.decodeToString(i, f).also { i = f + 1 } }
+        while (i < b.size) { val n = hasta() ?: return null; val t = hasta()?.toIntOrNull() ?: return null; if (i + t > b.size) return null; l += Archivo(n, b.copyOfRange(i, i + t)); i += t }
+        return l
+    }
+    override fun <T> turno(f: () -> T) = f()
+    override fun enFondo(trabajo: () -> Unit, luego: () -> Unit) { trabajo(); luego() }
+    var alGrabar: ((ByteArray?) -> Unit)? = null
+    override fun grabar(nivel: (Float, Float) -> Unit, fin: (ByteArray?) -> Unit) { nivel(.4f, 1.5f); alGrabar = fin }
+    override fun dejarDeGrabar() { alGrabar?.invoke(sonido(57)); alGrabar = null }
     val archivos = HashMap<String, String>(); var exportado: Pair<String, String>? = null
     override fun leer(nombre: String) = archivos[nombre]
     override fun escribir(nombre: String, texto: String): Boolean { archivos[nombre] = texto; return true }
-    override fun borrar(nombre: String) { archivos.remove(nombre) }
+    override fun borrar(nombre: String) { archivos.remove(nombre); binarios.remove(nombre) }
     override fun listar(carpeta: String) = archivos.keys.filter { it.startsWith("$carpeta/") }.map { it.substringAfter('/') }
     var bytes = ByteArray(0)
     override fun entregar(nombre: String, compartir: Boolean, escribir: ((ByteArray, Int) -> Unit) -> Boolean) { val l = ArrayList<Byte>(); if (escribir { b, n -> for (i in 0 until n) l += b[i] }) { bytes = l.toByteArray(); exportado = nombre to bytes.decodeToString() } }
@@ -62,26 +100,27 @@ class SistemaFalso : Sistema {
     override fun actualizar(n: Publicada, sigue: (Float) -> Boolean, fin: (String) -> Unit) { pedida = n; sigue(.5f); fin(error) }
 }
 
+/** Lo que tiene el motor debe ser siempre lo que dice el proyecto. */
+fun revisar(e: Estudio, m: MotorFalso) {
+    val solo = e.p.pistas.any { it.solo }
+    for (s in 0 until PISTAS) {
+        val q = e.p.pistas.find { it.id == s }
+        assertEquals(q?.tipo?.num ?: 0, m.tipos[s], "tipo $s")
+        if (q == null) { assertEquals(0, m.notas[s].size); assertEquals(0, m.zonas[s]?.first.orEmpty().size); continue }
+        assertEquals(e.muestras.zonasDe(q.grabaciones).map { listOf(it.desde, it.hasta, it.raiz, it.inicio, it.fin).map(Int::toDouble) }, m.zonas[s]?.second.orEmpty().map { d -> listOf(d[0], d[1], d[4], d[8], d[9]) }, "grabaciones $s"); assertTrue(m.zonas[s]?.first.orEmpty().none { it == 0L })
+        for (i in 0 until PARAMS) if (i != Ca.MUDO) assertEquals(q.valores[i], m.params[s][i], "pista $s parámetro $i")
+        assertEquals(if (q.mudo || (solo && !q.solo)) 1f else 0f, m.params[s][Ca.MUDO], "mudo $s")
+        if (e.p.cancion) { assertEquals(e.p.corrido(q).toList(), m.notas[s].toList()); assertEquals(maxOf(1, e.p.compases), m.compases[s]) }
+        else { assertEquals(q.patron.compases, m.compases[s]); assertEquals(q.patron.visibles.size * 4, m.notas[s].size) }
+        if (e.p.cancion) assertEquals(e.p.corridoPuntos(q).toList(), m.puntos[s].toList())
+    }
+    e.p.master.forEachIndexed { i, v -> assertEquals(v, m.params[MASTER][i]) }
+    assertEquals(e.p.sel, m.midi); assertEquals(e.p.cancion, m.esCancion); assertEquals(e.p.tempo.toFloat(), m.tempo)
+}
+
 class EstudioTest {
     private fun nuevo(m: MotorFalso = MotorFalso(), s: SistemaFalso = SistemaFalso()) = Triple(Estudio(m, s), m, s)
     private val corte = Tipo.ACIDA.params[Ac.CORTE]
-
-    /** Lo que tiene el motor debe ser siempre lo que dice el proyecto. */
-    private fun revisar(e: Estudio, m: MotorFalso) {
-        val solo = e.p.pistas.any { it.solo }
-        for (s in 0 until PISTAS) {
-            val q = e.p.pistas.find { it.id == s }
-            assertEquals(q?.tipo?.num ?: 0, m.tipos[s], "tipo $s")
-            if (q == null) { assertEquals(0, m.notas[s].size); continue }
-            for (i in 0 until PARAMS) if (i != Ca.MUDO) assertEquals(q.valores[i], m.params[s][i], "pista $s parámetro $i")
-            assertEquals(if (q.mudo || (solo && !q.solo)) 1f else 0f, m.params[s][Ca.MUDO], "mudo $s")
-            if (e.p.cancion) { assertEquals(e.p.corrido(q).toList(), m.notas[s].toList()); assertEquals(maxOf(1, e.p.compases), m.compases[s]) }
-            else { assertEquals(q.patron.compases, m.compases[s]); assertEquals(q.patron.visibles.size * 4, m.notas[s].size) }
-            if (e.p.cancion) assertEquals(e.p.corridoPuntos(q).toList(), m.puntos[s].toList())
-        }
-        e.p.master.forEachIndexed { i, v -> assertEquals(v, m.params[MASTER][i]) }
-        assertEquals(e.p.sel, m.midi); assertEquals(e.p.cancion, m.esCancion); assertEquals(e.p.tempo.toFloat(), m.tempo)
-    }
 
     @Test fun elMotorSigueAlProyecto() {
         val (e, m, _) = nuevo(); revisar(e, m)
@@ -184,8 +223,8 @@ class EstudioTest {
         val (e, m, s) = nuevo(); while (e.p.pistas.size > 1) e.quitarPista()
         Tipo.entries.forEach { e.agregar(it); revisar(e, m) }
         e.p.pistas.forEachIndexed { k, q -> e.elegirPista(q.id); e.cargar(e.presets(q.tipo).last()); e.ponerEfecto(q.id, 0, k + 1); e.ponerEfecto(q.id, 1, 24 - k); revisar(e, m) }
-        e.ponerFormulas("t&a", "t^b"); e.nombrar("Todas"); e.guardarCancion(); val antes = e.p; e.nuevo(); e.abrirCancion("Todas"); revisar(e, m)
-        assertEquals(antes.pistas.map { listOf(it.tipo, it.valores, it.preset, it.formulas) }, e.p.pistas.map { listOf(it.tipo, it.valores, it.preset, it.formulas) })
+        e.elegirPista(e.p.pistas.first { it.tipo == Tipo.PIXEL }.id); e.ponerFormulas("t&a", "t^b"); e.nombrar("Todas"); e.guardarCancion(); val antes = e.p; e.nuevo(); e.abrirCancion("Todas"); revisar(e, m)
+        assertEquals(antes.pistas.map { listOf(it.tipo, it.valores, it.preset, it.formulas, it.grabaciones) }, e.p.pistas.map { listOf(it.tipo, it.valores, it.preset, it.formulas, it.grabaciones) })
         val pixel = e.p.pistas.first { it.tipo == Tipo.PIXEL }; assertEquals("t&a" to "t^b", m.formulas[pixel.id])
         s.archivos.clear()
     }
@@ -264,7 +303,7 @@ class MidiTest {
         }
         val r = assertNotNull(Midi.leer(archivo(0, 480, t + c + fin), "mi_tema.mid", ::id)); val p = r.proyecto
         assertEquals("mi tema", p.nombre); assertEquals(100, p.tempo); assertEquals(8, p.compases); assertTrue(p.cancion); assertTrue(r.avisos.isEmpty(), r.avisos.toString())
-        assertEquals(listOf("Bajo", "Teclas", "Batería"), p.pistas.map { it.nombre }); assertEquals(listOf(Tipo.ACIDA, Tipo.PRISMA, Tipo.PULSO), p.pistas.map { it.tipo })
+        assertEquals(listOf("Bajo", "Piano", "Batería"), p.pistas.map { it.nombre }); assertTrue(p.pistas.all { it.tipo == Tipo.CINTA }); assertEquals(listOf("bajo", "piano", "bateria"), p.pistas.map { it.grabaciones?.instrumento })
         // Los dos trozos de cuatro compases son iguales: un patrón y un solo clip.
         p.pistas.forEach { assertEquals(1, it.patrones.size); assertEquals(8, it.clips.single().largo) }
         val b = p.corrido(p.pistas[0]); assertEquals(16 * 4, b.size); assertEquals(listOf(0f, 8f, 16f, 24f), (0 until 4).map { b[it * 4] }); assertEquals(40f, b[2]); assertTrue(b[1] in 7.9f..8f)

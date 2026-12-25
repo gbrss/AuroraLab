@@ -1,0 +1,19 @@
+// Cuerdas en trémolo
+// VSCO 2 y Versilian Community Sample Library, Versilian Studios, en el Discord SFZ GM Bank, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=7.1 sample=tremolo.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=30 pitch_keycenter=28 offset=0 end=100587 loop_start=32808 loop_end=100523 loop_crossfade=0.03 tune=1 volume=-2.5
+<region> lokey=31 hikey=34 pitch_keycenter=32 offset=102636 end=181671 loop_start=136840 loop_end=181607 loop_crossfade=0.06 tune=13 volume=-2.5
+<region> lokey=35 hikey=38 pitch_keycenter=36 offset=183720 end=280567 loop_start=251430 loop_end=280503 loop_crossfade=0.06 tune=35 volume=-1.1
+<region> lokey=39 hikey=42 pitch_keycenter=40 offset=282616 end=374906 loop_start=327290 loop_end=374842 loop_crossfade=0.06 tune=24 volume=-0.9
+<region> lokey=43 hikey=46 pitch_keycenter=44 offset=376955 end=475353 loop_start=435547 loop_end=475289 loop_crossfade=0.25 tune=-3 volume=-2.0
+<region> lokey=47 hikey=50 pitch_keycenter=48 offset=477402 end=573572 loop_start=549012 loop_end=573508 loop_crossfade=0.25 tune=-1 volume=-1.9
+<region> lokey=51 hikey=54 pitch_keycenter=52 offset=575621 end=652134 loop_start=625361 loop_end=652070 loop_crossfade=0.1 tune=8 volume=-3.4
+<region> lokey=55 hikey=58 pitch_keycenter=56 offset=654183 end=743740 loop_start=675118 loop_end=743676 loop_crossfade=0.25 tune=6 volume=-4.0
+<region> lokey=59 hikey=62 pitch_keycenter=60 offset=745789 end=821364 loop_start=769555 loop_end=821300 loop_crossfade=0.25 tune=10 volume=-4.4
+<region> lokey=63 hikey=66 pitch_keycenter=64 offset=823413 end=906699 loop_start=888484 loop_end=906635 loop_crossfade=0.06 volume=-2.8
+<region> lokey=67 hikey=70 pitch_keycenter=68 offset=908748 end=986179 loop_start=939645 loop_end=986115 loop_crossfade=0.06 tune=1 volume=-5.8
+<region> lokey=71 hikey=74 pitch_keycenter=72 offset=988228 end=1076535 loop_start=1059022 loop_end=1076471 loop_crossfade=0.16 tune=1 volume=-5.3
+<region> lokey=75 hikey=78 pitch_keycenter=76 offset=1078584 end=1154457 loop_start=1120079 loop_end=1154393 loop_crossfade=0.16 tune=-1 volume=-3.0
+<region> lokey=79 hikey=82 pitch_keycenter=80 offset=1156506 end=1233240 loop_start=1193977 loop_end=1233176 loop_crossfade=0.06 tune=-1 volume=-5.2
+<region> lokey=83 hikey=127 pitch_keycenter=84 offset=1235289 end=1317408 loop_start=1293718 loop_end=1317344 loop_crossfade=0.1 tune=-1 volume=-4.4

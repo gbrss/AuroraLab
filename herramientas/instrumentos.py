@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Arma los instrumentos de fábrica de Cinta con grabaciones de dominio público (CC0).
 
-    python3 herramientas/instrumentos.py traer             baja las grabaciones originales
-    python3 herramientas/instrumentos.py armar [nombre…]   recorta, afina, busca bucles y escribe cada .ogg con su .sfz
+    python3 herramientas/instrumentos.py traer [fuente…]   baja las grabaciones originales
+    python3 herramientas/instrumentos.py armar [nombre…]   recorta, afina, busca bucles, iguala el volumen y escribe cada .ogg con su .sfz
+    python3 herramientas/instrumentos.py igualar [nombre…] solo lo del volumen: deja cada uno tan fuerte como los demás sonidos de la app
     python3 herramientas/instrumentos.py medir [nombre…]   los toca con el motor y mide afinación, uniones y volumen
 
 Cada instrumento queda en un solo archivo Ogg Vorbis, con las grabaciones una tras otra, y un .sfz que
-dice qué pedazo toca cada tecla. Necesita git, numpy, scipy y soundfile.
+dice qué pedazo toca cada tecla. Necesita git, numpy, scipy y soundfile. Las grabaciones originales se
+guardan en ~/muestras, o en la carpeta que diga la variable MUESTRAS.
 """
 import os
 import pathlib
@@ -22,14 +24,16 @@ AQUI = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI / "laboratorio"))
 import motor  # noqa: E402
 
-CRUDO = pathlib.Path(os.environ.get("MUESTRAS", "/home/claude/muestras/crudo"))
+CRUDO = pathlib.Path(os.environ.get("MUESTRAS", pathlib.Path.home() / "muestras"))
 SALIDA = AQUI.parent / "app/src/commonMain/composeResources/files/instrumentos"
 FS = 44100
 NOTAS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+REPOS = {"vcsl": "sgossner/VCSL", "vsco": "sgossner/VSCO-2-CE", "gm": "sfzinstruments/Discord-SFZ-GM-Bank", "virt": "sfzinstruments/virtuosity_drums",
+         "bajo": "sfzinstruments/karoryfer.fashionbass", "limpia": "sfzinstruments/karoryfer.emilyguitar", "contra": "sfzinstruments/karoryfer.meatbass"}
 CREDITO = {
     "vcsl": "Versilian Community Sample Library, CC0 1.0",
     "vsco": "VSCO 2 Community Edition, Versilian Studios, CC0 1.0",
-    "gm": "Discord SFZ GM Bank, Jeff Learman, CC0 1.0",
+    "gm": "Jeff Learman, en el Discord SFZ GM Bank, CC0 1.0",
     "virt": "Virtuosity Drums, Versilian Studios, CC0 1.0",
     "bajo": "Fashionbass, Karoryfer Samples, CC0 1.0",
     "limpia": "Emilyguitar, Karoryfer Samples, CC0 1.0",
@@ -61,13 +65,14 @@ class I:
     doble    junta dos momentos de la misma toma, para que uno llene los silencios del otro
     bucle    "" termina sola; "sigue" para sonidos sostenidos; "cae" para cuerdas pulsadas y percutidas
     """
-    def __init__(self, fuente, patron, titulo, capas=None, octava=0, cada=4, largo=(3, 3), bucle="", estereo=False, calidad=.45, abanico=0, afinar=True, notas=None, fin=.25, inicio=-46, alturas=None, doble=False):
+    def __init__(self, fuente, patron, titulo, capas=None, octava=0, cada=4, largo=(3, 3), bucle="", estereo=False, calidad=.45, abanico=0, afinar=True, notas=None, fin=.25, inicio=-46, alturas=None, doble=False, credito=None):
         self.voces = patron if isinstance(patron, list) else None
         self.fuente, self.patron, self.titulo, self.capas, self.octava, self.cada, self.largo = fuente, None if self.voces else re.compile(patron), titulo, capas or {None: 127}, octava, cada, largo
-        self.alturas, self.doble = alturas, doble
+        self.alturas, self.doble, self.credito = alturas, doble, credito or CREDITO[fuente]
         self.bucle, self.estereo, self.calidad, self.abanico, self.afinar, self.notas, self.fin, self.inicio = bucle, estereo, calidad, abanico, afinar, notas, fin, inicio
 
 
+DE_CUERDAS = "VSCO 2 y Versilian Community Sample Library, Versilian Studios, en el Discord SFZ GM Bank, CC0 1.0"
 _N = r"(?P<n>[A-G]#?\d)"
 INSTRUMENTOS = {
     # Teclas
@@ -87,8 +92,8 @@ INSTRUMENTOS = {
                  "Conjunto de cuerdas", cada=5, largo=(3, 2.4), bucle="sigue", estereo=True, notas=range(28, 100, 5), inicio=-30),
     "violin": I("vsco", rf"Solo Violin/Arco Vib/LLVln_ArcoVib_{_N}_f", "Violín solo", cada=5, largo=(2.6, 2), bucle="sigue", inicio=-34),
     "chelos": I("vsco", rf"Cello Section/susvib/susvib_{_N}_v3_1", "Violonchelos", octava=1, cada=5, largo=(3, 2.4), bucle="sigue", estereo=True, inicio=-32),
-    "pizzicato": I("gm", rf"046-Pizzicato Strings/VS_PizzStr_{_N}\.", "Cuerdas en pizzicato", octava=1, cada=4, largo=(1.6, .8), estereo=True, alturas={"G#4": 84, "C5": 88, "E5": 91}),
-    "tremolo": I("gm", rf"045-Tremolo Strings/VS_TremStr_{_N}\.", "Cuerdas en trémolo", octava=1, cada=4, largo=(2.4, 2), bucle="sigue", estereo=True, inicio=-32),
+    "pizzicato": I("gm", rf"046-Pizzicato Strings/VS_PizzStr_{_N}\.", "Cuerdas en pizzicato", credito=DE_CUERDAS, octava=1, cada=4, largo=(1.6, .8), estereo=True, alturas={"G#4": 84, "C5": 88, "E5": 91}),
+    "tremolo": I("gm", rf"045-Tremolo Strings/VS_TremStr_{_N}\.", "Cuerdas en trémolo", credito=DE_CUERDAS, octava=1, cada=4, largo=(2.4, 2), bucle="sigue", estereo=True, inicio=-32),
     # Vientos
     "flauta": I("vsco", rf"Flute/susvib/LDFlute_susvib_{_N}_v1_1", "Flauta traversa", octava=1, cada=5, largo=(2.6, 2), bucle="sigue", inicio=-34),
     "dulce": I("vcsl", rf"Baroque Tenor Recorder/SusVib/TenRecorder_SusVib_{_N}_rr1", "Flauta dulce tenor", octava=1, cada=4, largo=(2.4, 2), bucle="sigue", inicio=-34),
@@ -249,6 +254,25 @@ def armar_bateria():
     for n, (titulo, cuales) in PULSO.items():
         (SALIDA / f"{n}.sfz").write_text("\n".join(cabeza(titulo) + [linea(k, o) for k, c in enumerate(cuales) for o in regiones[c][1]]) + "\n")
     print(f"bateria: {len(regiones)} golpes, {sum(len(r) for _, r in regiones.values())} grabaciones, {segundos:.0f} s, {peso / 1024:.0f} KB")
+
+
+def traer(cuales):
+    """Baja solo las grabaciones que se usan: las colecciones completas pesan varios gigas."""
+    partes = [v for i in INSTRUMENTOS.values() for v in (i.voces or [i])]
+    golpes = [(ruta.split(":", 1) if ":" in ruta else ("virt", ruta), [m for m, _ in g.micros] or [""]) for g in BATERIA + PERCUSION for _, rutas in g.capas for ruta in rutas]
+    for fuente, repo in REPOS.items():
+        if cuales and fuente not in cuales:
+            continue
+        d = CRUDO / fuente
+        git = ["git", "-c", "core.quotepath=off", "-C", str(d)]
+        if not (d / ".git").exists():
+            d.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["git", "clone", "-q", "--filter=blob:none", "--no-checkout", "--depth", "1", f"https://github.com/{repo}.git", str(d)], check=True)
+        hay = subprocess.run([*git, "ls-tree", "-r", "-z", "--name-only", "HEAD"], check=True, capture_output=True).stdout.decode().split("\0")
+        sueltos = {ruta.replace("*", m) for (f, ruta), micros in golpes if f == fuente for m in micros}
+        van = [h for h in hay if h in sueltos or any(p.fuente == fuente and p.patron.search(h) for p in partes)]
+        subprocess.run([*git, "checkout", "-q", "HEAD", "--pathspec-from-file=-", "--pathspec-file-nul"], input="\0".join(":(literal)" + v for v in van).encode(), check=True)
+        print(f"{fuente}: {len(van)} grabaciones de {repo}")
 
 
 def archivos(i):
@@ -468,7 +492,7 @@ def armar(nombre):
     comun = np.median([z["desvio"] for z in zonas if z["desvio"] is not None] or [0])
     x = np.vstack(trozos)
     peso = escribir_ogg(nombre, x, i.calidad)
-    l = [f"// {i.titulo}", f"// {CREDITO[i.fuente]}", "// Preparado por herramientas/instrumentos.py", f"<global> sample={nombre}.ogg" + (" loop_mode=loop_continuous" if i.bucle else "")]
+    l = [f"// {i.titulo}", f"// {i.credito}", "// Preparado por herramientas/instrumentos.py", f"<global> sample={nombre}.ogg" + (" loop_mode=loop_continuous" if i.bucle else "")]
     for z in zonas:
         d = z["desvio"] if i.afinar and z["desvio"] is not None else comun
         o = dict(lokey=z["desde"], hikey=z["hasta"], pitch_keycenter=z["raiz"], lovel=z["suave"], hivel=z["fuerte"], offset=z["inicio"], end=z["fin"] - 1)
@@ -495,9 +519,7 @@ def armar(nombre):
 
 def leer_sfz(nombre):
     """Las zonas de un .sfz escrito aquí, listas para el motor."""
-    x, fs = sf.read(SALIDA / f"{nombre}.ogg", always_2d=True, dtype="float32")
-    g = motor.Grabacion(x, fs)
-    comun, r = {}, []
+    comun, r, abiertos = {}, [], {}
     for l in (SALIDA / f"{nombre}.sfz").read_text().splitlines():
         m = re.match(r"<(global|region)> (.*)", l)
         if not m:
@@ -508,7 +530,10 @@ def leer_sfz(nombre):
             continue
         o = {**comun, **o}
         n = lambda k, d=0: float(o.get(k, d))  # noqa: E731
-        r.append(dict(audio=g, desde=n("lokey"), hasta=n("hikey", 127), suave=n("lovel", 1), fuerte=n("hivel", 127), raiz=n("pitch_keycenter", 60), afinar=n("tune") / 100, volumen=10 ** (n("volume") / 20),
+        if o["sample"] not in abiertos:
+            abiertos[o["sample"]] = motor.Grabacion(*sf.read(SALIDA / o["sample"], always_2d=True, dtype="float32"))
+        t = n("key", -1)
+        r.append(dict(audio=abiertos[o["sample"]], desde=n("lokey", max(0, t)), hasta=n("hikey", t if t >= 0 else 127), suave=n("lovel", 1), fuerte=n("hivel", 127), raiz=n("pitch_keycenter", t if t >= 0 else 60), afinar=n("tune") / 100, volumen=10 ** ((n("volume") + n("global_volume")) / 20),
                       lado=n("pan") / 100, inicio=n("offset"), fin=n("end") + 1, bucle=int("loop_start" in o and o.get("loop_mode") != "no_loop"), bucleA=n("loop_start"), bucleB=n("loop_end") + 1 if "loop_end" in o else 0,
                       cruce=n("loop_crossfade"), caida=n("aurora_caida"), vuelta=n("seq_position", 1) - 1, vueltas=n("seq_length", 1), grupo=n("group")))
     return r
@@ -524,6 +549,54 @@ def tocar(zonas, altura, fuerza=.8, seg=3., suelta=None, params=()):
     a = m.oir(suelta)
     m.off(altura)
     return np.vstack([a, m.oir(seg - suelta)])
+
+
+def de_fabrica():
+    """Los presets de la app que usan grabaciones: máquina, archivo y perillas."""
+    app = AQUI.parent / "app/src/commonMain/kotlin/cl/kadmiel/auroralab"
+    ci = dict(re.findall(r"const val (\w+) = (\d+)", re.search(r"object Ci \{(.*?)\}", (app / "Modelo.kt").read_text())[1]))
+    s = (app / "Fabrica.kt").read_text()
+    for archivo, v in re.findall(r'\n        i\("[^"]+", "([^"]+)"([^\n]*)', s):
+        yield "cinta", archivo, [(int(ci[a]), float(b)) for a, b in re.findall(r"Ci\.(\w+) to ([\d.]+)f", v)]
+    for archivo in re.findall(r'\n        k\("[^"]+", "([^"]+)"', s):
+        yield "pulso", archivo, [(g * 4 + 2, 1.) for g in range(8)]
+
+
+# Los que se tocan en el registro grave se miden ahí y con una sola nota.
+GRAVES = {"bajo": 40, "contrabajo": 40, "tuba": 41, "timbales": 48}
+
+
+def igualar(cuales):
+    """Un acorde, o un compás de batería, debe sonar igual de fuerte con todos."""
+    for maquina, n, perillas in de_fabrica():
+        if cuales and n not in cuales:
+            continue
+        ruta = SALIDA / f"{n}.sfz"
+        ruta.write_text(re.sub(r" global_volume=\S+", "", ruta.read_text()))
+        zonas = leer_sfz(n)
+        m = motor.Motor().tipo(maquina)
+        for p, v in perillas:
+            m.param(p, v)
+        m.zonas(zonas).oir(.05)
+        if n == "bateria" or maquina == "pulso":
+            meta, tope = -13, .95
+            x = []
+            for g in ([36, 42], [42], [38, 42], [42], [36, 42], [36], [39 if maquina == "pulso" else 38, 42], [46]):
+                for t in g:
+                    m.on(t, .85)
+                x.append(m.oir(.125))
+            x = np.vstack(x + [m.oir(.8)])
+        else:
+            raices = sorted({int(z["raiz"]) for z in zonas})
+            b = max(raices[0], min(60, raices[-1] - 7))
+            notas = [GRAVES[n]] if n in GRAVES else [b, b + 4, b + 7]
+            meta, tope = -17 if n in GRAVES else -15, .72
+            for t in notas:
+                m.on(t, .8)
+            x = m.oir(2.2)
+        d = min(meta - sonoridad(x, .4), db(tope / np.abs(x).max()), 18)
+        ruta.write_text(ruta.read_text().replace("<global>", f"<global> global_volume={d:.1f}", 1))
+        print(f"{maquina} {n}: {d:+.1f} dB, queda en {sonoridad(x, .4) + d:.1f} LUFS con pico {np.abs(x).max() * 10 ** (d / 20):.2f}")
 
 
 def novedad(x):
@@ -592,9 +665,14 @@ def medir(nombre):
 
 if __name__ == "__main__":
     que, cuales = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:] or [*INSTRUMENTOS, "bateria"]
-    if que == "armar":
+    if que == "traer":
+        traer(sys.argv[2:])
+    elif que == "armar":
         for n in cuales:
             armar_bateria() if n == "bateria" else armar(n)
+        igualar([*cuales, *(PULSO if "bateria" in cuales else [])])
+    elif que == "igualar":
+        igualar(sys.argv[2:])
     elif que == "medir":
         for n in cuales:
             medir(n)

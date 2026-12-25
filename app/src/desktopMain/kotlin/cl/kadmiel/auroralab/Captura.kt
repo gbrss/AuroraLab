@@ -33,13 +33,41 @@ private object MotorMudo : Motor {
     override fun nivel() = .5f
     override fun niveles(destino: FloatArray) { for (i in destino.indices) destino[i] = .18f + .3f * ((i * 7 + 3) % 5) / 5f }
     override fun formulas(pista: Int, una: String, otra: String) = -1
+    override fun zonas(pista: Int, audios: LongArray, datos: DoubleArray) {}
     override fun vivos(pista: Int, destino: FloatArray) { destino.fill(.6f) }
     override fun carga() = .06f
     override fun onda(destino: FloatArray) { for (i in destino.indices) destino[i] = .4f * sin(i * .045f) + .16f * sin(i * .13f + 1) + .07f * sin(i * .41f) }
 }
 
+/** Aquí no está el motor: la onda es la de una cuerda inventada. */
+private object AudiosMudos : Audios {
+    override fun abrir(b: ByteArray, maximo: Int) = Audio(1, 9_000_000, 1, 44100)
+    override fun soltar(a: Audio) {}
+    override fun dibujar(a: Audio, desde: Int, hasta: Int, destino: FloatArray) {
+        val n = destino.size / 2; val h = if (hasta == 0) a.cuadros else hasta
+        for (i in 0 until n) { val s = (h - desde).toFloat() * i / n / 44100; val v = minOf(1f, s * 60) * kotlin.math.exp(-s * 1.1f) * (.72f + .28f * sin(s * 31 + sin(s * 9f))); destino[i * 2] = -v * (.8f + .12f * sin(i * 1.7f)); destino[i * 2 + 1] = v * (.86f + .12f * sin(i * 2.3f)) }
+    }
+    override fun nota(a: Audio, desde: Int, hasta: Int) = 60f
+    override fun pico(a: Audio, desde: Int, hasta: Int) = 1f
+    override fun golpes(a: Audio, sensibilidad: Float, desde: Int, hasta: Int) = intArrayOf()
+    override fun bucle(a: Audio, desde: Int, hasta: Int) = doubleArrayOf(70_000.0, 118_000.0, .05, .9)
+}
+
 private object SistemaMudo : Sistema {
-    override fun leer(nombre: String): String? = null
+    var guardadas = emptyList<Muestrario.Guardada>()
+    override fun leer(nombre: String): String? = if (nombre == Muestrario.LISTA) Archivos.guardadas(guardadas) else null
+    override val audios = AudiosMudos
+    override fun leerBytes(nombre: String) = ByteArray(9)
+    override fun escribirBytes(nombre: String, b: ByteArray) = true
+    override fun recurso(nombre: String): ByteArray? = File("src/commonMain/composeResources/files", nombre).takeIf { it.isFile }?.readBytes()
+    override fun huella(b: ByteArray) = "0".repeat(64)
+    override fun traducir(b: ByteArray): ByteArray? = null
+    override fun empaquetar(a: List<Archivo>) = ByteArray(0)
+    override fun desempaquetar(b: ByteArray): List<Archivo>? = null
+    override fun <T> turno(f: () -> T) = f()
+    override fun enFondo(trabajo: () -> Unit, luego: () -> Unit) { trabajo(); luego() }
+    override fun grabar(nivel: (Float, Float) -> Unit, fin: (ByteArray?) -> Unit) = nivel(.4f, 83f)
+    override fun dejarDeGrabar() {}
     override fun escribir(nombre: String, texto: String) = true
     override fun borrar(nombre: String) {}
     override fun listar(carpeta: String) = listOf("Viento sur.auroralab", "Noche en Parral.auroralab", "Prueba con teclado.auroralab")
@@ -78,6 +106,12 @@ fun main(args: Array<String>) {
     foto("prisma") { elegirPista(2); tocar() }
     foto("velo") { elegirPista(3); tocar() }
     for (t in listOf(Tipo.COBRE, Tipo.GIRO, Tipo.FIBRA, Tipo.MAREA, Tipo.PIXEL)) foto(t.clave) { agregar(t); mensajeN = 0; tocar() }
+    foto("cinta") { agregar(Tipo.CINTA); mensajeN = 0; tocar() }
+    foto("cinta-editor") { agregar(Tipo.CINTA); mensajeN = 0; muestras.editar(true); muestras.elegir(21); tocar() }
+    foto("pulso-editor") { elegirPista(1); cargar(presets(Tipo.PULSO).first { it.nombre == "Acústica" }); mensajeN = 0; pantalla = null; muestras.editar(true, 1); tocar() }
+    SistemaMudo.guardadas = listOf("Mi voz" to 4.2f, "Lluvia en el techo" to 21.4f, "Copa del comedor" to 3.1f, "Bombo de caja" to .6f, "Guitarra vieja" to 8.8f, "Risa" to 1.9f, "Puerta" to .9f).mapIndexed { i, (n, s) -> Muestrario.Guardada("#" + "$i".padStart(32, '0'), n, s, (s * 96_000).toInt()) }
+    foto("grabaciones") { agregar(Tipo.CINTA); mensajeN = 0; vista = Vista.GRABACIONES }
+    foto("grabando") { agregar(Tipo.CINTA); mensajeN = 0; vista = Vista.GRABACIONES; muestras.grabar() }
     foto("formulas") { agregar(Tipo.PIXEL); mensajeN = 0; editandoFormula = true }
     foto("efectos") { listOf(Triple(0, 0, 17), Triple(0, 1, 9), Triple(1, 0, 23), Triple(1, 1, 10), Triple(2, 1, 8)).forEach { (p, k, n) -> ponerEfecto(p, k, n) }; vista = Vista.EFECTOS; tocar() }
     foto("automatizacion") { tocar(); carril = Ac.CORTE; trazar(Ac.CORTE, 0f, .15f, 9f, .85f); trazar(Ac.CORTE, 9f, .85f, 15f, .3f); editar(true) }
@@ -98,7 +132,7 @@ fun main(args: Array<String>) {
     foto("abrir") { verCanciones() }
     // Una hoja por idioma, para revisar que los textos quepan. No van al README.
     args.getOrNull(2)?.let { d ->
-        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "pulso" to { elegirPista(1) }))
+        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "cinta" to { agregar(Tipo.CINTA) }, "cinta-editor" to { agregar(Tipo.CINTA); muestras.editar(true) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "pulso" to { elegirPista(1) }))
             foto("../$d/$c-$n", 1098, 494) { elegirIdioma(c); f() }
     }
     // Los sonidos de fábrica, para medirlos con herramientas/laboratorio.

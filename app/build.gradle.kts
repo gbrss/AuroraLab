@@ -46,8 +46,8 @@ android {
         applicationId = "cl.kadmiel.auroralab"
         minSdk = 26
         targetSdk = 35
-        versionCode = if (versionDePrueba != null) 1 else 6
-        versionName = versionDePrueba ?: "0.4.1"
+        versionCode = if (versionDePrueba != null) 1 else 7
+        versionName = versionDePrueba ?: "0.5.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         externalNativeBuild {
             cmake { arguments += listOf("-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON") }
@@ -79,7 +79,7 @@ android {
 compose.desktop {
     application {
         mainClass = "cl.kadmiel.auroralab.EscritorioKt"
-        jvmArgs += listOf("-Xmx512m", "-Dauroralab.version=${android.defaultConfig.versionName}")
+        jvmArgs += listOf("-Xmx1g", "-Dauroralab.version=${android.defaultConfig.versionName}")
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Deb)
             packageName = "AuroraLab"

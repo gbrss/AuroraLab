@@ -6,11 +6,18 @@
 #include <algorithm>
 #include <vector>
 
+#include "auroralab/Analisis.h"
+#include "decodificar.h"
+
 using namespace auroralab;
 
 Motor& motorVivo() { static Motor m; return m; }
 
-namespace { Motor& en(jlong h) { return *reinterpret_cast<Motor*>(h); } }
+namespace {
+Motor& en(jlong h) { return *reinterpret_cast<Motor*>(h); }
+const Audio& audio(jlong h) { return *reinterpret_cast<const Audio*>(h); }
+size_t lugar(jint i) { return size_t(std::max<jint>(0, i)); }
+}
 
 JNI(jlong, vivo)(JNIEnv*, jobject) { return reinterpret_cast<jlong>(&motorVivo()); }
 JNI(jlong, crear)(JNIEnv*, jobject, jint fs) { auto* m = new Motor(); m->prepararSalida(fs); return reinterpret_cast<jlong>(m); }
@@ -40,6 +47,47 @@ JNI(void, patron)(JNIEnv* e, jobject, jlong h, jint t, jint compases, jfloatArra
 JNI(jint, formulas)(JNIEnv* e, jobject, jlong h, jint t, jstring una, jstring otra) {
     const auto texto = [&](jstring s) { const char* c = e->GetStringUTFChars(s, nullptr); std::string r = c ? c : ""; if (c) e->ReleaseStringUTFChars(s, c); return r; };
     return en(h).ponerFormulas(t, texto(una), texto(otra));
+}
+// Grabaciones. La dirección es la de un Audio, que vive hasta que se suelta.
+JNI(jlong, abrirAudio)(JNIEnv* e, jobject, jbyteArray datos, jint maximo, jdoubleArray ficha) {
+    const jsize n = e->GetArrayLength(datos); jbyte* d = e->GetByteArrayElements(datos, nullptr); if (!d) return 0;
+    const Abierta a = decodificar(reinterpret_cast<const uint8_t*>(d), size_t(n), lugar(maximo));
+    e->ReleaseByteArrayElements(datos, d, JNI_ABORT);
+    if (!a.audio) return 0;
+    const Ficha f = fichaDe(a.audio); const Tramo t = sinSilencio(a.audio);
+    const double r[] = {double(f.cuadros), double(f.canales), f.frecuencia, double(a.raiz), double(a.afinar), double(a.bucle), double(a.bucleA), double(a.bucleB), a.cortada ? 1.0 : 0.0, double(t.desde), double(t.hasta)};
+    e->SetDoubleArrayRegion(ficha, 0, std::min<jsize>(11, e->GetArrayLength(ficha)), r);
+    return reinterpret_cast<jlong>(new Audio(a.audio));
+}
+JNI(void, soltarAudio)(JNIEnv*, jobject, jlong h) { delete reinterpret_cast<Audio*>(h); }
+JNI(void, dibujar)(JNIEnv* e, jobject, jlong h, jint desde, jint hasta, jfloatArray destino) {
+    std::vector<float> b(size_t(e->GetArrayLength(destino)));
+    dibujar(audio(h), lugar(desde), lugar(hasta), int(b.size() / 2), b.data());
+    e->SetFloatArrayRegion(destino, 0, jsize(b.size()), b.data());
+}
+JNI(jfloat, nota)(JNIEnv*, jobject, jlong h, jint desde, jint hasta) { return notaDe(audio(h), lugar(desde), lugar(hasta)); }
+JNI(jfloat, pico)(JNIEnv*, jobject, jlong h, jint desde, jint hasta) { return picoDe(audio(h), lugar(desde), lugar(hasta)); }
+JNI(jintArray, golpes)(JNIEnv* e, jobject, jlong h, jfloat sensibilidad, jint desde, jint hasta) {
+    const auto g = golpesDe(audio(h), sensibilidad, lugar(desde), lugar(hasta)); const std::vector<jint> v(g.begin(), g.end());
+    jintArray r = e->NewIntArray(jsize(v.size())); if (r) e->SetIntArrayRegion(r, 0, jsize(v.size()), v.data());
+    return r;
+}
+// Dónde empieza y termina el bucle, los segundos de cruce y cuánto se parecen las puntas.
+JNI(void, bucle)(JNIEnv* e, jobject, jlong h, jint desde, jint hasta, jdoubleArray destino) {
+    const Vuelta v = buscarBucle(audio(h), lugar(desde), lugar(hasta)); const double r[] = {double(v.a), double(v.b), double(v.cruce), double(v.parecido)};
+    e->SetDoubleArrayRegion(destino, 0, std::min<jsize>(4, e->GetArrayLength(destino)), r);
+}
+// Diecinueve números por zona, en el orden de Zona.
+JNI(void, zonas)(JNIEnv* e, jobject, jlong h, jint pista, jlongArray audios, jdoubleArray datos) {
+    constexpr size_t K = 19; const size_t n = std::min(size_t(e->GetArrayLength(audios)), size_t(e->GetArrayLength(datos)) / K);
+    std::vector<jlong> a(n); std::vector<double> d(n * K); e->GetLongArrayRegion(audios, 0, jsize(n), a.data()); e->GetDoubleArrayRegion(datos, 0, jsize(n * K), d.data());
+    std::vector<Zona> z(n);
+    for (size_t i = 0; i < n; ++i) {
+        const double* v = &d[i * K]; Zona& q = z[i]; if (a[i]) q.grabacion = audio(a[i]);
+        q.desde = int(v[0]); q.hasta = int(v[1]); q.suave = int(v[2]); q.fuerte = int(v[3]); q.raiz = int(v[4]); q.afinar = float(v[5]); q.volumen = float(v[6]); q.lado = float(v[7]); q.inicio = int64_t(v[8]); q.fin = int64_t(v[9]);
+        q.bucle = int(v[10]); q.bucleA = int64_t(v[11]); q.bucleB = int64_t(v[12]); q.cruce = float(v[13]); q.alReves = v[14] > 0; q.vuelta = int(v[15]); q.vueltas = int(v[16]); q.grupo = int(v[17]); q.caida = float(v[18]);
+    }
+    en(h).ponerZonas(pista, z);
 }
 JNI(void, tempo)(JNIEnv*, jobject, jlong h, jfloat v) { en(h).ponerTempo(v); }
 JNI(void, shuffle)(JNIEnv*, jobject, jlong h, jfloat v, jboolean s) { en(h).ponerShuffle(v, s); }

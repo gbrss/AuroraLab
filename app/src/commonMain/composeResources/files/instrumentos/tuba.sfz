@@ -1,0 +1,9 @@
+// Tuba
+// VSCO 2 Community Edition, Versilian Studios, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=5.7 sample=tuba.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=37 pitch_keycenter=34 offset=0 end=92652 loop_start=69853 loop_end=92588 loop_crossfade=0.25 tune=1 volume=-2.7
+<region> lokey=38 hikey=43 pitch_keycenter=41 offset=94701 end=187407 loop_start=148025 loop_end=187343 loop_crossfade=0.25 tune=-2 volume=-2.3
+<region> lokey=44 hikey=49 pitch_keycenter=46 offset=189456 end=278919 loop_start=214134 loop_end=278855 loop_crossfade=0.25 volume=-3.0
+<region> lokey=50 hikey=55 pitch_keycenter=53 offset=280968 end=361409 loop_start=298027 loop_end=361345 loop_crossfade=0.25 tune=3 volume=-3.6
+<region> lokey=56 hikey=127 pitch_keycenter=58 offset=363458 end=449696 loop_start=402434 loop_end=449632 loop_crossfade=0.25 tune=-5 volume=-6.6

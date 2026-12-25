@@ -1,0 +1,11 @@
+// Fagot
+// VSCO 2 Community Edition, Versilian Studios, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=0.7 sample=fagot.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=45 pitch_keycenter=43 offset=0 end=97298 loop_start=31085 loop_end=97234 loop_crossfade=0.25 volume=-1.5
+<region> lokey=46 hikey=51 pitch_keycenter=48 offset=99347 end=184439 loop_start=112219 loop_end=184375 loop_crossfade=0.25 volume=-1.1
+<region> lokey=52 hikey=57 pitch_keycenter=55 offset=186488 end=262691 loop_start=203897 loop_end=262627 loop_crossfade=0.25 volume=-2.1
+<region> lokey=58 hikey=62 pitch_keycenter=60 offset=264740 end=354709 loop_start=277283 loop_end=354645 loop_crossfade=0.25 volume=-3.9
+<region> lokey=63 hikey=66 pitch_keycenter=64 offset=356758 end=445253 loop_start=379133 loop_end=445189 loop_crossfade=0.25 tune=-1 volume=-3.0
+<region> lokey=67 hikey=70 pitch_keycenter=69 offset=447302 end=536372 loop_start=463949 loop_end=536308 loop_crossfade=0.25 volume=-3.4
+<region> lokey=71 hikey=127 pitch_keycenter=72 offset=538421 end=624691 loop_start=566974 loop_end=624627 loop_crossfade=0.25 volume=-4.6

@@ -1,0 +1,15 @@
+// Violín solo
+// VSCO 2 Community Edition, Versilian Studios, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=2.6 sample=violin.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=57 pitch_keycenter=55 offset=0 end=84628 loop_start=16776 loop_end=84564 loop_crossfade=0.25 tune=1 volume=-3.6
+<region> lokey=58 hikey=62 pitch_keycenter=60 offset=86677 end=187908 loop_start=163492 loop_end=187844 loop_crossfade=0.25 tune=-2 volume=-2.9
+<region> lokey=63 hikey=66 pitch_keycenter=64 offset=189957 end=294101 loop_start=247820 loop_end=294037 loop_crossfade=0.25 tune=-1 volume=-1.5
+<region> lokey=67 hikey=70 pitch_keycenter=69 offset=296150 end=392422 loop_start=350184 loop_end=392358 loop_crossfade=0.25 tune=-15 volume=-0.2
+<region> lokey=71 hikey=74 pitch_keycenter=72 offset=394471 end=486737 loop_start=443785 loop_end=486673 loop_crossfade=0.25 tune=-3 volume=-5.6
+<region> lokey=75 hikey=78 pitch_keycenter=76 offset=488786 end=587617 loop_start=542484 loop_end=587553 loop_crossfade=0.25 tune=-17 volume=-3.3
+<region> lokey=79 hikey=82 pitch_keycenter=81 offset=589666 end=680254 loop_start=639640 loop_end=680190 loop_crossfade=0.16 tune=-2 volume=-2.9
+<region> lokey=83 hikey=86 pitch_keycenter=84 offset=682303 end=770352 loop_start=747210 loop_end=770288 loop_crossfade=0.1 tune=8 volume=-3.0
+<region> lokey=87 hikey=90 pitch_keycenter=88 offset=772401 end=850646 loop_start=826655 loop_end=850582 loop_crossfade=0.16 tune=-12 volume=-2.3
+<region> lokey=91 hikey=94 pitch_keycenter=93 offset=852695 end=917326 loop_start=890505 loop_end=917262 loop_crossfade=0.1 tune=-10 volume=-4.3
+<region> lokey=95 hikey=127 pitch_keycenter=96 offset=919375 end=1001301 loop_start=967224 loop_end=1001237 loop_crossfade=0.06 tune=5 volume=-5.8

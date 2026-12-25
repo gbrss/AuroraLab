@@ -1,0 +1,20 @@
+// Cuerdas en pizzicato
+// VSCO 2 y Versilian Community Sample Library, Versilian Studios, en el Discord SFZ GM Bank, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=9.5 sample=pizzicato.ogg
+<region> lokey=0 hikey=30 pitch_keycenter=28 offset=0 end=70559 tune=-2 volume=-2.3
+<region> lokey=31 hikey=34 pitch_keycenter=32 offset=72608 end=139980 tune=-1 volume=-3.2
+<region> lokey=35 hikey=38 pitch_keycenter=36 offset=142029 end=206359 tune=-3 volume=-3.2
+<region> lokey=39 hikey=42 pitch_keycenter=40 offset=208408 end=269833 tune=2 volume=-1.4
+<region> lokey=43 hikey=46 pitch_keycenter=44 offset=271882 end=330533 tune=3 volume=-6.5
+<region> lokey=47 hikey=50 pitch_keycenter=48 offset=332582 end=388584 tune=2 volume=-7.9
+<region> lokey=51 hikey=54 pitch_keycenter=52 offset=390633 end=444106 tune=4 volume=-2.8
+<region> lokey=55 hikey=58 pitch_keycenter=56 offset=446155 end=497213 tune=-3 volume=-4.4
+<region> lokey=59 hikey=62 pitch_keycenter=60 offset=499262 end=548014 tune=2 volume=-5.2
+<region> lokey=63 hikey=66 pitch_keycenter=64 offset=550063 end=596614 tune=-10 volume=-3.8
+<region> lokey=67 hikey=70 pitch_keycenter=68 offset=598663 end=643112 tune=3 volume=-2.6
+<region> lokey=71 hikey=74 pitch_keycenter=72 offset=645161 end=674266 volume=-3.7
+<region> lokey=75 hikey=80 pitch_keycenter=76 offset=676315 end=708066 tune=-1 volume=-2.4
+<region> lokey=81 hikey=86 pitch_keycenter=84 offset=710115 end=729518 tune=7 volume=-2.8
+<region> lokey=87 hikey=89 pitch_keycenter=88 offset=731567 end=750970 tune=7 volume=-1.5
+<region> lokey=90 hikey=127 pitch_keycenter=91 offset=753019 end=769776 tune=2 volume=1.9

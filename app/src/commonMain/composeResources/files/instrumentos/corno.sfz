@@ -1,0 +1,12 @@
+// Corno francés
+// VSCO 2 Community Edition, Versilian Studios, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=1.7 sample=corno.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=37 pitch_keycenter=36 offset=0 end=82052 loop_start=53680 loop_end=81988 loop_crossfade=0.25 tune=-1 volume=-1.5
+<region> lokey=38 hikey=41 pitch_keycenter=39 offset=84101 end=176679 loop_start=136324 loop_end=176615 loop_crossfade=0.25 tune=2 volume=-1.0
+<region> lokey=42 hikey=44 pitch_keycenter=43 offset=178728 end=275989 loop_start=224153 loop_end=275925 loop_crossfade=0.25 tune=-1 volume=0.5
+<region> lokey=45 hikey=48 pitch_keycenter=46 offset=278038 end=370346 loop_start=296802 loop_end=370282 loop_crossfade=0.25 tune=3 volume=-3.0
+<region> lokey=49 hikey=51 pitch_keycenter=50 offset=372395 end=452834 loop_start=407946 loop_end=452770 loop_crossfade=0.25 tune=4 volume=-3.1
+<region> lokey=52 hikey=55 pitch_keycenter=53 offset=454883 end=538992 loop_start=492176 loop_end=538928 loop_crossfade=0.25 tune=3 volume=-3.0
+<region> lokey=56 hikey=58 pitch_keycenter=57 offset=541041 end=628622 loop_start=559602 loop_end=628558 loop_crossfade=0.25 tune=1 volume=-5.0
+<region> lokey=59 hikey=127 pitch_keycenter=60 offset=630671 end=716951 loop_start=652599 loop_end=716887 loop_crossfade=0.25 tune=2 volume=-4.3

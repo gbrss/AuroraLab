@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
@@ -35,6 +36,35 @@ object Archivos {
     /** Dos textos cortos, o los de fábrica si faltan. */
     private fun formulas(o: JsonObject?, t: Tipo): Pair<String, String>? = if (t != Tipo.PIXEL) null else o?.lista("formulas")?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.filter { c -> c in ' '..'~' }?.take(200) }?.takeIf { it.size == 2 }?.let { it[0] to it[1] } ?: Fabrica.de(t)[0].formulas
 
+    private fun grabaciones(g: Grabaciones?) = g?.let { x -> if (x.instrumento.isNotEmpty()) buildJsonObject { put("instrumento", x.instrumento) } else buildJsonObject { put("zonas", buildJsonArray { x.zonas.forEach { add(zona(it)) } }) } }
+    private fun JsonObjectBuilder.lista(k: String, vararg v: Number) = put(k, buildJsonArray { v.forEach { add(JsonPrimitive(it)) } })
+    private fun zona(z: Zona) = buildJsonObject {
+        put("audio", z.audio); put("nombre", z.nombre); lista("teclas", z.desde, z.hasta); put("raiz", z.raiz)
+        if (z.suave != 1 || z.fuerte != 127) lista("fuerza", z.suave, z.fuerte)
+        if (z.afinar != 0f) put("afinar", z.afinar); if (z.volumen != 0f) put("volumen", z.volumen); if (z.lado != 0f) put("lado", z.lado)
+        if (z.inicio != 0 || z.fin != 0) lista("tramo", z.inicio, z.fin)
+        if (z.bucleB != 0) lista("bucle", z.bucle, z.bucleA, z.bucleB, z.cruce, z.caida)
+        if (z.alReves) put("al_reves", true); if (z.vueltas > 1) lista("vuelta", z.vuelta, z.vueltas); if (z.grupo != 0) put("grupo", z.grupo)
+    }
+    private val AUDIO = Regex("#[0-9a-f]{32}|[a-z_0-9]{1,30}\\.ogg"); private val INSTRUMENTO = Regex("[a-z_0-9]{1,30}")
+    private fun zona(o: JsonObject): Zona? {
+        // Los puntos de una grabación larga no caben justos en un decimal corto: se leen como enteros.
+        fun par(k: String) = o.lista(k).mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()?.takeIf { v -> !v.isNaN() && !v.isInfinite() } }
+        fun List<Double>.e(i: Int, min: Int, max: Int, sino: Int) = getOrNull(i)?.coerceIn(min.toDouble(), max.toDouble())?.toInt() ?: sino
+        val a = o.tex("audio")?.takeIf(AUDIO::matches) ?: return null; val t = par("teclas"); val f = par("fuerza"); val r = par("tramo"); val b = par("bucle"); val v = par("vuelta"); val m = Int.MAX_VALUE
+        val vueltas = v.e(1, 1, 64, 1)
+        return Zona(a, limpiar(o.tex("nombre") ?: "", 40), t.e(0, 0, 127, 0), t.e(1, 0, 127, 127), f.e(0, 0, 127, 1), f.e(1, 0, 127, 127), (o.ent("raiz") ?: 60).coerceIn(0, 127), (o.num("afinar") ?: 0f).coerceIn(-24f, 24f), (o.num("volumen") ?: 0f).coerceIn(-60f, 18f), (o.num("lado") ?: 0f).coerceIn(-1f, 1f),
+            r.e(0, 0, m, 0), r.e(1, 0, m, 0), b.e(0, 0, 2, 0), b.e(1, 0, m, 0), b.e(2, 0, m, 0), (b.getOrNull(3) ?: 0.0).coerceIn(0.0, 10.0).toFloat(), o.sino("al_reves") ?: false, v.e(0, 0, vueltas - 1, 0), vueltas, (o.ent("grupo") ?: 0).coerceIn(0, 999), (b.getOrNull(4) ?: 0.0).coerceIn(0.0, 400.0).toFloat())
+    }
+    private fun grabaciones(o: JsonObject?, t: Tipo): Grabaciones? {
+        if (t != Tipo.CINTA && t != Tipo.PULSO) return null
+        val g = o?.obj("grabaciones") ?: return if (t == Tipo.CINTA) Fabrica.de(t)[0].grabaciones else null
+        g.tex("instrumento")?.takeIf(INSTRUMENTO::matches)?.let { return Grabaciones(it) }
+        return Grabaciones(zonas = g.lista("zonas").take(1024).mapNotNull { (it as? JsonObject)?.let(::zona) })
+    }
+    /** Las grabaciones propias que nombra una canción o un preset. */
+    fun propias(g: Collection<Grabaciones?>) = g.flatMap { it?.zonas.orEmpty() }.filter { it.propia }.mapTo(LinkedHashSet()) { it.audio }
+
     /** Antes de la 0.4.0 había seis efectos de dos perillas. Se pasan a los de ahora con el mismo sonido. */
     private fun efectosViejos(o: JsonObject?, desde: Int): Map<Int, Float> {
         val m = HashMap<Int, Float>()
@@ -54,7 +84,7 @@ object Archivos {
     fun nombreDe(t: String, ext: String) = t.map { if (it.isLetterOrDigit() || it in " _-") it else ' ' }.joinToString("").trim().ifEmpty { "Sin nombre" } + "." + ext
 
     fun preset(p: Preset): String = Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), buildJsonObject {
-        put("formato", "auroralab-preset"); put("version", 1); put("maquina", p.tipo.clave); put("nombre", p.nombre); put("parametros", valores(p.tipo.params) { p.valor(it) }); formulas(p.formulas)?.let { put("formulas", it) }
+        put("formato", "auroralab-preset"); put("version", 1); put("maquina", p.tipo.clave); put("nombre", p.nombre); put("parametros", valores(p.tipo.params) { p.valor(it) }); formulas(p.formulas)?.let { put("formulas", it) }; grabaciones(p.grabaciones)?.let { put("grabaciones", it) }
     })
     /** Devuelve null si el texto no es un preset. */
     fun preset(texto: String): Preset? {
@@ -62,7 +92,7 @@ object Archivos {
         val t = tipo(o.tex("maquina")) ?: return null
         val v = o.obj("parametros") ?: return null
         if (o.tex("formato") != "auroralab-preset") return null
-        return Preset(t, limpiar(o.tex("nombre") ?: "").ifEmpty { "Importado" }, valores(t.params, v), formulas(o, t))
+        return Preset(t, limpiar(o.tex("nombre") ?: "").ifEmpty { "Importado" }, valores(t.params, v), formulas(o, t), grabaciones(o, t))
     }
 
     /** Los nombres de los parámetros del canal llevan prefijo: "volumen" existe también en las máquinas. */
@@ -98,7 +128,7 @@ object Archivos {
         put("master", valores(Mezcla.master) { p.master[it.i] })
         put("pistas", buildJsonArray { p.pistas.forEach { t -> add(buildJsonObject {
             put("id", t.id); put("maquina", t.tipo.clave); put("nombre", t.nombre); put("preset", t.preset); put("actual", t.actual); put("octava", t.octava); put("solo", t.solo)
-            put("parametros", valores(t.tipo.params) { t.valores[it.i] }); put("canal", valores(Mezcla.canal) { t.valores[it.i] }); formulas(t.formulas)?.let { put("formulas", it) }
+            put("parametros", valores(t.tipo.params) { t.valores[it.i] }); put("canal", valores(Mezcla.canal) { t.valores[it.i] }); formulas(t.formulas)?.let { put("formulas", it) }; grabaciones(t.grabaciones)?.let { put("grabaciones", it) }
             put("patrones", patrones(t.tipo, t.patrones))
             put("clips", buildJsonArray { t.clips.forEach { c -> add(buildJsonArray { add(JsonPrimitive(c.inicio)); add(JsonPrimitive(c.largo)); add(JsonPrimitive(c.patron)) }) } })
         }) } })
@@ -121,7 +151,7 @@ object Archivos {
                     val k = (a[2] as? JsonPrimitive)?.contentOrNull?.takeIf(CLAVE::matches) ?: return@mapNotNull null
                     if (i !in 0..998 || l < 1) null else Clip(id(), i, l.coerceAtMost(999 - i), k)
                 }, solo = t.sino("solo") ?: false
-            ).con(valores(tipo.params, t.obj("parametros")) + valores(Mezcla.canal, t.obj("canal")) + efectosViejos(t.obj("canal"), Ca.EFECTO)).copy(formulas = formulas(t, tipo))
+            ).con(valores(tipo.params, t.obj("parametros")) + valores(Mezcla.canal, t.obj("canal")) + efectosViejos(t.obj("canal"), Ca.EFECTO)).copy(formulas = formulas(t, tipo), grabaciones = grabaciones(t, tipo))
         }
         if (pistas.isEmpty()) return null
         val z = o["zona"]?.numeros()?.takeIf { it.size == 2 }?.let { it[0].toInt().coerceIn(0, 998) to it[1].toInt().coerceIn(1, 999) }?.takeIf { it.first < it.second }
@@ -139,12 +169,19 @@ object Archivos {
         }
     }
 
+    /** La lista de grabaciones propias, con sus nombres. */
+    fun guardadas(l: List<Muestrario.Guardada>): String = buildJsonArray { l.forEach { g -> add(buildJsonObject { put("audio", g.audio); put("nombre", g.nombre); put("segundos", g.segundos); put("bytes", g.bytes) }) } }.toString()
+    fun guardadas(texto: String): List<Muestrario.Guardada> = (runCatching { Json.parseToJsonElement(texto) }.getOrNull() as? JsonArray).orEmpty().mapNotNull { x ->
+        val o = x as? JsonObject ?: return@mapNotNull null
+        Muestrario.Guardada(o.tex("audio")?.takeIf { it.startsWith("#") && AUDIO.matches(it) } ?: return@mapNotNull null, limpiar(o.tex("nombre") ?: "", 40).ifEmpty { "?" }, (o.num("segundos") ?: 0f).coerceAtLeast(0f), (o.ent("bytes") ?: 0).coerceAtLeast(0))
+    }
+
     data class Ajustes(val idioma: String = "", val api: Int = 0, val volMetro: Float = .5f, val controles: Map<Int, Int> = emptyMap(), val propios: List<Preset> = emptyList(), val avisar: Boolean = true)
 
     fun ajustes(a: Ajustes): String = buildJsonObject {
         put("version", 2); put("idioma", a.idioma); put("api", a.api); put("volMetro", a.volMetro); put("avisar", a.avisar)
         put("controles", buildJsonObject { a.controles.forEach { (cc, d) -> put(cc.toString(), d) } })
-        put("propios", buildJsonArray { a.propios.forEach { p -> add(buildJsonObject { put("maquina", p.tipo.clave); put("nombre", p.nombre); put("parametros", valores(p.tipo.params) { p.valor(it) }); formulas(p.formulas)?.let { put("formulas", it) } }) } })
+        put("propios", buildJsonArray { a.propios.forEach { p -> add(buildJsonObject { put("maquina", p.tipo.clave); put("nombre", p.nombre); put("parametros", valores(p.tipo.params) { p.valor(it) }); formulas(p.formulas)?.let { put("formulas", it) }; grabaciones(p.grabaciones)?.let { put("grabaciones", it) } }) } })
     }.toString()
 
     /** Los controladores guardados cuando cada pista tenía 64 parámetros. */
@@ -167,7 +204,7 @@ object Archivos {
             o.lista("propios").mapNotNull { e ->
                 val p = e as? JsonObject ?: return@mapNotNull null
                 val t = tipo(p.tex("maquina") ?: "acida") ?: return@mapNotNull null
-                Preset(t, limpiar(p.tex("nombre") ?: "").ifEmpty { return@mapNotNull null }, valores(t.params, p.obj("parametros")), formulas(p, t))
+                Preset(t, limpiar(p.tex("nombre") ?: "").ifEmpty { return@mapNotNull null }, valores(t.params, p.obj("parametros")), formulas(p, t), grabaciones(p, t))
             }, o.sino("avisar") ?: true)
     }
 }

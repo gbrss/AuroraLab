@@ -1,0 +1,19 @@
+// Clavecín francés
+// Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=3.2 sample=clavecin.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=29 pitch_keycenter=26 offset=0 end=83980 loop_start=63452 loop_end=83916 loop_crossfade=0.232 aurora_caida=3.42 volume=-3.0
+<region> lokey=30 hikey=34 pitch_keycenter=32 offset=86029 end=166921 loop_start=147264 loop_end=166857 loop_crossfade=0.2222 aurora_caida=3.71 tune=2 volume=-3.2
+<region> lokey=35 hikey=38 pitch_keycenter=36 offset=168970 end=235484 loop_start=219227 loop_end=235420 loop_crossfade=0.1836 aurora_caida=3.18 tune=1 volume=-0.9
+<region> lokey=39 hikey=42 pitch_keycenter=40 offset=237533 end=301617 loop_start=282247 loop_end=301553 loop_crossfade=0.2189 aurora_caida=3.56 tune=2 volume=-3.6
+<region> lokey=43 hikey=46 pitch_keycenter=44 offset=303666 end=371634 loop_start=347299 loop_end=371570 loop_crossfade=0.25 aurora_caida=4.71 tune=2 volume=-1.3
+<region> lokey=47 hikey=50 pitch_keycenter=48 offset=373683 end=438163 loop_start=417836 loop_end=438099 loop_crossfade=0.2298 aurora_caida=6.38 volume=-4.9
+<region> lokey=51 hikey=54 pitch_keycenter=52 offset=440212 end=500551 loop_start=481730 loop_end=500487 loop_crossfade=0.2127 aurora_caida=5.99 tune=-1 volume=-6.1
+<region> lokey=55 hikey=58 pitch_keycenter=56 offset=502600 end=559159 loop_start=542070 loop_end=559095 loop_crossfade=0.193 aurora_caida=4.34 tune=1 volume=-4.2
+<region> lokey=59 hikey=62 pitch_keycenter=60 offset=561208 end=615098 loop_start=596289 loop_end=615034 loop_crossfade=0.2029 aurora_caida=8.16 tune=1 volume=-3.3
+<region> lokey=63 hikey=66 pitch_keycenter=64 offset=617147 end=661818 loop_start=648226 loop_end=661754 loop_crossfade=0.1534 aurora_caida=5.43 volume=-2.5
+<region> lokey=67 hikey=70 pitch_keycenter=68 offset=663867 end=711923 loop_start=697721 loop_end=711859 loop_crossfade=0.1603 aurora_caida=10.02 volume=-3.7
+<region> lokey=71 hikey=74 pitch_keycenter=72 offset=713972 end=758572 loop_start=741279 loop_end=758508 loop_crossfade=0.1253 aurora_caida=15.56 volume=-2.0
+<region> lokey=75 hikey=78 pitch_keycenter=76 offset=760621 end=803372 loop_start=792710 loop_end=803308 loop_crossfade=0.1202 aurora_caida=10.6 tune=1 volume=-2.3
+<region> lokey=79 hikey=82 pitch_keycenter=80 offset=805421 end=845531 loop_start=837485 loop_end=845467 loop_crossfade=0.0905 aurora_caida=11.58 volume=-2.3
+<region> lokey=83 hikey=127 pitch_keycenter=84 offset=847580 end=885499 loop_start=878515 loop_end=885435 loop_crossfade=0.0785 aurora_caida=17.95 tune=-1 volume=-0.9

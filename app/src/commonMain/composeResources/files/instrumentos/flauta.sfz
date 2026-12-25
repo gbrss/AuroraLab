@@ -1,0 +1,14 @@
+// Flauta traversa
+// VSCO 2 Community Edition, Versilian Studios, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=0.6 sample=flauta.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=62 pitch_keycenter=60 offset=0 end=112862 loop_start=69099 loop_end=112798 loop_crossfade=0.25 volume=0.4
+<region> lokey=63 hikey=66 pitch_keycenter=64 offset=114911 end=217837 loop_start=167808 loop_end=217773 loop_crossfade=0.25 volume=0.1
+<region> lokey=67 hikey=70 pitch_keycenter=69 offset=219886 end=297686 loop_start=271122 loop_end=297622 loop_crossfade=0.25 tune=1 volume=-1.0
+<region> lokey=71 hikey=74 pitch_keycenter=72 offset=299735 end=402972 loop_start=354219 loop_end=402908 loop_crossfade=0.25 tune=-2 volume=-2.6
+<region> lokey=75 hikey=78 pitch_keycenter=76 offset=405021 end=497395 loop_start=438987 loop_end=497331 loop_crossfade=0.25 tune=-1 volume=-2.7
+<region> lokey=79 hikey=82 pitch_keycenter=81 offset=499444 end=586709 loop_start=547538 loop_end=586645 loop_crossfade=0.25 tune=-1 volume=-3.4
+<region> lokey=83 hikey=86 pitch_keycenter=84 offset=588758 end=658990 loop_start=614285 loop_end=658926 loop_crossfade=0.25 tune=3 volume=-3.3
+<region> lokey=87 hikey=90 pitch_keycenter=88 offset=661039 end=738423 loop_start=702410 loop_end=738359 loop_crossfade=0.25 tune=-1 volume=-3.9
+<region> lokey=91 hikey=94 pitch_keycenter=93 offset=740472 end=820276 loop_start=771602 loop_end=820212 loop_crossfade=0.16 tune=2 volume=-4.6
+<region> lokey=95 hikey=127 pitch_keycenter=96 offset=822325 end=903210 loop_start=863963 loop_end=903146 loop_crossfade=0.16 tune=-1 volume=-7.7

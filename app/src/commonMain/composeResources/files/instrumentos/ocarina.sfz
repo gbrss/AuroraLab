@@ -1,0 +1,9 @@
+// Ocarina
+// Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=-1.7 sample=ocarina.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=71 pitch_keycenter=69 offset=0 end=89239 loop_start=61984 loop_end=89175 loop_crossfade=0.25 tune=2 volume=-3.4
+<region> lokey=72 hikey=74 pitch_keycenter=73 offset=91288 end=159769 loop_start=104674 loop_end=159705 loop_crossfade=0.25 tune=-8 volume=-3.0
+<region> lokey=75 hikey=78 pitch_keycenter=76 offset=161818 end=251304 loop_start=184520 loop_end=251240 loop_crossfade=0.25 tune=-5 volume=-2.5
+<region> lokey=79 hikey=82 pitch_keycenter=80 offset=253353 end=317753 loop_start=277147 loop_end=317689 loop_crossfade=0.25 tune=-12 volume=-3.2
+<region> lokey=83 hikey=127 pitch_keycenter=84 offset=319802 end=394266 loop_start=337159 loop_end=394202 loop_crossfade=0.25 tune=-14 volume=-0.6

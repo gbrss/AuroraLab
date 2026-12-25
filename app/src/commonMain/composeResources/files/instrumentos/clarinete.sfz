@@ -1,0 +1,15 @@
+// Clarinete
+// VSCO 2 Community Edition, Versilian Studios, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=0.1 sample=clarinete.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=51 pitch_keycenter=50 offset=0 end=98563 loop_start=52267 loop_end=98499 loop_crossfade=0.25 tune=-1 volume=-2.1
+<region> lokey=52 hikey=55 pitch_keycenter=53 offset=100612 end=181172 loop_start=117501 loop_end=181108 loop_crossfade=0.25 tune=-1 volume=-1.0
+<region> lokey=56 hikey=60 pitch_keycenter=58 offset=183221 end=282096 loop_start=229651 loop_end=282032 loop_crossfade=0.25 tune=-1 volume=-2.6
+<region> lokey=61 hikey=63 pitch_keycenter=62 offset=284145 end=368782 loop_start=305830 loop_end=368718 loop_crossfade=0.25 volume=-5.3
+<region> lokey=64 hikey=67 pitch_keycenter=65 offset=370831 end=463723 loop_start=397390 loop_end=463659 loop_crossfade=0.25 tune=-3 volume=-4.3
+<region> lokey=68 hikey=72 pitch_keycenter=70 offset=465772 end=560597 loop_start=494262 loop_end=560533 loop_crossfade=0.25 tune=-1 volume=-5.0
+<region> lokey=73 hikey=75 pitch_keycenter=74 offset=562646 end=649792 loop_start=616189 loop_end=649728 loop_crossfade=0.25 tune=-2 volume=-2.8
+<region> lokey=76 hikey=79 pitch_keycenter=77 offset=651841 end=739162 loop_start=716894 loop_end=739098 loop_crossfade=0.25 tune=-2 volume=-3.0
+<region> lokey=80 hikey=84 pitch_keycenter=82 offset=741211 end=825139 loop_start=794723 loop_end=825075 loop_crossfade=0.25 tune=-2 volume=-2.8
+<region> lokey=85 hikey=88 pitch_keycenter=86 offset=827188 end=903931 loop_start=883260 loop_end=903867 loop_crossfade=0.2337 tune=-4 volume=-4.7
+<region> lokey=89 hikey=127 pitch_keycenter=90 offset=905980 end=990053 loop_start=971545 loop_end=989989 loop_crossfade=0.2091 tune=100 volume=-5.3

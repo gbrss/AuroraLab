@@ -242,7 +242,7 @@ void Motor::ponerZonas(int pista, const std::vector<Zona>& zonas) {
     for (const Zona& z : zonas) {
         ParZonas::Una u; u.desde = std::clamp(z.desde, 0, 127); u.hasta = std::clamp(z.hasta, u.desde, 127); u.suave = std::clamp(z.suave, 0, 127); u.fuerte = std::clamp(z.fuerte, u.suave, 127);
         u.raiz = double(std::clamp(z.raiz, 0, 127)) - double(std::isfinite(z.afinar) ? std::clamp(z.afinar, -24.f, 24.f) : 0.f);
-        const float v = std::isfinite(z.volumen) ? std::clamp(z.volumen, 0.f, 4.f) : 1.f, l = std::isfinite(z.lado) ? std::clamp(z.lado, -1.f, 1.f) : 0.f;
+        const float v = std::isfinite(z.volumen) ? std::clamp(z.volumen, 0.f, 8.f) : 1.f, l = std::isfinite(z.lado) ? std::clamp(z.lado, -1.f, 1.f) : 0.f;
         u.gl = v * std::min(1.f, 1 - l); u.gr = v * std::min(1.f, 1 + l);
         u.caida = std::isfinite(z.caida) ? std::clamp(z.caida, 0.f, 400.f) : 0.f; u.vueltas = std::clamp(z.vueltas, 1, 64); u.vuelta = std::clamp(z.vuelta, 0, u.vueltas - 1); u.grupo = z.grupo;
         const Receta c = receta(z, double(u.hasta) - u.raiz, fs);

@@ -7,6 +7,9 @@ object Fabrica {
     /** Tono, golpe, caída y nivel de cada golpe, de 0 a 100. */
     private fun p(n: String, vararg g: List<Int>) = Preset(Tipo.PULSO, n, g.flatMapIndexed { i, l -> l.mapIndexed { j, v -> i * 4 + j to v / 100f } }.toMap())
 
+    /** Una batería grabada: suena entera, sin recortar su caída. */
+    private fun k(n: String, archivo: String) = Preset(Tipo.PULSO, n, (0..7).associate { it * 4 + 2 to 1f }, grabaciones = Grabaciones(archivo))
+
     private val acida = listOf(
         a("Neblina"),
         a("Goma", Ac.CORTE to .2f, Ac.RESO to .42f, Ac.ENV to .72f, Ac.CAIDA to .28f, Ac.SAT to .15f),
@@ -23,6 +26,8 @@ object Fabrica {
         p("Cemento", listOf(40, 70, 60, 77), listOf(38, 70, 62, 71), listOf(45, 60, 60, 63), listOf(40, 60, 40, 63), listOf(45, 60, 40, 62), listOf(45, 60, 55, 59), listOf(38, 60, 55, 68), listOf(40, 50, 40, 54)),
         p("Papel", listOf(60, 35, 28, 83), listOf(66, 75, 25, 72), listOf(62, 40, 25, 70), listOf(65, 70, 20, 70), listOf(66, 70, 25, 68), listOf(62, 60, 32, 64), listOf(64, 40, 30, 74), listOf(62, 60, 20, 58)),
         p("Trueno", listOf(30, 55, 92, 76), listOf(30, 60, 85, 68), listOf(32, 60, 88, 62), listOf(30, 60, 80, 62), listOf(34, 40, 55, 59), listOf(32, 40, 85, 55), listOf(30, 70, 88, 69), listOf(28, 50, 80, 52)),
+        k("Acústica", "pulso_acustica"),
+        k("Latina", "pulso_latina"),
         p("Juguete", listOf(76, 85, 35, 78), listOf(80, 40, 30, 68), listOf(80, 60, 30, 66), listOf(82, 40, 45, 68), listOf(80, 20, 35, 66), listOf(78, 20, 45, 62), listOf(80, 80, 40, 72), listOf(80, 80, 45, 62))
     )
     private val prisma = listOf(
@@ -109,6 +114,48 @@ object Fabrica {
         x("Volcán", "rnd(t>>(c>>5))", "t", 50, 25, 45, 15, 80, 85, 20, 60, 0, 60, 0, 52, 0, 40, 94),
         x("Triángulo", "t&128?~t*2:t*2", "t", 50, 25, 50, 0, 55, 100, 50, 30, 0, 60, 0, 48, 80, 12, 87)
     )
-    fun de(t: Tipo) = when (t) { Tipo.ACIDA -> acida; Tipo.PULSO -> pulso; Tipo.PRISMA -> prisma; Tipo.VELO -> velo; Tipo.COBRE -> cobre; Tipo.GIRO -> giro; Tipo.FIBRA -> fibra; Tipo.MAREA -> marea; Tipo.PIXEL -> pixel }
+    /** Un instrumento de composeResources/files/instrumentos. */
+    private fun i(n: String, archivo: String, vararg v: Pair<Int, Float>) = Preset(Tipo.CINTA, n, v.toMap(), grabaciones = Grabaciones(archivo))
+    private val cinta = listOf(
+        i("Piano", "piano", Ci.SOLTAR to .34f, Ci.TOQUE to .8f, Ci.ANCHURA to .5f, Ci.VOLUMEN to .75f),
+        i("Piano eléctrico", "electrico", Ci.SOLTAR to .3f, Ci.TOQUE to .75f, Ci.CORTE to .72f, Ci.ENV to .4f, Ci.VOLUMEN to .75f),
+        i("Clavecín", "clavecin", Ci.SOLTAR to .22f, Ci.TOQUE to .25f, Ci.VOLUMEN to .75f),
+        i("Órgano de tubos", "organo", Ci.ATAQUE to .1f, Ci.SOLTAR to .42f, Ci.TOQUE to .1f, Ci.VOLUMEN to .75f),
+        i("Guitarra", "guitarra", Ci.SOLTAR to .3f, Ci.TOQUE to .75f, Ci.CORTE to .76f, Ci.ENV to .35f, Ci.VOLUMEN to .75f),
+        i("Guitarra limpia", "limpia", Ci.SOLTAR to .26f, Ci.TOQUE to .7f, Ci.VOLUMEN to .75f),
+        i("Bajo", "bajo", Ci.SOLTAR to .2f, Ci.TOQUE to .65f, Ci.VOLUMEN to .75f),
+        i("Contrabajo", "contrabajo", Ci.SOLTAR to .26f, Ci.TOQUE to .7f, Ci.VOLUMEN to .75f),
+        i("Arpa", "arpa", Ci.SOLTAR to .7f, Ci.TOQUE to .75f, Ci.CORTE to .78f, Ci.ENV to .35f, Ci.VOLUMEN to .75f),
+        i("Cuerdas", "cuerdas", Ci.ATAQUE to .22f, Ci.SOLTAR to .46f, Ci.TOQUE to .6f, Ci.CORTE to .74f, Ci.ENV to .35f, Ci.VOLUMEN to .75f),
+        i("Violín", "violin", Ci.ATAQUE to .1f, Ci.SOLTAR to .32f, Ci.TOQUE to .6f, Ci.VOLUMEN to .75f),
+        i("Violonchelos", "chelos", Ci.ATAQUE to .16f, Ci.SOLTAR to .4f, Ci.TOQUE to .6f, Ci.VOLUMEN to .75f),
+        i("Pizzicato", "pizzicato", Ci.SOLTAR to .5f, Ci.TOQUE to .75f, Ci.VOLUMEN to .75f),
+        i("Trémolo", "tremolo", Ci.ATAQUE to .16f, Ci.SOLTAR to .4f, Ci.TOQUE to .6f, Ci.VOLUMEN to .75f),
+        i("Flauta", "flauta", Ci.ATAQUE to .06f, Ci.SOLTAR to .24f, Ci.TOQUE to .55f, Ci.VOLUMEN to .75f),
+        i("Flauta dulce", "dulce", Ci.ATAQUE to .06f, Ci.SOLTAR to .22f, Ci.TOQUE to .5f, Ci.VOLUMEN to .75f),
+        i("Ocarina", "ocarina", Ci.ATAQUE to .06f, Ci.SOLTAR to .24f, Ci.TOQUE to .5f, Ci.VOLUMEN to .75f),
+        i("Clarinete", "clarinete", Ci.ATAQUE to .06f, Ci.SOLTAR to .22f, Ci.TOQUE to .6f, Ci.VOLUMEN to .75f),
+        i("Oboe", "oboe", Ci.ATAQUE to .05f, Ci.SOLTAR to .22f, Ci.TOQUE to .6f, Ci.VOLUMEN to .75f),
+        i("Fagot", "fagot", Ci.ATAQUE to .05f, Ci.SOLTAR to .22f, Ci.TOQUE to .6f, Ci.VOLUMEN to .75f),
+        i("Saxofón", "saxo", Ci.ATAQUE to .04f, Ci.SOLTAR to .24f, Ci.TOQUE to .6f, Ci.VOLUMEN to .75f),
+        i("Armónica", "armonica", Ci.ATAQUE to .05f, Ci.SOLTAR to .22f, Ci.TOQUE to .5f, Ci.VOLUMEN to .75f),
+        i("Trompeta", "trompeta", Ci.ATAQUE to .04f, Ci.SOLTAR to .22f, Ci.TOQUE to .65f, Ci.VOLUMEN to .75f),
+        i("Trombón", "trombon", Ci.ATAQUE to .05f, Ci.SOLTAR to .24f, Ci.TOQUE to .65f, Ci.VOLUMEN to .75f),
+        i("Corno", "corno", Ci.ATAQUE to .08f, Ci.SOLTAR to .3f, Ci.TOQUE to .6f, Ci.VOLUMEN to .75f),
+        i("Tuba", "tuba", Ci.ATAQUE to .05f, Ci.SOLTAR to .24f, Ci.TOQUE to .6f, Ci.VOLUMEN to .75f),
+        i("Bronces", "bronces", Ci.ATAQUE to .05f, Ci.SOLTAR to .28f, Ci.TOQUE to .65f, Ci.CORTE to .76f, Ci.ENV to .4f, Ci.VOLUMEN to .75f),
+        i("Marimba", "marimba", Ci.SOLTAR to .62f, Ci.TOQUE to .8f, Ci.VOLUMEN to .75f),
+        i("Vibráfono", "vibrafono", Ci.SOLTAR to .6f, Ci.TOQUE to .8f, Ci.RITMO to .55f, Ci.FONDO to .22f, Ci.DESTINO to 1f, Ci.VOLUMEN to .75f),
+        i("Glockenspiel", "glock", Ci.SOLTAR to .75f, Ci.TOQUE to .8f, Ci.VOLUMEN to .75f),
+        i("Xilófono", "xilofono", Ci.SOLTAR to .6f, Ci.TOQUE to .8f, Ci.VOLUMEN to .75f),
+        i("Campanas", "campanas", Ci.SOLTAR to .8f, Ci.TOQUE to .75f, Ci.VOLUMEN to .75f),
+        i("Kalimba", "kalimba", Ci.SOLTAR to .6f, Ci.TOQUE to .75f, Ci.VOLUMEN to .75f),
+        i("Copas", "copas", Ci.ATAQUE to .35f, Ci.SOLTAR to .6f, Ci.TOQUE to .5f, Ci.VOLUMEN to .75f),
+        i("Timbales", "timbales", Ci.SOLTAR to .7f, Ci.TOQUE to .8f, Ci.VOLUMEN to .75f),
+        i("Batería", "bateria", Ci.MODO to .5f, Ci.TOQUE to .85f, Ci.VOLUMEN to .75f)
+    )
+    /** Desde qué do conviene mostrar el teclado para cada instrumento de Cinta. */
+    fun octava(g: Grabaciones?) = when (g?.instrumento) { "bateria", "bajo", "contrabajo", "tuba", "timbales" -> 36; "chelos", "fagot", "trombon" -> 48; "glock", "xilofono" -> 72; else -> 60 }
+    fun de(t: Tipo) = when (t) { Tipo.ACIDA -> acida; Tipo.PULSO -> pulso; Tipo.PRISMA -> prisma; Tipo.VELO -> velo; Tipo.COBRE -> cobre; Tipo.GIRO -> giro; Tipo.FIBRA -> fibra; Tipo.MAREA -> marea; Tipo.PIXEL -> pixel; Tipo.CINTA -> cinta }
     fun preset(t: Tipo, nombre: String) = de(t).first { it.nombre == nombre }
 }

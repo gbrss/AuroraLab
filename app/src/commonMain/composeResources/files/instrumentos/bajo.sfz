@@ -1,0 +1,22 @@
+// Bajo eléctrico
+// Fashionbass, Karoryfer Samples, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=10.9 sample=bajo.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=26 pitch_keycenter=24 lovel=1 hivel=88 offset=0 end=96647 loop_start=72431 loop_end=96583 loop_crossfade=0.25 aurora_caida=1.86 tune=-21 volume=-3.9
+<region> lokey=0 hikey=26 pitch_keycenter=24 lovel=89 hivel=127 offset=98696 end=186412 loop_start=160932 loop_end=186348 loop_crossfade=0.25 aurora_caida=1.91 tune=-29 volume=-3.2
+<region> lokey=27 hikey=32 pitch_keycenter=29 lovel=1 hivel=88 offset=188461 end=286993 loop_start=256462 loop_end=286929 loop_crossfade=0.25 aurora_caida=4.27 tune=-10 volume=-3.0
+<region> lokey=27 hikey=32 pitch_keycenter=29 lovel=89 hivel=127 offset=289042 end=387030 loop_start=351360 loop_end=386966 loop_crossfade=0.25 aurora_caida=3.86 tune=-19 volume=-1.8
+<region> lokey=33 hikey=36 pitch_keycenter=35 lovel=1 hivel=88 offset=389079 end=481507 loop_start=465068 loop_end=481443 loop_crossfade=0.1857 aurora_caida=4.39 tune=-10 volume=-2.8
+<region> lokey=33 hikey=36 pitch_keycenter=35 lovel=89 hivel=127 offset=483556 end=577401 loop_start=560939 loop_end=577337 loop_crossfade=0.1859 aurora_caida=3.59 tune=-11 volume=2.5
+<region> lokey=37 hikey=41 pitch_keycenter=38 lovel=1 hivel=88 offset=579450 end=657002 loop_start=641970 loop_end=656938 loop_crossfade=0.1697 aurora_caida=3.45 tune=-10 volume=-3.0
+<region> lokey=37 hikey=41 pitch_keycenter=38 lovel=89 hivel=127 offset=659051 end=738826 loop_start=723807 loop_end=738762 loop_crossfade=0.1696 aurora_caida=3.75 tune=-12 volume=-0.2
+<region> lokey=42 hikey=47 pitch_keycenter=44 lovel=1 hivel=88 offset=740875 end=825315 loop_start=791935 loop_end=825251 loop_crossfade=0.25 aurora_caida=2.47 tune=-5 volume=-5.7
+<region> lokey=42 hikey=47 pitch_keycenter=44 lovel=89 hivel=127 offset=827364 end=911851 loop_start=878438 loop_end=911787 loop_crossfade=0.25 aurora_caida=2.43 tune=-5 volume=0.2
+<region> lokey=48 hikey=53 pitch_keycenter=50 lovel=1 hivel=88 offset=913900 end=994167 loop_start=980552 loop_end=994103 loop_crossfade=0.1537 aurora_caida=2.68 tune=2 volume=-4.5
+<region> lokey=48 hikey=53 pitch_keycenter=50 lovel=89 hivel=127 offset=996216 end=1076418 loop_start=1044581 loop_end=1076354 loop_crossfade=0.24 aurora_caida=2.52 tune=6 volume=1.0
+<region> lokey=54 hikey=59 pitch_keycenter=56 lovel=1 hivel=88 offset=1078467 end=1154639 loop_start=1141810 loop_end=1154575 loop_crossfade=0.1447 aurora_caida=3.38 tune=3 volume=-5.7
+<region> lokey=54 hikey=59 pitch_keycenter=56 lovel=89 hivel=127 offset=1156688 end=1232923 loop_start=1220087 loop_end=1232859 loop_crossfade=0.1448 aurora_caida=3.52 tune=3 volume=-2.2
+<region> lokey=60 hikey=65 pitch_keycenter=62 lovel=1 hivel=88 offset=1234972 end=1307337 loop_start=1284599 loop_end=1307273 loop_crossfade=0.25 aurora_caida=3.78 volume=-8.9
+<region> lokey=60 hikey=65 pitch_keycenter=62 lovel=89 hivel=127 offset=1309386 end=1381881 loop_start=1358989 loop_end=1381817 loop_crossfade=0.25 aurora_caida=3.59 volume=1.1
+<region> lokey=66 hikey=127 pitch_keycenter=69 lovel=1 hivel=88 offset=1383930 end=1452656 loop_start=1431250 loop_end=1452592 loop_crossfade=0.242 aurora_caida=12.83 tune=8 volume=-9.8
+<region> lokey=66 hikey=127 pitch_keycenter=69 lovel=89 hivel=127 offset=1454705 end=1523381 loop_start=1501989 loop_end=1523317 loop_crossfade=0.2418 aurora_caida=12.63 tune=6 volume=-9.6

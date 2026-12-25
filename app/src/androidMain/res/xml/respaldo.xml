@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Las grabaciones pesan demasiado para la copia automática de Android: con ellas dejaría de copiar también las canciones. -->
+<full-backup-content>
+    <exclude domain="file" path="muestras/" />
+</full-backup-content>

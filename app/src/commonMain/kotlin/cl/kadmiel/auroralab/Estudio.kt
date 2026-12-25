@@ -10,7 +10,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-enum class Vista { MAQUINA, PRESETS, AGREGAR, EFECTOS, MEZCLA, MASTER, CANCION, MIDI, MENU, ABRIR, EXPORTAR, ACTUALIZAR }
+enum class Vista { MAQUINA, GRABACIONES, PRESETS, AGREGAR, EFECTOS, MEZCLA, MASTER, CANCION, MIDI, MENU, ABRIR, EXPORTAR, ACTUALIZAR }
 
 /**
  * Todo el estado de la app. La interfaz solo lo dibuja. El proyecto es inmutable: cada
@@ -22,6 +22,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
 
     var p by mutableStateOf(Proyecto()); private set
     private var enMotor: Proyecto? = null
+    val muestras = Muestrario(this, sistema)
 
     var vista by mutableStateOf(Vista.MAQUINA)
     var editando by mutableStateOf(false); private set
@@ -89,7 +90,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     init {
         val vieja = sistema.leer(VIEJA)
         val a = (sistema.leer(AJUSTES) ?: vieja)?.let(Archivos::ajustes) ?: Archivos.Ajustes()
-        Idioma.poner(a.idioma.ifEmpty { sistema.idioma }); idiomaElegido = a.idioma; avisar = a.avisar; api = a.api; volMetro = a.volMetro; controles = a.controles; propios = a.propios
+        Idioma.poner(a.idioma.ifEmpty { sistema.idioma }); idiomaElegido = a.idioma; avisar = a.avisar; api = a.api; volMetro = a.volMetro; controles = a.controles; propios = a.propios; muestras.leerLista()
         motor.metronomo(false, volMetro)
         controles.forEach { (cc, d) -> motor.asignar(cc, d / PARAMS, d % PARAMS) }
         val n = (sistema.leer(SESION) ?: vieja)?.let { Archivos.cancion(it, ::id) } ?: muestra(::id)
@@ -106,15 +107,15 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     fun decir(t: String, vararg a: Any?) { mensaje = tr(t, *a); mensajeN++ }
 
     // El motor sigue al proyecto
-    private fun poner(n: Proyecto) {
+    internal fun poner(n: Proyecto) {
         val antes = p.pistas; val q = antes.find { it.id == p.sel }
         p = n; sincronizar()
-        if (q != null && (pista.id != q.id || pista.tipo != q.tipo)) editandoFormula = false
+        if (q != null && (pista.id != q.id || pista.tipo != q.tipo)) { editandoFormula = false; muestras.olvidar() }
         if (q != null && (pista.id != q.id || pista.formulas != q.formulas)) errorFormula = null
         if (antes !== n.pistas) automatizados = n.pistas.mapNotNull { q -> q.automatizados.takeIf { it.isNotEmpty() }?.let { q.id to it } }.toMap()
     }
 
-    private fun sincronizar() { enviar(motor, p, enMotor); enMotor = p }
+    private fun sincronizar() { enviar(motor, p, enMotor) { t, g -> muestras.pedir(motor, t, g) }; enMotor = p }
 
     // Deshacer
     fun marcar() {
@@ -135,12 +136,14 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         if (i != p.sel) { callar(); if (p.pistas.find { it.id == i }?.tipo != pista.tipo) carril = null; poner(p.copy(sel = i)); desde = 0; pantalla = null; ajustarVista() }
         vista = Vista.MAQUINA; eligiendoPatron = false
     }
-    fun agregar(t: Tipo) {
-        val libre = (0 until PISTAS).firstOrNull { i -> p.pistas.none { it.id == i } } ?: return decir("Ya hay 14 máquinas, el máximo")
+    /** Devuelve false si ya no caben más. */
+    fun agregar(t: Tipo): Boolean {
+        val libre = (0 until PISTAS).firstOrNull { i -> p.pistas.none { it.id == i } } ?: return false.also { decir("Ya hay 14 máquinas, el máximo") }
         marcar()
         var n = t.nombre; var k = 2
         while (p.pistas.any { it.nombre == n }) n = "${t.nombre} ${k++}"
         poner(p.copy(pistas = p.pistas + Pista(libre, t, n), sel = libre)); editando = false; vista = Vista.MAQUINA; ajustarVista(); decir("{0} agregada", n)
+        return true
     }
     fun quitarPista() {
         if (p.pistas.size < 2) return decir("Debe quedar al menos una máquina")
@@ -228,9 +231,14 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
 
     // Presets
     fun presets(t: Tipo) = Fabrica.de(t) + propios.filter { it.tipo == t }
-    fun cargar(q: Preset) { marcar(); poner(p.cambiar(p.sel) { it.con(q.todos()).copy(preset = q.nombre, formulas = q.formulas) }); pantalla = null }
+    fun cargar(q: Preset) {
+        marcar()
+        // El teclado va al registro del instrumento, salvo que ya se haya corrido a mano.
+        val octava = if (pista.tipo == Tipo.CINTA && pista.octava == Fabrica.octava(pista.grabaciones)) Fabrica.octava(q.grabaciones) else pista.octava
+        poner(p.cambiar(p.sel) { it.con(q.todos()).copy(preset = q.nombre, formulas = q.formulas, grabaciones = q.grabaciones, octava = octava) }); pantalla = null; muestras.elegir(0)
+    }
     fun presetVecino(d: Int) { val l = presets(pista.tipo); val i = l.indexOfFirst { it.nombre == pista.preset }; cargar(l[if (i < 0) 0 else (i + d + l.size) % l.size]) }
-    private fun actual() = Preset(pista.tipo, pista.preset, pista.tipo.params.associate { it.i to pista.valores[it.i] }, pista.formulas)
+    private fun actual() = Preset(pista.tipo, pista.preset, pista.tipo.params.associate { it.i to pista.valores[it.i] }, pista.formulas, pista.grabaciones)
     fun guardarPreset(nombre: String) {
         val n = Archivos.limpiar(nombre); val t = pista.tipo
         if (n.isEmpty()) return decir("Escribe un nombre para el preset")
@@ -241,12 +249,14 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         poner(p.cambiar(p.sel) { it.copy(preset = n) }); guardar(); decir(if (existia) "{0} actualizado" else "{0} guardado", n)
     }
     fun borrarPreset(q: Preset) { propios = propios - q; guardar(); decir("{0} borrado", q.nombre) }
-    private fun texto(nombre: String, compartir: Boolean, t: String) = sistema.entregar(nombre, compartir) { salida -> t.encodeToByteArray().let { salida(it, it.size) }; true }
-    fun entregarPreset(compartir: Boolean) = actual().let { texto(Archivos.nombreDe(it.nombre, Archivos.PRESET), compartir, Archivos.preset(it)) }
+    private fun texto(nombre: String, compartir: Boolean, dentro: String, t: String, g: List<Grabaciones?>) = sistema.entregar(nombre, compartir) { salida -> muestras.conGrabaciones(dentro, t, g).let { salida(it, it.size) }; true }
+    fun entregarPreset(compartir: Boolean) = actual().let { texto(Archivos.nombreDe(it.nombre, Archivos.PRESET), compartir, PRESET, Archivos.preset(it), listOf(it.grabaciones)) }
 
     // Archivos
     fun importar() = sistema.importar()
-    /** Recibe un MIDI, una canción o un preset y decide según el contenido. */
+    /** Uno o varios archivos elegidos juntos. */
+    fun recibir(l: List<Archivo>) { if (l.size == 1) recibir(l[0].nombre, l[0].bytes) else if (l.any { it.nombre.endsWith(".sfz", true) || muestras.esSonido(it) }) muestras.recibir(l) else l.firstOrNull()?.let { recibir(it.nombre, it.bytes) } }
+    /** Recibe un MIDI, una canción, un preset, un sonido o un ZIP, y decide según el contenido. */
     fun recibir(nombre: String, b: ByteArray) {
         if (Midi.esMidi(b)) {
             val r = runCatching { Midi.leer(b, nombre, ::id) }.getOrNull() ?: return decir("Ese archivo MIDI no tiene notas que se puedan leer")
@@ -254,11 +264,36 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
             val n = r.proyecto.pistas.size
             return decir((listOf(tr("Máquinas: {0}. Compases: {1}", n, r.proyecto.compases)) + r.avisos).joinToString(". "))
         }
-        val t = b.decodeToString()
-        Archivos.preset(t)?.let { return recibirPreset(it) }
-        val q = Archivos.cancion(t, ::id) ?: return decir("No es un MIDI, una canción ni un preset de AuroraLab")
-        abrirProyecto(q); vista = if (q.cancion) Vista.CANCION else Vista.MAQUINA; decir("{0} abierta", q.nombre.ifEmpty { tr("Canción") })
+        if (b.size > 4 && b[0].toInt() == 'P'.code && b[1].toInt() == 'K'.code) return recibirPaquete(b)
+        if (nombre.endsWith(".sfz", true) || muestras.esSonido(Archivo(nombre, b))) return muestras.recibir(listOf(Archivo(nombre, b)))
+        if (!recibirTexto(b.decodeToString())) decir("No es un archivo que AuroraLab pueda abrir")
     }
+    private fun recibirTexto(t: String): Boolean {
+        Archivos.preset(t)?.let { recibirPreset(it); return true }
+        val q = Archivos.cancion(t, ::id) ?: return false
+        abrirProyecto(q); vista = if (q.cancion) Vista.CANCION else Vista.MAQUINA; decir("{0} abierta", q.nombre.ifEmpty { tr("Canción") })
+        return true
+    }
+    /** Una canción o un preset con sus grabaciones, un instrumento SFZ con sus sonidos, o varios sonidos juntos. */
+    private fun recibirPaquete(b: ByteArray) {
+        var l: List<Archivo>? = null; var nuevas = emptyList<Muestrario.Guardada>()
+        sistema.enFondo({
+            l = sistema.desempaquetar(b)?.also { x ->
+                x.firstOrNull { it.nombre == CANCION || it.nombre == PRESET }?.let { f ->
+                    val t = f.bytes.decodeToString(); val g = Archivos.preset(t)?.let { listOf(it.grabaciones) } ?: Archivos.cancion(t) { 0 }?.pistas?.map { it.grabaciones }.orEmpty()
+                    nuevas = muestras.guardarPaquete(x, g.flatMap { it?.zonas.orEmpty() }.associate { it.audio to it.nombre })
+                }
+            }
+        }) {
+            val x = l ?: return@enFondo decir("No se pudo leer ese archivo")
+            val propio = x.firstOrNull { it.nombre == CANCION || it.nombre == PRESET }
+            if (propio != null) { muestras.sumar(nuevas); if (!recibirTexto(propio.bytes.decodeToString())) decir("No es un archivo que AuroraLab pueda abrir") }
+            else if (x.any { it.nombre.endsWith(".sfz", true) || muestras.esSonido(it) }) muestras.recibir(x)
+            else x.firstOrNull { Midi.esMidi(it.bytes) || it.nombre.endsWith("." + Archivos.CANCION) || it.nombre.endsWith("." + Archivos.PRESET) }?.let { recibir(it.nombre, it.bytes) } ?: decir("No es un archivo que AuroraLab pueda abrir")
+        }
+    }
+    /** Si alguna canción guardada usa esa grabación. */
+    internal fun nombradaEnCanciones(audio: String) = sistema.listar(CARPETA).any { sistema.leer("$CARPETA/$it")?.contains(audio) == true }
     private fun recibirPreset(q: Preset) {
         var n = q.nombre; var i = 2
         while (presets(q.tipo).any { it.nombre.equals(n, true) }) n = "${q.nombre.take(21)} ${i++}"
@@ -271,7 +306,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     private fun abrirProyecto(q: Proyecto) {
         parar(); marcar(); callar()
         enMotor?.pistas?.forEach { motor.tipo(it.id, 0) }; enMotor = null  // nada del proyecto anterior sigue sonando
-        editando = false; editandoFormula = false; errorFormula = null; carril = null; partir = 0; verDesde = 0; desde = 0; pantalla = null
+        editando = false; editandoFormula = false; errorFormula = null; carril = null; muestras.olvidar(); partir = 0; verDesde = 0; desde = 0; pantalla = null
         poner(q); verCompases = listOf(16, 32, 64, 128).firstOrNull { it >= q.compases } ?: 128; ajustarVista(); guardar()
     }
     fun nuevo() {
@@ -303,7 +338,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     fun cancelarExportacion() { cancelar = true }
     fun entregar(compartir: Boolean) {
         if (avance != null) return
-        if (formato == 2) return texto(Archivos.nombreDe(p.nombre, Archivos.CANCION), compartir, Archivos.cancion(p))
+        if (formato == 2) return texto(Archivos.nombreDe(p.nombre, Archivos.CANCION), compartir, CANCION, Archivos.cancion(p), p.pistas.map { it.grabaciones })
         if (queExportar != 2 && p.compases == 0) return decir("Aún no hay canción: elige Patrón o arma la línea de tiempo")
         if (queExportar == 1 && p.zona == null) return decir("Marca primero una zona en la regla de Canción")
         val q = p.paraArchivo(queExportar == 2); val zona = if (queExportar == 1) p.zona else null
@@ -311,7 +346,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         parar(); cancelar = false; avance = 0f
         sistema.entregar(Archivos.nombreDe(p.nombre, "wav"), compartir) { salida ->
             val m = sistema.motorAparte(FRECUENCIA)
-            try { Sonido.wav(m, q, zona, FRECUENCIA, salida) { avance = it; !cancelar } } finally { m.cerrar(); avance = null }
+            try { Sonido.wav(m, q, zona, FRECUENCIA, { t, g -> muestras.mandar(m, t, g) }, salida) { avance = it; !cancelar } } finally { m.cerrar(); avance = null }
         }
     }
 
@@ -499,7 +534,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         for (i in 0 until n) {
             val a = lector[i * 5 + 1].toInt(); val b = lector[i * 5 + 2].toFloat(); val pos = lector[i * 5 + 3]; val d = lector[i * 5 + 4].toInt()
             when (lector[i * 5].toInt()) {
-                1 -> { teclas = teclas + a; if (grabando && pos >= 0) { if (pista.tipo == Tipo.PULSO) grabar(NOTAS_PULSO[golpeDe(a)], pos, pos + 1, b) else tomadas[a] = pos to b } }
+                1 -> { teclas = teclas + a; if (muestras.editando) muestras.seguir(a); if (grabando && pos >= 0) { if (pista.tipo == Tipo.PULSO) grabar(NOTAS_PULSO[golpeDe(a)], pos, pos + 1, b) else tomadas[a] = pos to b } }
                 2 -> { teclas = teclas - a; tomadas.remove(a)?.let { (en, f) -> if (pos >= 0) grabar(a, en, pos, f) } }
                 3 -> {
                     ultimoControl = a to b
@@ -535,11 +570,13 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         marcar(); notas { l -> l.filterNot { it.altura == altura && it.inicio == ini } + nueva(ini, altura, min(largo, total - ini), fuerza) }
     }
 
-    companion object { const val SESION = "proyecto.json"; const val AJUSTES = "ajustes.json"; const val VIEJA = "sesion.json"; const val CARPETA = "canciones"; const val FRECUENCIA = 48000 }
+    companion object { const val SESION = "proyecto.json"; const val AJUSTES = "ajustes.json"; const val VIEJA = "sesion.json"; const val CARPETA = "canciones"; const val FRECUENCIA = 48000
+        /** Cómo se llama el texto dentro de un paquete con grabaciones. */
+        const val CANCION = "cancion.json"; const val PRESET = "preset.json" }
 }
 
-/** Le manda al motor lo que cambió entre dos proyectos, o todo si no había uno antes. */
-fun enviar(motor: Motor, n: Proyecto, a: Proyecto?) {
+/** Le manda al motor lo que cambió entre dos proyectos, o todo si no había uno antes. Las grabaciones van aparte, porque abrirlas puede tardar. */
+fun enviar(motor: Motor, n: Proyecto, a: Proyecto?, grabaciones: (Int, Grabaciones?) -> Unit) {
     if (a === n) return
     if (a?.tempo != n.tempo) motor.tempo(n.tempo.toFloat())
     if (a?.shuffle != n.shuffle || a.shuffle16 != n.shuffle16) motor.shuffle(n.shuffle, n.shuffle16)
@@ -549,13 +586,14 @@ fun enviar(motor: Motor, n: Proyecto, a: Proyecto?) {
     val todas = modo || (n.cancion && a?.compases != compases)
     for (s in 0 until PISTAS) {
         val x = n.pistas.find { it.id == s }; val y = a?.pistas?.find { it.id == s }
-        if (x == null) { if (a == null || y != null) { motor.tipo(s, 0); motor.patron(s, 1, FloatArray(0), FloatArray(0)) }; continue }
+        if (x == null) { if (a == null || y != null) { motor.tipo(s, 0); motor.patron(s, 1, FloatArray(0), FloatArray(0)); grabaciones(s, null) }; continue }
         if (x === y && solo == soloA && !todas) continue
         val nueva = y?.tipo != x.tipo
         if (nueva) motor.tipo(s, x.tipo.num)
         if (nueva || y?.valores !== x.valores) for (i in 0 until PARAMS) if (i != Ca.MUDO && (nueva || y?.valores?.get(i) != x.valores[i])) motor.param(s, i, x.valores[i])
         fun callada(q: Pista, hay: Boolean) = q.mudo || (hay && !q.solo)
         if (x.formulas != null && (nueva || y?.formulas != x.formulas)) motor.formulas(s, x.formulas.first, x.formulas.second)
+        if (nueva || y?.grabaciones != x.grabaciones) grabaciones(s, x.grabaciones)
         if (nueva || y == null || callada(x, solo) != callada(y, soloA)) motor.param(s, Ca.MUDO, if (callada(x, solo)) 1f else 0f)
         if (n.cancion) { if (nueva || todas || y?.clips !== x.clips || y.patrones !== x.patrones || (y.valores !== x.valores && x.automatizados.isNotEmpty())) motor.patron(s, max(1, compases), n.corrido(x), n.corridoPuntos(x)) }
         else if (nueva || todas || y?.patron !== x.patron) x.patron.let { q -> motor.patron(s, q.compases, q.visibles.flatMap { listOf(it.inicio, it.largo, it.altura.toFloat(), it.fuerza) }.toFloatArray(), buildList { q.puntos { t, p, v -> add(t); add(p.toFloat()); add(v) } }.toFloatArray()) }
