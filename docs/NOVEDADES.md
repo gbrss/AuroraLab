@@ -1,11 +1,10 @@
-AuroraLab llega a Windows y Linux, y completa todo lo planeado.
+AuroraLab ahora se actualiza desde la propia app.
 
-- **Windows y Linux**: el mismo programa y las mismas canciones que en Android. El teclado del computador sirve de piano.
-- **Exportar a WAV y a MIDI**: la canción, una zona o un patrón.
-- **Velo**, un pad armónico para acordes: dibujas sus 16 armónicos con el dedo.
-- **Efectos**: distorsión, compresor, coro, autofiltro, trémolo y pérdida. Dos por máquina y dos en el máster.
-- **Automatización**: graba el movimiento de una perilla o dibuja su curva en el editor.
-- **Seis idiomas**: español, inglés, francés, portugués, alemán y ruso. Usa el de tu equipo y se cambia en Menú.
+- **Aviso al abrir**: cuando hay una versión nueva, aparece un punto ámbar en Menú. Se puede apagar.
+- **Descargar e instalar**: en Android, Windows y Linux, sin volver a la página. Tus canciones y presets se conservan.
+- Atrás en Exportar vuelve al menú.
+
+La versión 0.3.0 todavía no sabe actualizarse: instala esta una vez a mano y las siguientes llegarán solas.
 
 | Sistema | Archivo |
 | --- | --- |
@@ -14,4 +13,4 @@ AuroraLab llega a Windows y Linux, y completa todo lo planeado.
 | Debian, Ubuntu y derivados | `AuroraLab-Linux.deb` |
 | Otras distribuciones de Linux | `AuroraLab-Linux.tar.gz` |
 
-Windows mostrará un aviso porque el instalador no está firmado. En Android se actualiza sobre la versión anterior y conserva tu trabajo.
+Windows mostrará un aviso porque el instalador no está firmado.

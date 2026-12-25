@@ -325,7 +325,7 @@ internal val TEXTOS: Map<String, Array<String>> = mapOf(
     "Órgano" to arrayOf("Organ", "Orgue", "Órgão", "Orgel", "Орган"),
     "Último control: {0}, valor {1}" to arrayOf("Last control: {0}, value {1}", "Dernier contrôle : {0}, valeur {1}", "Último controle: {0}, valor {1}", "Letzter Controller: {0}, Wert {1}", "Последний контроллер: {0}, значение {1}"),
     "Abrir la página de descarga" to arrayOf("Open the download page", "Ouvrir la page de téléchargement", "Abrir a página de download", "Download-Seite öffnen", "Открыть страницу загрузки"),
-    "Actualizar" to arrayOf("Update", "Mise à jour", "Atualizar", "Update", "Обновить"),
+    "Actualizar" to arrayOf("Update", "Actualiser", "Atualizar", "Update", "Обновить"),
     "Actualizar a {0}" to arrayOf("Update to {0}", "Passer à la {0}", "Atualizar para {0}", "Auf {0} aktualisieren", "Обновить до {0}"),
     "AuroraLab" to arrayOf("AuroraLab", "AuroraLab", "AuroraLab", "AuroraLab", "AuroraLab"),
     "Avisar al abrir" to arrayOf("Notify at startup", "Avertir au démarrage", "Avisar ao abrir", "Beim Start melden", "Сообщать при запуске"),

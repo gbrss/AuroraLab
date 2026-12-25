@@ -505,7 +505,7 @@ private fun Segmentos(op: List<String>, elegido: Int, modifier: Modifier = Modif
 }
 
 @Composable
-private fun Accion(t: String, d: String, modifier: Modifier, encendida: Boolean = false, accion: () -> Unit) = Row(modifier.clip(RoundedCornerShape(10.dp)).background(if (encendida) C.acida else C.tecla).tocable(accion = accion).padding(horizontal = 13.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
+private fun Accion(t: String, d: String, modifier: Modifier, encendida: Boolean = false, color: Color = C.acida, accion: () -> Unit) = Row(modifier.clip(RoundedCornerShape(10.dp)).background(if (encendida) color else C.tecla).tocable(accion = accion).padding(horizontal = 13.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
     val c = if (encendida) C.fondo else C.claro
     Icono(d, if (encendida) c else C.calipso, Modifier.size(20.dp)); Texto(t, 15.sp, c, FontWeight.SemiBold)
 }
@@ -530,6 +530,8 @@ private fun Menu(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920)
             Accion("Guardar", "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6", f) { foco.clearFocus(); e.guardarCancion() }
             Accion("Proyecto nuevo", "M12 5v14M5 12h14", f) { foco.clearFocus(); e.nuevo() }
             Accion("Exportar o compartir", "M12 15V3M7 8l5-5 5 5M4 14v6h16v-6", f) { foco.clearFocus(); e.vista = Vista.EXPORTAR }
+            val n = e.nueva
+            Accion(if (n != null) tr("Actualizar a {0}", n.version) else "Buscar actualización", "M20 6v5h-5M4 18v-5h5M5.500 9a7 7 0 0 1 12-2.500L20 11M4 13l2.500 4.500a7 7 0 0 0 12-2.500", f, n != null, C.ambar) { foco.clearFocus(); e.vista = Vista.ACTUALIZAR; if (n == null) e.buscarVersion() }
         }
         Cuadro("Tempo", Modifier.weight(1f)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
@@ -548,8 +550,7 @@ private fun Menu(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920)
                 if (a[4] != "-1") Dato("Cortes", a[4]); Dato("Uso del motor", "${(e.carga * 100).roundToInt()} %")
             } else Texto("Sin salida de audio", 15.sp, C.lila)
             Spacer(Modifier.weight(1f))
-            val n = e.nueva
-            Boton(if (n != null) tr("Actualizar a {0}", n.version) else tr("Versión {0}", e.version), Modifier.fillMaxWidth().height(38.dp), n != null, C.ambar, 14.sp, etiqueta = if (n != null) null else "Buscar actualización") { foco.clearFocus(); e.vista = Vista.ACTUALIZAR; if (n == null) e.buscarVersion() }
+            Texto(tr("Versión {0}", e.version), 13.sp, C.lila)
             Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(9.dp))) { Idioma.lista.forEachIndexed { i, (c, n) -> Boton(c.uppercase(), Modifier.weight(1f).fillMaxHeight(), i == Idioma.actual, etiqueta = n, forma = RoundedCornerShape(0.dp)) { e.elegirIdioma(c) } } }
         }
     }

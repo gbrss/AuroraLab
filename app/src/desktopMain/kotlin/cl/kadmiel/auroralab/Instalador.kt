@@ -3,6 +3,18 @@ package cl.kadmiel.auroralab
 import java.io.File
 import java.util.zip.ZipInputStream
 
+/** Aparta la versión actual, copia la nueva y, si la copia falla, deja todo como estaba. */
+private const val CAMBIAR = """sleep 2
+cd "${'$'}AL_RAIZ" || exit 1
+rm -rf lib.anterior
+if mv lib lib.anterior; then
+  if cp -a --remove-destination "${'$'}AL_NUEVO/AuroraLab/." .; then rm -rf lib.anterior
+  else rm -rf lib; mv lib.anterior lib; fi
+fi
+rm -rf "${'$'}AL_NUEVO"
+exec "${'$'}AL_EXE"
+"""
+
 /**
  * Cambia el programa por una versión nueva y lo vuelve a abrir. Un programa abierto no puede
  * reemplazarse a sí mismo en Windows, así que el último paso queda en un guion que espera el cierre.
@@ -24,13 +36,30 @@ internal class Instalador(val carpeta: File) {
             start /wait "" msiexec /i "%AL_ARCHIVO%" /passive /norestart
         """)
         "zip" -> guionWindows(f, sacar(f), """
+            set VUELTAS=0
+            :apartar
+            ren "%AL_RAIZ%\app" app.anterior && goto copiar
+            set /a VUELTAS+=1
+            if %VUELTAS% geq 15 goto abrir
+            ping -n 2 127.0.0.1 >nul
+            goto apartar
+            :copiar
+            ren "%AL_RAIZ%\runtime" runtime.anterior || goto volver
+            xcopy /e /y /q /i /r /h "%AL_NUEVO%\AuroraLab" "%AL_RAIZ%" && goto limpiar
+            :volver
+            if exist "%AL_RAIZ%\runtime.anterior" rmdir /s /q "%AL_RAIZ%\runtime"
             rmdir /s /q "%AL_RAIZ%\app"
-            rmdir /s /q "%AL_RAIZ%\runtime"
-            xcopy /e /y /q /i "%AL_NUEVO%\AuroraLab" "%AL_RAIZ%" >nul
+            ren "%AL_RAIZ%\app.anterior" app
+            if exist "%AL_RAIZ%\runtime.anterior" ren "%AL_RAIZ%\runtime.anterior" runtime
+            goto abrir
+            :limpiar
+            rmdir /s /q "%AL_RAIZ%\app.anterior"
+            rmdir /s /q "%AL_RAIZ%\runtime.anterior"
             rmdir /s /q "%AL_NUEVO%"
+            :abrir
         """)
         "deb" -> conPermiso(f)
-        "tar" -> { val n = sacar(f); lanzar(listOf("sh", "-c", "sleep 2; rm -rf \"\$AL_RAIZ/lib\" && cp -a \"\$AL_NUEVO/AuroraLab/.\" \"\$AL_RAIZ/\"; rm -rf \"\$AL_NUEVO\"; exec \"\$AL_EXE\""), f, n); true }
+        "tar" -> { val n = sacar(f); lanzar(listOf("sh", "-c", CAMBIAR), f, n); true }
         else -> false
     }
 

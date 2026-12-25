@@ -12,7 +12,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 [![Linux](https://img.shields.io/badge/⬇_Linux-Debian_y_Ubuntu-e85fd9?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-linux)
 [![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
-![Versión](https://img.shields.io/badge/versión-0.3.0_de_prueba-a855f7)
+![Versión](https://img.shields.io/badge/versión-0.3.1_de_prueba-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
 ![C++17](https://img.shields.io/badge/motor-C++17-00599c?logo=cplusplus&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/interfaz-Kotlin-7f52ff?logo=kotlin&logoColor=white)
@@ -48,6 +48,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 | 💾 **Archivos** | Canciones y presets de cada máquina para guardar, importar, exportar y compartir |
 | ⏱️ **Ritmo** | Tempo de 40 a 240 BPM, marcación por toques, metrónomo y shuffle |
 | ⚡ **Baja latencia** | AAudio u OpenSL ES en Android, WASAPI en Windows, PulseAudio, ALSA o JACK en Linux |
+| 🔄 **Se actualiza sola** | Avisa cuando hay una versión nueva y la instala desde el menú |
 | 🌍 **Seis idiomas** | Español, inglés, francés, portugués, alemán y ruso |
 | 🔒 **Privado** | No pide permisos ni usa internet |
 
@@ -128,6 +129,15 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 ### 📤 Exportar
 
 Abre **Menú > Exportar o compartir**, elige WAV, MIDI o proyecto y qué parte quieres. El WAV se calcula más rápido que en vivo y sin cortes.
+
+### 🔄 Actualizar
+
+Al abrir, AuroraLab consulta el número de la última versión. Si hay una nueva, aparece un punto ámbar en **Menú**: entra, toca **Actualizar** y luego **Descargar e instalar**. Tus canciones y presets se conservan.
+
+- La primera vez, **Android** pide permiso para que AuroraLab instale apps.
+- En **Linux** con el `.deb`, el sistema pide tu clave.
+- Cada archivo se comprueba con su huella SHA-256 antes de instalarlo.
+- No se envía nada tuyo, y puedes apagar el aviso en la misma pantalla.
 
 ### 📥 Importar un MIDI
 
