@@ -12,6 +12,7 @@
 
 using namespace auroralab;
 
+static constexpr double kPi = 3.14159265358979323846;
 static int fallas = 0;
 #define EXIGIR(c, ...) do { if (!(c)) { ++fallas; std::printf("  FALLA %s:%d %s | ", __FILE__, __LINE__, #c); std::printf(__VA_ARGS__); std::printf("\n"); } } while (0)
 
@@ -28,10 +29,10 @@ static float pico(const std::vector<float>& x, size_t a = 0, size_t b = std::num
     return p;
 }
 static double energia(const std::vector<float>& x, double fs, double f, size_t a, size_t n) {  // Goertzel con ventana
-    const double w = 2 * M_PI * f / fs, c = 2 * std::cos(w);
+    const double w = 2 * kPi * f / fs, c = 2 * std::cos(w);
     double s1 = 0, s2 = 0;
     for (size_t i = 0; i < n; ++i) {
-        const double v = 0.5 - 0.5 * std::cos(2 * M_PI * double(i) / double(n - 1));
+        const double v = 0.5 - 0.5 * std::cos(2 * kPi * double(i) / double(n - 1));
         const double s = double(x[a + i]) * v + c * s1 - s2; s2 = s1; s1 = s;
     }
     return std::sqrt(std::max(0.0, s1 * s1 + s2 * s2 - c * s1 * s2)) * 4 / double(n);

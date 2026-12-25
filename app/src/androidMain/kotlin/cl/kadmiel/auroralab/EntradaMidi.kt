@@ -1,0 +1,61 @@
+package cl.kadmiel.auroralab
+
+import android.content.Context
+import android.media.midi.MidiDevice
+import android.media.midi.MidiDeviceInfo
+import android.media.midi.MidiManager
+import android.media.midi.MidiReceiver
+import android.os.Handler
+import android.os.Looper
+
+/** Abre solo cualquier controlador que se conecte, por USB o Bluetooth ya emparejado. */
+class EntradaMidi(contexto: Context, private val alCambiar: (List<String>) -> Unit) {
+    private val gestor = contexto.getSystemService(Context.MIDI_SERVICE) as? MidiManager
+    private val hilo = Handler(Looper.getMainLooper())
+    private val abiertos = LinkedHashMap<Int, MidiDevice>()
+    private val pedidos = HashSet<Int>()
+
+    private val receptor = object : MidiReceiver() {
+        override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
+            synchronized(Nativo) { Nativo.midi(msg, offset, count) }
+        }
+    }
+    private val aviso = object : MidiManager.DeviceCallback() {
+        override fun onDeviceAdded(d: MidiDeviceInfo) = abrir(d)
+        override fun onDeviceRemoved(d: MidiDeviceInfo) {
+            pedidos.remove(d.id)
+            abiertos.remove(d.id)?.let { runCatching { it.close() } }
+            Nativo.silencio()
+            avisar()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    fun iniciar() {
+        val g = gestor ?: return
+        g.registerDeviceCallback(aviso, hilo)
+        g.devices.forEach(::abrir)
+    }
+
+    fun terminar() {
+        gestor?.unregisterDeviceCallback(aviso)
+        abiertos.values.forEach { runCatching { it.close() } }
+        abiertos.clear()
+        pedidos.clear()
+    }
+
+    private fun abrir(info: MidiDeviceInfo) {
+        if (info.outputPortCount == 0 || !pedidos.add(info.id)) return
+        gestor?.openDevice(info, { d ->
+            if (d == null || info.id !in pedidos) { d?.close(); pedidos.remove(info.id); return@openDevice }
+            abiertos[info.id] = d
+            repeat(info.outputPortCount) { p -> d.openOutputPort(p)?.connect(receptor) }
+            avisar()
+        }, hilo)
+    }
+
+    private fun avisar() = alCambiar(abiertos.values.map { d ->
+        val p = d.info.properties
+        p.getString(MidiDeviceInfo.PROPERTY_NAME) ?: p.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: "Controlador MIDI"
+    })
+}

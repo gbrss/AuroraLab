@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.21)
+project(auroralab_android LANGUAGES CXX)
+find_package(oboe REQUIRED CONFIG)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../../engine ${CMAKE_CURRENT_BINARY_DIR}/motor)
+target_compile_options(auroralab_motor PRIVATE -O3)
+add_library(auroralab SHARED puente.cpp)
+target_link_libraries(auroralab PRIVATE auroralab_motor oboe::oboe log)

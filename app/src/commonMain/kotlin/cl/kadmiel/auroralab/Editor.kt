@@ -1,0 +1,253 @@
+package cl.kadmiel.auroralab
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+private const val FILAS = 12
+
+private fun Estudio.ver() = 16 * min(zoom, patron.compases)
+private fun Estudio.inicioVista() = min(desde, patron.pasos - ver()).coerceAtLeast(0)
+private fun Estudio.fila(n: Nota) = baseEditor + FILAS - 1 - n.altura
+
+@Composable
+fun ColumnScope.Editor(e: Estudio) {
+    Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(7.dp)) {
+        val alto = Modifier.fillMaxHeight()
+        if (e.eligiendoPatron) {
+            val b = e.actual[0]
+            fun lleno(k: String) = e.patrones[k]?.notas?.isNotEmpty() == true
+            for (x in 'A'..'H') Casilla("$x", x == b, (1..8).any { lleno("$x$it") }, "Banco $x", alto.weight(1f)) { e.elegirPatron("$x${e.actual[1]}") }
+            Spacer(Modifier.width(6.dp))
+            for (i in 1..8) Casilla("$i", "$b$i" == e.actual, lleno("$b$i"), "Patrón $b$i", alto.weight(1f)) { e.elegirPatron("$b$i"); e.eligiendoPatron = false }
+        } else {
+            Box(alto.width(66.dp), Alignment.CenterStart) { Texto("Ácida", 19.sp, C.claro, FontWeight.Bold) }
+            Boton(e.actual, alto.width(62.dp), true, C.acida, 21.sp, etiqueta = "Patrón ${e.actual}, elegir otro") { e.eligiendoPatron = true }
+            Row(alto.clip(RoundedCornerShape(8.dp))) {
+                listOf(.5f to "1/32", 1f to "1/16", 2f to "1/8", 4f to "1/4").forEach { (v, t) -> Boton(t, alto.width(46.dp), e.largoNota == v, etiqueta = "Notas de $t", forma = RoundedCornerShape(0.dp)) { e.largoNota = v } }
+            }
+            Boton(if (e.patron.compases > 1) "${e.patron.compases} compases" else "1 compás", alto.width(98.dp), etiqueta = "Largo del patrón: ${e.patron.compases}, cambiar") { e.alargarPatron() }
+            Boton("Oct−", alto.width(48.dp), etiqueta = "Bajar octava") { e.baseEditor = max(12, e.baseEditor - 12) }
+            Boton("Oct+", alto.width(48.dp), etiqueta = "Subir octava") { e.baseEditor = min(97, e.baseEditor + 12) }
+            Spacer(Modifier.weight(1f))
+            Boton("Deshacer", alto.width(80.dp), tenue = !e.hayDeshacer) { e.deshacer() }
+            Boton("Listo", alto.width(74.dp), true, C.acida, 15.sp) { e.editando = false }
+        }
+    }
+    Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.width(58.dp).fillMaxHeight(), Arrangement.spacedBy(3.dp)) {
+            val hay = e.patron.visibles.any { it.elegida }; val m = Modifier.fillMaxWidth().weight(1f)
+            Herramienta("Dibujar", "M4 20l4-1L19 8l-3-3L5 16z", m, !e.eligiendo) { e.eligiendo = false }
+            Herramienta("Elegir", "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 12h6", m, e.eligiendo) { e.eligiendo = true }
+            Herramienta("Todo", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", m) { e.elegirTodo() }
+            Herramienta("Copiar", "M9 9h11v11H9zM15 9V4H4v11h5", m, tenue = !hay) { e.copiar() }
+            Herramienta("Pegar", "M6 5h12v16H6zM9 3h6v4H9z", m, tenue = !e.hayCopia) { e.pegar() }
+            Herramienta("Borrar", "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13", m, tenue = !hay) { e.borrarElegidas() }
+            Herramienta("Imán", "M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4", m, e.iman) { e.cambiarIman() }
+            if (e.patron.compases > 1) Herramienta("Zoom", "M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5", m) { val z = min(e.zoom, e.patron.compases); e.zoom = if (z * 2 > min(4, e.patron.compases)) 1 else z * 2; e.desde = 0 }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(5.dp)) {
+            if (e.patron.compases > 1) Row(Modifier.fillMaxWidth().height(28.dp)) { Spacer(Modifier.width(63.dp)); Mapa(e, Modifier.weight(1f).fillMaxHeight()) }
+            Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(5.dp)) { Notas(e, Modifier.width(58.dp).fillMaxHeight()); Rejilla(e, Modifier.weight(1f).fillMaxHeight()) }
+            Row(Modifier.fillMaxWidth().height(46.dp), Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.width(58.dp).fillMaxHeight(), Alignment.Center) { Texto("Fuerza", 13.sp, peso = FontWeight.SemiBold) }
+                Fuerzas(e, Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+    }
+}
+
+@Composable
+private fun Herramienta(t: String, d: String, modifier: Modifier, encendida: Boolean = false, tenue: Boolean = false, accion: () -> Unit) {
+    val c = if (encendida) C.fondo else if (tenue) C.apagado else C.claro
+    Column(modifier.clip(RoundedCornerShape(7.dp)).background(if (encendida) C.calipso else C.tecla).tocable(accion = accion), Arrangement.spacedBy(1.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        Icono(d, c, Modifier.size(18.dp)); Texto(t, 11.sp, c, FontWeight.SemiBold)
+    }
+}
+
+/** Todo el patrón en miniatura; se arrastra para moverse por él. */
+@Composable
+private fun Mapa(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(RoundedCornerShape(6.dp)).background(C.fondo).semantics { contentDescription = "Patrón completo, arrastra para moverte" }.pointerInput(Unit) {
+    fun ir(x: Float) { val b = e.patron.compases; val z = min(e.zoom, b); e.desde = floor(x / size.width * b - (z - 1) / 2f).toInt().coerceIn(0, b - z) * 16 }
+    awaitEachGesture { val d = awaitFirstDown(); d.consume(); ir(d.position.x); while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break; ir(c.position.x); c.consume() } }
+}) {
+    val p = e.patron; val t = p.pasos.toFloat(); val u = 1.dp.toPx(); val lo = p.visibles.minOfOrNull { it.altura } ?: 0; val hi = max(lo + 1, p.visibles.maxOfOrNull { it.altura } ?: 1)
+    for (i in 1 until p.compases) drawLine(Color(0x80CFCBF1), Offset(size.width * i / p.compases, 0f), Offset(size.width * i / p.compases, size.height), u)
+    p.visibles.forEach { drawRect(C.acida, Offset(it.inicio / t * size.width, size.height * (.1f + .7f * (hi - it.altura) / (hi - lo))), Size(max(2 * u, it.largo / t * size.width), 3 * u)) }
+    val x = e.inicioVista() / t * size.width; val w = e.ver() / t * size.width
+    drawRoundRect(Color(0x1AE9FFFB), Offset(x, 0f), Size(w, size.height), CornerRadius(6 * u)); drawRoundRect(C.claro, Offset(x + u, u), Size(w - 2 * u, size.height - 2 * u), CornerRadius(5 * u), Stroke(2 * u))
+    if (e.posicion >= 0) { val q = (e.posicion % t).toFloat() / t * size.width; drawLine(C.claro, Offset(q, 0f), Offset(q, size.height), 2 * u) }
+}
+
+/** Columna de notas: tocar suena, arrastrar sube o baja la vista. */
+@Composable
+private fun Notas(e: Estudio, modifier: Modifier) = Column(modifier.semantics { contentDescription = "Notas: toca para oír, arrastra para subir o bajar" }.pointerInput(Unit) {
+    awaitEachGesture {
+        val d = awaitFirstDown(); d.consume(); val h = size.height / FILAS.toFloat(); val base = e.baseEditor
+        val n = base + FILAS - 1 - (d.position.y / h).toInt().coerceIn(0, FILAS - 1); var suena = true; e.motor.notaOn(n, .8f)
+        while (true) {
+            val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+            if (!c.pressed) break
+            val k = ((c.position.y - d.position.y) / h).roundToInt()
+            if (k != 0 || !suena) { if (suena) { suena = false; e.motor.notaOff(n) }; e.baseEditor = (base + k).coerceIn(12, 97) }
+            c.consume()
+        }
+        if (suena) e.motor.notaOff(n)
+    }
+}, Arrangement.spacedBy(1.dp)) {
+    for (y in 0 until FILAS) {
+        val n = e.baseEditor + FILAS - 1 - y; val negra = esNegra(n); val on = n in e.teclas
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topEnd = 5.dp, bottomEnd = 5.dp)).background(if (on) C.acida else if (negra) Color(0xFF17133A) else C.lila).padding(end = 7.dp), Alignment.CenterEnd) {
+            Texto(nombreNota(n), 13.sp, if (negra && !on) C.claro else C.tecla, FontWeight.SemiBold)
+        }
+    }
+}
+
+private enum class Gesto { NUEVA, MOVER, LARGO, LAZO }
+
+@Composable
+private fun Rejilla(e: Estudio, modifier: Modifier) {
+    var lazo by remember { mutableStateOf<Rect?>(null) }
+    Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF231E50)).semantics { contentDescription = "Rejilla de notas" }.pointerInput(Unit) {
+        var ultima = -1; var cuando = -1000L
+        awaitEachGesture {
+            val d = awaitFirstDown(); d.consume()
+            val ver = e.ver(); val desde = e.inicioVista(); val px = size.width / ver.toFloat(); val alto = size.height / FILAS.toFloat(); val total = e.patron.pasos.toFloat()
+            fun x(p: Offset) = desde + p.x / px
+            fun y(p: Offset) = floor(p.y / alto).toInt().coerceIn(0, FILAS - 1)
+            val x0 = x(d.position); val y0 = y(d.position); val k = e.paso; val u = 1.dp.toPx()
+            val toque = e.patron.visibles.lastOrNull { e.fila(it) == y0 && x0 >= it.inicio - 3 * u / px && x0 < it.inicio + max(it.largo, 14 * u / px) }
+            if (toque != null && toque.id == ultima && d.uptimeMillis - cuando < 340) {
+                ultima = -1; e.marcar(); e.notas { l -> l.filterNot { it.id == toque.id } }
+                do { val v = awaitPointerEvent(); v.changes.forEach { it.consume() } } while (v.changes.any { it.pressed })
+                return@awaitEachGesture
+            }
+            val gesto: Gesto; val id: Int; var suena = -1
+            if (toque != null) {
+                id = toque.id
+                gesto = if ((toque.inicio + toque.largo - x0) * px < min(16 * u, toque.largo * px * .4f)) Gesto.LARGO else Gesto.MOVER
+                if (!e.eligiendo && !(toque.elegida && e.patron.notas.count { it.elegida } > 1)) e.notas { l -> l.map { it.copy(elegida = it.id == id) } }
+            } else if (e.eligiendo) { gesto = Gesto.LAZO; id = -1 } else {
+                gesto = Gesto.NUEVA; e.marcar()
+                val ini = max(0f, floor(x0 / k + 1e-4f) * k)
+                val n = e.nueva(ini, e.baseEditor + FILAS - 1 - y0, min(e.largoNota, total - ini), .8f, true); id = n.id
+                e.notas { l -> l.map { it.copy(elegida = false) } + n }
+                if (!e.sonando) { suena = n.altura; e.motor.notaOn(suena, .8f) }
+            }
+            ultima = id; cuando = d.uptimeMillis
+            var mueve = false; var base = emptyList<Nota>(); var dnAntes = 0
+            while (true) {
+                val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                if (!c.pressed) break
+                val xx = x(c.position); val yy = y(c.position); c.consume()
+                if (!mueve) {
+                    if (abs(c.position.x - d.position.x) < 7 * u && yy == y0) continue
+                    mueve = true; ultima = -1
+                    if (gesto == Gesto.MOVER || gesto == Gesto.LARGO) { e.marcar(); base = e.patron.notas; if (e.eligiendo && toque?.elegida == false) base = base.map { it.copy(elegida = it.id == id) } }
+                }
+                when (gesto) {
+                    Gesto.LAZO -> {
+                        val a = min(xx, x0); val b = max(xx, x0); val f = min(yy, y0); val g = max(yy, y0)
+                        lazo = Rect(a, f.toFloat(), b, g + 1f)
+                        e.notas { l -> l.map { it.copy(elegida = it.inicio < b && it.inicio + it.largo > a && e.fila(it) in f..g) } }
+                    }
+                    Gesto.NUEVA, Gesto.LARGO -> e.notas { l -> l.map { if (it.id == id) it.copy(largo = (ceil((xx - it.inicio) / k) * k).coerceIn(k, max(k, total - it.inicio))) else it } }
+                    Gesto.MOVER -> {
+                        val s = base.filter { it.elegida && it.inicio < total }
+                        if (s.isNotEmpty()) {
+                            val dx = ((xx - x0) / k).roundToInt() * k
+                            val ds = min(dx, max(0f, total - s.maxOf { it.inicio + it.largo })).coerceAtLeast(-s.minOf { it.inicio })
+                            val dn = (y0 - yy).coerceIn(-s.minOf { it.altura }, 127 - s.maxOf { it.altura })
+                            e.notas { base.map { if (it.elegida && it.inicio < total) it.copy(inicio = it.inicio + ds, altura = it.altura + dn) else it } }
+                            if (dn != dnAntes && !e.sonando && toque != null) { if (suena >= 0) e.motor.notaOff(suena); suena = toque.altura + dn; e.motor.notaOn(suena, .8f); dnAntes = dn }
+                        }
+                    }
+                }
+            }
+            if (suena >= 0) e.motor.notaOff(suena)
+            lazo = null
+            if (!mueve) {
+                if (gesto == Gesto.LAZO) e.notas { l -> l.map { it.copy(elegida = false) } }
+                else if (e.eligiendo && toque != null) e.notas { l -> l.map { if (it.id == id) it.copy(elegida = !toque.elegida) else it } }
+            }
+        }
+    }) {
+        val ver = e.ver(); val desde = e.inicioVista(); val px = size.width / ver; val alto = size.height / FILAS; val u = 1.dp.toPx()
+        for (y in 0 until FILAS) {
+            if (esNegra(e.baseEditor + FILAS - 1 - y)) drawRect(Color(0x80040309), Offset(0f, y * alto), Size(size.width, alto))
+            if (y > 0) drawLine(Color(0xB3040309), Offset(0f, y * alto), Offset(size.width, y * alto), u)
+        }
+        for (s in 0..ver) {
+            val c = if (s % 16 == 0) Color(0xBFCFCBF1) else if (s % 4 == 0) Color(0x57CFCBF1) else if (ver <= 32) Color(0x21CFCBF1) else continue
+            drawLine(c, Offset(s * px, 0f), Offset(s * px, size.height), if (s % 16 == 0) 2 * u else u)
+        }
+        for (n in e.patron.visibles) {
+            val f = e.fila(n)
+            if (f !in 0 until FILAS || n.inicio + n.largo <= desde || n.inicio >= desde + ver) continue
+            val o = Offset((n.inicio - desde) * px + u, f * alto + u); val t = Size(max(3 * u, n.largo * px - 2 * u), alto - 2 * u); val r = CornerRadius(5 * u)
+            drawRoundRect(C.acida, o, t, r, alpha = if (n.elegida) 1f else .42f + n.fuerza * .5f)
+            if (t.width > 14 * u) drawRoundRect(Color(0x8CE9FFFB), Offset(o.x + t.width - 6 * u, o.y), Size(6 * u, t.height), CornerRadius(3 * u))
+            if (n.elegida) drawRoundRect(Color.White, o, t, r, Stroke(2 * u))
+        }
+        lazo?.let { drawRect(Color(0x1FE9FFFB), Offset((it.left - desde) * px, it.top * alto), Size(it.width * px, it.height * alto)); drawRect(C.claro, Offset((it.left - desde) * px, it.top * alto), Size(it.width * px, it.height * alto), style = Stroke(2 * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * u, 4 * u)))) }
+        if (e.posicion >= 0) { val q = (e.posicion % e.patron.pasos).toFloat() - desde; if (q >= 0 && q < ver) drawLine(C.claro, Offset(q * px, 0f), Offset(q * px, size.height), 2 * u) }
+    }
+}
+
+@Composable
+private fun Fuerzas(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(C.fondo).semantics { contentDescription = "Fuerza de cada nota" }.pointerInput(Unit) {
+    fun poner(p: Offset) {
+        val x = e.inicioVista() + p.x / size.width * e.ver(); val v = (1 - p.y / size.height).coerceIn(.05f, 1f); val vis = e.patron.visibles
+        val cerca = vis.minOfOrNull { abs(it.inicio + .25f - x) } ?: return
+        if (cerca > 1.2f * min(e.zoom, e.patron.compases)) return
+        fun esta(n: Nota) = abs(n.inicio + .25f - x) <= cerca + .01f
+        val varias = vis.count { it.elegida } > 1 && vis.any { it.elegida && esta(it) }
+        e.notas { l -> l.map { if (it.inicio < e.patron.pasos && (if (varias) it.elegida else esta(it))) it.copy(fuerza = v) else it } }
+    }
+    awaitEachGesture { val d = awaitFirstDown(); d.consume(); e.marcar(); poner(d.position); while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break; poner(c.position); c.consume() } }
+}) {
+    val px = size.width / e.ver(); val desde = e.inicioVista(); val u = 1.dp.toPx()
+    drawLine(Color(0x66FFFFFF), Offset(0f, size.height * .12f), Offset(size.width, size.height * .12f), u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * u, 5 * u)))
+    for (n in e.patron.visibles) if (n.inicio >= desde && n.inicio < desde + e.ver()) drawRoundRect(if (n.elegida) Color.White else C.acida, Offset((n.inicio - desde) * px + 3 * u, size.height * (1 - n.fuerza)), Size(9 * u, size.height * n.fuerza), CornerRadius(4 * u))
+}
