@@ -217,7 +217,7 @@ private:
     std::unique_ptr<Salida> salida_;
 
     std::mutex entrada_;  // solo entre productores; el hilo de audio nunca lo toca
-    Cola<Orden, 2048> ordenes_;
+    Cola<Orden, 8192> ordenes_;  // abrir una canción de 14 máquinas usa cerca de 1.900
     Cola<Evento, 512> eventos_;
     Cola<Basura, 512> basura_;
 

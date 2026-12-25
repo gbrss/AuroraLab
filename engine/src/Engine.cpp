@@ -6,6 +6,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#if defined(__SSE__) || defined(_M_X64)
+#include <xmmintrin.h>
+#endif
 
 #include "Cobre.h"
 #include "Efectos.h"
@@ -34,11 +37,29 @@ constexpr float kMaster0[] = {4 / 7.f, 0.4f, 0.4f, 0.7f, 0.45f, 0.15f, 0.4f, 0.7
 constexpr int kMaxSonando = 64;
 constexpr int kTramo = 64;
 struct Pendiente { int altura; double faltan; };
-float limitar(float x) {  // limpio hasta 0,8 y suave desde ahí
-    const float a = std::fabs(x);
-    if (a <= 0.8f) return x;
-    return std::copysign(0.8f + 0.2f * std::tanh((a - 0.8f) / 0.2f), x);
-}
+
+// Los números casi nulos hacen trabajar de más al procesador: mientras se calcula audio valen cero.
+class SinDenormales {
+public:
+#if defined(__SSE__) || defined(_M_X64)
+    SinDenormales() : antes_(_mm_getcsr()) { _mm_setcsr(antes_ | 0x8040u); }
+    ~SinDenormales() { _mm_setcsr(antes_); }
+private:
+    unsigned antes_;
+#elif defined(__aarch64__) && !defined(_MSC_VER)
+    SinDenormales() { __asm__ volatile("mrs %0, fpcr" : "=r"(antes_)); const uint64_t v = antes_ | (uint64_t(1) << 24); __asm__ volatile("msr fpcr, %0" : : "r"(v)); }
+    ~SinDenormales() { __asm__ volatile("msr fpcr, %0" : : "r"(antes_)); }
+private:
+    uint64_t antes_ = 0;
+#elif defined(__arm__) && defined(__ARM_FP)
+    SinDenormales() { __asm__ volatile("vmrs %0, fpscr" : "=r"(antes_)); const uint32_t v = antes_ | (1u << 24); __asm__ volatile("vmsr fpscr, %0" : : "r"(v)); }
+    ~SinDenormales() { __asm__ volatile("vmsr fpscr, %0" : : "r"(antes_)); }
+private:
+    uint32_t antes_ = 0;
+#else
+    SinDenormales() {}
+#endif
+};
 }  // namespace
 
 static float inicialEfecto(int p) { if (p >= 2 * kPorEfecto) return 0; const int k = p % kPorEfecto; return k == 0 ? 0.f : k == kPorEfecto - 1 ? 1.f : 0.5f; }
@@ -137,6 +158,8 @@ struct Motor::Salida {
     Eco eco;
     Espacio espacio;
     std::array<Inserto, 2> fx;
+    Tope tope;  // último cuidado: ningún pico pasa de uno
+    float baja = 0.001f;
     std::array<std::atomic<float>, size_t(Master::Total)> valores{};
     float val(Master p) const { return valores[size_t(p)].load(std::memory_order_relaxed); }
     void aplicar(double bpm) {
@@ -169,6 +192,7 @@ void Motor::prepararSalida(double fs) {
     for (auto& p : pistas_) { if (p->m) p->m->preparar(fs_); for (auto& f : p->fx) f.preparar(fs_); p->eq.preparar(fs_); p->nSonando = 0; }
     salida_->aplicar(double(bpm_));
     salida_->eco.preparar(fs_); salida_->espacio.preparar(fs_); for (auto& f : salida_->fx) f.preparar(fs_);
+    salida_->tope.preparar(fs_, 0.0012); salida_->baja = coeficiente(0.09, fs_);
     salida_->aplicar(double(bpm_));
 }
 
@@ -397,13 +421,16 @@ void Motor::tramo(float* out, int n) noexcept {
             if (!p.patron->puntos.empty()) { mover(0); if (!cancion_ && fin > total) mover(total); }
             std::sort(s.begin(), s.begin() + ns, [](const Suceso& a, const Suceso& b) { return a.cuadro < b.cuadro; });
         }
-        if (!ns && !p.nSonando && !p.m->activa()) {
+        // Aunque la máquina haya callado, los ecos y las salas de sus efectos siguen hasta apagarse.
+        const bool viva = ns || p.nSonando || p.m->activa();
+        bool cola = false;
+        for (auto& f : p.fx) { f.compas(double(bpm_), sonando_ ? pos_ : -1, viva || sonando_); cola |= f.colea() || (sonando_ && f.propio()); }
+        if (!viva && !cola) {
             p.env *= 0.9f; if (p.env < 1e-4f) p.env = 0;
             p.gL = p.mL; p.gR = p.mR; p.gEco = p.mEco; p.gEsp = p.mEsp;
             p.nivel.store(p.env, std::memory_order_relaxed);
             continue;
         }
-        for (auto& f : p.fx) f.compas(double(bpm_), sonando_ ? pos_ : -1);
         const bool eq = !p.eq.plano(), f1 = p.fx[0].usa(), f2 = p.fx[1].usa();
         int k = 0;
         float pico = 0;
@@ -418,10 +445,15 @@ void Motor::tramo(float* out, int n) noexcept {
                 const Suceso& e = s[size_t(k++)];
                 for (int j = 0; j < p.nSonando; ++j) if (p.sonando[size_t(j)].altura == e.altura) { p.m->off(e.altura); p.sonando[size_t(j)] = p.sonando[size_t(--p.nSonando)]; break; }
                 p.m->on(e.altura, e.fuerza);
-                if (p.nSonando < kMaxSonando) p.sonando[size_t(p.nSonando++)] = {e.altura, std::max(8.0, e.largo - 0.5)};
+                // Si ya no caben más, sale la que está por terminar: ninguna queda sonando para siempre.
+                if (p.nSonando == kMaxSonando) {
+                    int j = 0; for (int q = 1; q < p.nSonando; ++q) if (p.sonando[size_t(q)].faltan < p.sonando[size_t(j)].faltan) j = q;
+                    p.m->off(p.sonando[size_t(j)].altura); p.sonando[size_t(j)] = p.sonando[size_t(--p.nSonando)];
+                }
+                p.sonando[size_t(p.nSonando++)] = {e.altura, std::max(8.0, e.largo - 0.5)};
             }
-            float l, r;
-            p.m->siguiente(l, r);
+            float l = 0, r = 0;
+            if (viva) p.m->siguiente(l, r);
             if (f1) p.fx[0].paso(l, r);
             if (f2) p.fx[1].paso(l, r);
             if (eq) p.eq.paso(l, r);
@@ -436,7 +468,7 @@ void Motor::tramo(float* out, int n) noexcept {
         p.nivel.store(p.env, std::memory_order_relaxed);
     }
 
-    for (auto& f : salida_->fx) f.compas(double(bpm_), sonando_ ? pos_ : -1);
+    for (auto& f : salida_->fx) f.compas(double(bpm_), sonando_ ? pos_ : -1, sonando_ || nivelSalida_.load(std::memory_order_relaxed) > 1e-3f);
     uint32_t w = ondaPos_.load(std::memory_order_relaxed);
     float pico = 0;
     const float volumen = salida_->val(Master::Volumen);
@@ -457,7 +489,8 @@ void Motor::tramo(float* out, int n) noexcept {
             faseClic_ += tonoClic_ / fs_;
             envClic_ *= float(1.0 - 110.0 / fs_);
         }
-        const float l = limitar(izq[i] * g + y), r = limitar(der[i] * g + y);
+        float l = izq[i] * g + y, r = der[i] * g + y;
+        salida_->tope.paso(l, r, 0.98f, salida_->baja);
         pico = std::max(pico, std::max(std::fabs(l), std::fabs(r)));
         onda_[w++ % kOnda].store((l + r) * 0.5f, std::memory_order_relaxed);
         out[2 * i] = l; out[2 * i + 1] = r;
@@ -468,6 +501,7 @@ void Motor::tramo(float* out, int n) noexcept {
 }
 
 void Motor::render(float* salida, int cuadros) noexcept {
+    const SinDenormales listo;
     const auto t0 = std::chrono::steady_clock::now();
     Orden o;
     while (ordenes_.sacar(o)) aplicar(o);

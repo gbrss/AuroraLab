@@ -118,17 +118,17 @@ public:
     SintePixel() { auto* f = new ParFormulas(); f->otra.compilar("t&128?255:0"); f_ = f; }
     ~SintePixel() override { delete f_; }
     Recurso* recibir(Recurso* r) override { if (r->clase != Recurso::kFormulas) return r; ParFormulas* v = f_; f_ = static_cast<ParFormulas*>(r); return v; }
-    void preparar(double fs) override { fs_ = fs; callar(); }
-    void callar() override { for (auto& v : voces_) v = {}; q_.saltar(); flexion_ = 0; cuenta_ = 0; }
+    void preparar(double fs) override { fs_ = fs; gan_.preparar(fs); preparado(fs); callar(); }
+    void callar() override { callarVoces(); q_.saltar(); cuenta_ = 0; lp_ = 0; }
     void param(int p, float v) override { q_.poner(p, v); }
 
     void siguiente(float& l, float& r) override {
         if (cuenta_-- <= 0) { lento(); cuenta_ = kControl - 1; }
         float y = 0;
         for (auto& v : voces_) {
-            if (!v.viva) continue;
-            if (!v.env.paso(v.puerta, ataque_, caida_, sosten_, soltar_)) { v.viva = false; continue; }
-            v.amp += (v.env.v * v.fuerza - v.amp) * 0.15f;
+            if (!v.viva || !avanza(v)) continue;
+            if (!v.env.paso(v.puerta, ataque_, caida_, sosten_, soltar_)) { v.viva = v.muere = false; continue; }
+            v.amp += (v.env.v * v.toque - v.amp) * 0.15f;
             v.muestra += ritmo_;
             if (v.muestra >= 1) {
                 v.muestra -= std::floor(v.muestra);
@@ -140,14 +140,14 @@ public:
             }
             v.t += v.d; if (v.t > 4e9) v.t -= 4e9;
             v.dc += (v.queda - v.dc) * 0.0012f;
-            y += (v.queda - v.dc) * v.amp;
+            y += (v.queda - v.dc) * v.amp * v.corte;
         }
         lp_ += (y - lp_) * tapa_ + 1e-20f;
-        l = r = lp_ * gan_;
+        l = r = lp_ * gan_.paso();
     }
 
 private:
-    void despertar() override { q_.saltar(); cuenta_ = 0; }
+    void despertar() override { q_.saltar(); cuenta_ = 0; lento(); gan_.saltar(); }
     void iniciar(VozPixel& v, bool nueva) override {
         v.fuerza = 0.35f + 0.65f * v.fuerza; v.t = 0; v.seg = 0;
         if (nueva) { v.env = {}; v.amp = 0; v.queda = v.dc = 0; v.muestra = 1; }
@@ -162,7 +162,7 @@ private:
         ritmo_ = std::min(1.0, 700.0 * std::pow(2.0, double(rr) * 6.2) / fs_);
         const auto c2 = [&](Pixel x, double a, double b) { return coeficiente(a + double(q_[x] * q_[x]) * b, fs_); };
         ataque_ = c2(Pixel::Ataque, 0.0007, 0.9); caida_ = c2(Pixel::Caida, 0.01, 1.3); soltar_ = c2(Pixel::Soltar, 0.005, 1.2); sosten_ = q_[Pixel::Sosten];
-        gan_ = v * v * 0.4f; tapa_ = 1.f - float(std::exp(-2 * kPi * std::min(15000.0, fs_ * 0.45) / fs_));
+        gan_.meta = v * v * 0.4f; tapa_ = 1.f - float(std::exp(-2 * kPi * std::min(15000.0, fs_ * 0.45) / fs_));
         arp_ = q_.paso(Pixel::Arpegio, 8); arpHz_ = 4.0 * std::pow(2.0, double(q_[Pixel::ArpegioRitmo]) * 4);
         for (auto& x : voces_) if (x.viva) lentoVoz(x, double(dt));
     }
@@ -175,9 +175,10 @@ private:
     }
     double fs_ = 48000, ritmo_ = 1, arpHz_ = 10;
     Perillas<Pixel> q_;
+    Ganancia gan_;
     ParFormulas* f_ = nullptr;
     int cuenta_ = 0, a_ = 0, b_ = 0, c_ = 0, arp_ = 0;
-    float g1_ = 1, g2_ = 0, niveles_ = 128, ataque_ = 0.1f, caida_ = 0.01f, soltar_ = 0.01f, sosten_ = 1, gan_ = 0, lp_ = 0, tapa_ = 1;
+    float g1_ = 1, g2_ = 0, niveles_ = 128, ataque_ = 0.1f, caida_ = 0.01f, soltar_ = 0.01f, sosten_ = 1, lp_ = 0, tapa_ = 1;
 };
 
 }  // namespace auroralab

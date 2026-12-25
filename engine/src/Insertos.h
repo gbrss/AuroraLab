@@ -16,17 +16,26 @@ class Cinta {
 public:
     void preparar(size_t n) {
         size_t m = 1; while (m < n) m <<= 1;
-        if (m != n_) { d_.reset(static_cast<float*>(std::calloc(m * 2, sizeof(float)))); n_ = d_ ? m : 0; }
-        limpiar();
+        if (m != cabe_) { d_.reset(static_cast<float*>(std::calloc(m * 2, sizeof(float)))); cabe_ = d_ ? m : 0; }
+        n_ = cabe_; limpiar();
     }
     void limpiar() { w_ = 0; hay_ = 0; }
+    // Ocupa solo lo que pide el efecto: una vuelta corta cabe en la memoria rápida del procesador.
+    void usar(size_t n) { size_t m = 1024; while (m < n && m < cabe_) m <<= 1; n_ = std::min(m, cabe_); limpiar(); }
     size_t largo() const { return n_; }
+    size_t cabe() const { return cabe_; }
     void escribir(float l, float r) { if (!n_) return; d_[w_] = l; d_[n_ + w_] = r; w_ = (w_ + 1) & (n_ - 1); if (hay_ < n_) ++hay_; }
     // Lo que se escribió hace "atras" muestras, con decimales.
     float leer(int canal, float atras) const {
         const float a = std::clamp(atras, 1.f, float(n_ > 4 ? n_ - 4 : 1)); const size_t i = size_t(a); const float f = a - float(i);
         const float x = en(canal, i), y = en(canal, i + 1);
         return x + (y - x) * f;
+    }
+    // Con curva de cuatro puntos, para los retardos que se mueven: no apaga los agudos.
+    float leerFino(int canal, float atras) const {
+        const float a = std::clamp(atras, 2.f, float(n_ > 8 ? n_ - 5 : 2)); const size_t i = size_t(a); const float f = a - float(i);
+        const float p = en(canal, i - 1), x = en(canal, i), y = en(canal, i + 1), q = en(canal, i + 2);
+        return x + 0.5f * f * (y - p + f * (2 * p - 5 * x + 4 * y - q + f * (3 * (x - y) + q - p)));
     }
     float en(int canal, size_t atras) const { return atras > hay_ || !n_ ? 0.f : d_[size_t(canal) * n_ + ((w_ + n_ - atras) & (n_ - 1))]; }
     // La misma cinta repartida en ocho líneas cortas. No se mezcla con la forma de arriba.
@@ -40,25 +49,101 @@ public:
 private:
     struct Libre { void operator()(float* p) const { std::free(p); } };
     std::unique_ptr<float[], Libre> d_;
-    size_t n_ = 0, w_ = 0, hay_ = 0;
+    size_t n_ = 0, cabe_ = 0, w_ = 0, hay_ = 0;
+};
+
+// Curvas que saturan, promediadas entre una muestra y la siguiente con su integral. Escritas
+// así no hay divisiones por números chicos y nunca pierden precisión.
+struct Tubo {  // x / raíz(1 + x²)
+    float x = 0, s = 1;
+    void limpiar() { x = 0; s = 1; }
+    float operator()(float n) { const float t = std::sqrt(1 + n * n), y = (n + x) / (t + s); x = n; s = t; return y; }
+};
+struct Recta {  // corte recto en uno
+    float x = 0;
+    void limpiar() { x = 0; }
+    float operator()(float n) {
+        const float a = x; x = n;
+        if (std::fabs(a) <= 1 && std::fabs(n) <= 1) return 0.5f * (a + n);
+        if (std::fabs(n - a) < 1e-3f) return std::clamp(0.5f * (a + n), -1.f, 1.f);
+        const auto i = [](double v) { const double b = std::fabs(v); return b < 1 ? 0.5 * v * v : b - 0.5; };
+        return float((i(double(n)) - i(double(a))) / (double(n) - double(a)));
+    }
+};
+struct Valor {  // valor absoluto: duplica la nota
+    float x = 0;
+    void limpiar() { x = 0; }
+    float operator()(float n) { const float a = x; x = n; return a * n >= 0 ? 0.5f * std::fabs(a + n) : 0.5f * (a * a + n * n) / std::fabs(n - a); }
+};
+struct Doblez {  // seno de lo que entra, en vueltas
+    float x = 0; Seno seno;
+    void limpiar() { x = 0; }
+    float operator()(float n) { const float m = 0.5f * (n + x), h = 0.5f * (n - x); x = n; const float w = float(2 * kPi) * h; return seno(m) * (std::fabs(w) < 0.02f ? 1 - w * w * (1 / 6.f) : seno(h) / w); }
+};
+
+// Limitador que mira un poco adelante. La ganancia baja en línea recta y llega a su lugar
+// justo cuando sale el pico, así nunca hay que recortar.
+class Tope {
+public:
+    void preparar(double fs, double seg) { largo_ = std::clamp(int(fs * seg), 8, kMax - 2); limpiar(); }
+    void limpiar() { g_.fill(1); suma_ = largo_; rel_ = 1; n_ = 0; a_ = b_ = 0; for (auto& d : d_) d.fill(0); }
+    int atraso() const { return largo_; }
+    // "baja" es cuánto se recupera por muestra.
+    void paso(float& l, float& r, float techo, float baja) {
+        const float x = std::max(std::fabs(l), std::fabs(r)), m = x > techo ? techo / x : 1.f;
+        // El mínimo de las últimas muestras, con una cola que se mantiene ordenada.
+        while (b_ != a_ && v_[size_t((b_ - 1) & kM)] >= m) --b_;
+        v_[size_t(b_ & kM)] = m; i_[size_t(b_ & kM)] = n_; ++b_;
+        while (n_ - i_[size_t(a_ & kM)] > unsigned(largo_)) ++a_;
+        const float mi = v_[size_t(a_ & kM)];
+        rel_ = mi < rel_ ? mi : rel_ + (mi - rel_) * baja;
+        const size_t k = size_t(n_ & kM), sale = size_t((n_ - unsigned(largo_)) & kM);
+        suma_ += double(rel_) - double(g_[sale]); g_[k] = rel_;
+        const float g = float(suma_ / largo_);
+        const float p = d_[0][sale], q = d_[1][sale];
+        d_[0][k] = l; d_[1][k] = r; ++n_;
+        l = std::clamp(p * g, -techo, techo); r = std::clamp(q * g, -techo, techo);
+    }
+private:
+    static constexpr int kMax = 1024;
+    static constexpr unsigned kM = kMax - 1;
+    std::array<float, size_t(kMax)> v_{}, g_{};
+    std::array<unsigned, size_t(kMax)> i_{};
+    std::array<std::array<float, size_t(kMax)>, 2> d_{};
+    int largo_ = 96; unsigned n_ = 0, a_ = 0, b_ = 0;
+    double suma_ = 96; float rel_ = 1;
 };
 
 class Inserto {
 public:
-    void preparar(double fs) { fs_ = fs; c_.preparar(size_t(fs * 1.3)); limpiar(); poner(5, on_); }
+    void preparar(double fs) { fs_ = fs; c_.preparar(size_t(fs * 3.1)); limpiar(); poner(5, on_); }
     void limpiar() {
-        c_.limpiar(); env_ = env2_ = 0; g_ = metaG_ = 1; xL_ = xR_ = tL_ = tR_ = 0; cL_ = cR_ = 0; fase_ = fase2_ = 0; cuenta_ = 0; rl_ = rr_ = 0; dl_ = dr_ = 0; largo_ = 0; golpe_ = 0;
+        const Efecto e = Efecto(tipo_);
+        // El eco más largo es de tres segundos. Los demás usan muy poco.
+        if (e != Efecto::Retardo) c_.usar(size_t(fs_ * (e == Efecto::Sala ? 0.45 : e == Efecto::Octavador ? 0.12 : 0.06))); else c_.usar(c_.cabe());
+        tope_.preparar(fs_, 0.002);
+        for (auto& c : x4_) c.limpiar();
+        for (auto& t : tubo_) t.limpiar();
+        for (auto& t : recta_) t.limpiar();
+        for (auto& t : valor_) t.limpiar();
+        for (auto& t : doblez_) t.limpiar();
+        falta_ = 0; ruido_ = 0; pesos_ = {1, 0, 0};
+        env_ = env2_ = 0; g_ = metaG_ = 1; tL_ = tR_ = 0; cL_ = cR_ = 0; fase_ = fase2_ = 0; cuenta_ = 0; rl_ = rr_ = 0; dl_ = dr_ = 0; largo_ = 0; fase3_ = 0;
         for (auto* f : {&a_, &b_, &d_, &e_}) f->limpiar();
         ap_.fill(0); fdn_.fill(0);
     }
     // 0 tipo (centésimos), 1 a 4 perillas, 5 encendido.
     void poner(int p, float v) {
-        if (p == 0) { const int t = std::clamp(int(v * 100 + 0.5f), 0, int(Efecto::Total) - 1); if (t != tipo_) { tipo_ = t; s_ = p_; limpiar(); } }
+        if (p == 0) { const int t = std::clamp(int(v * 100 + 0.5f), 0, int(Efecto::Total) - 1); if (t != tipo_) { tipo_ = t; s_ = p_; limpiar(); mez_ = 0; } }
         else if (p < 5) p_[size_t(p - 1)] = v; else on_ = v;
         meta_ = on_ > 0.5f && tipo_ ? 1.f : 0.f;
     }
     bool usa() const { return meta_ > 0 || mez_ > 1e-3f; }
-    void compas(double bpm, double pos) { bpm_ = bpm; if (pos >= 0) pos_ = pos; }
+    // Si todavía queda algo por oír después de que la máquina calló.
+    bool colea() const { return usa() && falta_ > 0; }
+    // El vinilo suena por sí solo mientras corre la canción.
+    bool propio() const { return usa() && Efecto(tipo_) == Efecto::Vinilo; }
+    void compas(double bpm, double pos, bool vivo) { bpm_ = bpm; if (pos >= 0) pos_ = pos; vivo_ = vivo; }
 
     void paso(float& l, float& r) {
         for (size_t i = 0; i < 4; ++i) s_[i] += (p_[i] - s_[i]) * 0.001f;
@@ -82,12 +167,19 @@ public:
             case Efecto::Distorsion: {
                 const float d = 1.f + A * A * 40.f, c = 1.f / std::pow(d, 0.45f);
                 const int m = std::clamp(int(C * 3 + 0.5f), 0, 3);
-                float x, y;
-                if (m == 1) { x = suave<Recta>(a * d, xL_) * c; y = suave<Recta>(b * d, xR_) * c; }
-                else if (m == 2) { x = (suave<Tubo>(a * d * 1.6f + 0.6f, xL_) - 0.537f) * c; y = (suave<Tubo>(b * d * 1.6f + 0.6f, xR_) - 0.537f) * c; }
-                else if (m == 3) { x = (std::fabs(suave<Tubo>(a * d, xL_)) - 0.35f) * c * 1.4f; y = (std::fabs(suave<Tubo>(b * d, xR_)) - 0.35f) * c * 1.4f; dl_ += (x - dl_) * 0.002f; dr_ += (y - dr_) * 0.002f; x -= dl_; y -= dr_; }
-                else { x = suave<Tubo>(a * d, xL_) * c; y = suave<Tubo>(b * d, xR_) * c; }
-                tapar(x, y, B, lento);
+                const auto curva = [&](size_t k, float v) {
+                    v *= d;
+                    switch (m) {
+                        case 1: return x4_[k].paso(v, [&](float q) { return recta_[k](q); });
+                        // Descentrada: agrega armónicos pares.
+                        case 2: return x4_[k].paso(v, [&](float q) { return tubo_[k](q * 1.6f + 0.6f); }) - 0.5145f;
+                        case 3: return (x4_[k].paso(v, [&](float q) { return valor_[k](tubo_[k](q)); }) - 0.35f) * 1.4f;
+                        default: return x4_[k].paso(v, [&](float q) { return tubo_[k](q * 1.15f); });
+                    }
+                };
+                float x = curva(0, a) * c, y = curva(1, b) * c;
+                if (m >= 2) sinContinua(x, y);
+                tapar(x, y, B, lento); directo(a, b);
                 a += (x - a) * D; b += (y - b) * D;
                 break;
             }
@@ -110,7 +202,7 @@ public:
             case Efecto::Coro: {
                 c_.escribir(a, b); girar(1, 0.08f + A * A * 5.f);
                 const float o = ms(), s = seno_(fase_), c = seno_(fase_ + 0.25f), f = 0.4f + B * 6.f;
-                const float x = c_.leer(0, (9.f + f * s) * o), y = c_.leer(1, (9.f + f * c) * o), z = c_.leer(0, (16.f - f * c) * o), q = c_.leer(1, (16.f - f * s) * o);
+                const float x = c_.leerFino(0, (9.f + f * s) * o), y = c_.leerFino(1, (9.f + f * c) * o), z = c_.leerFino(0, (16.f - f * c) * o), q = c_.leerFino(1, (16.f - f * s) * o);
                 const float an = C * 1.2f, hu = D * 1.f, se = 1 - D * 0.56f;
                 a = a * se + (x + q * an) * hu; b = b * se + (y + z * an) * hu;
                 break;
@@ -125,7 +217,7 @@ public:
                 girar(1, 0.03f + A * A * 4.f);
                 const float o = ms(), k = C * 1.8f - 0.9f, f = 0.2f + B * 4.5f;
                 c_.escribir(a + rl_ * k, b + rr_ * k);
-                rl_ = c_.leer(0, (0.4f + f * (0.5f + 0.5f * seno_(fase_))) * o); rr_ = c_.leer(1, (0.4f + f * (0.5f + 0.5f * seno_(fase_ + 0.2f))) * o);
+                rl_ = c_.leerFino(0, (0.4f + f * (0.5f + 0.5f * seno_(fase_))) * o); rr_ = c_.leerFino(1, (0.4f + f * (0.5f + 0.5f * seno_(fase_ + 0.2f))) * o);
                 a = a * (1 - D * 0.35f) + rl_ * D * 0.8f; b = b * (1 - D * 0.35f) + rr_ * D * 0.8f;
                 break;
             }
@@ -141,9 +233,14 @@ public:
             }
             case Efecto::Retardo: {
                 static constexpr double pasos[8] = {0.5, 1, 1.3333, 2, 3, 4, 6, 8};
-                if (lento) { const double t = std::min(pasos[std::clamp(int(p_[0] * 7 + 0.5f), 0, 7)] * 15 / bpm_, 1.25) * fs_; if (largo_ <= 0) largo_ = float(t); meta2_ = float(t); }
+                if (lento) {
+                    double t = pasos[std::clamp(int(p_[0] * 7 + 0.5f), 0, 7)] * 15 / bpm_ * fs_;
+                    while (t > double(c_.largo()) - 8) t *= 0.5;  // si no cabe, a la mitad: sigue a tempo
+                    if (largo_ <= 0) largo_ = float(t);
+                    meta2_ = float(t);
+                }
                 largo_ += (meta2_ - largo_) * 0.0005f;
-                float x = c_.leer(0, largo_), y = c_.leer(1, largo_);
+                float x = c_.leerFino(0, largo_), y = c_.leerFino(1, largo_);
                 const float so = std::tanh(x * B * 1.02f), sp = std::tanh(y * B * 1.02f);
                 float u = so, v = sp; tapar(u, v, 0.25f + C * 0.75f, lento);
                 // Con anchura, cada repetición cambia de lado.
@@ -154,13 +251,8 @@ public:
             case Efecto::Sala: sala(a, b, A, B, C, D, lento); break;
             case Efecto::Limitador: {
                 a *= 1 + A * A * 11.f; b *= 1 + A * A * 11.f;
-                c_.escribir(a, b);
-                const float techo = 0.1f + B * 0.9f, x = std::max(std::fabs(a), std::fabs(b)), m = x > techo ? techo / x : 1.f;
                 if (lento) baja_ = coeficiente(0.01 * std::pow(60.0, double(C)), fs_);
-                // Mira cinco milisegundos adelante: baja antes de que llegue el pico.
-                if (m < metaG_) { metaG_ = m; golpe_ = int(fs_ * 0.005); } else if (golpe_ > 0) --golpe_; else metaG_ += (m - metaG_) * baja_;
-                g_ += (metaG_ - g_) * float(1000.0 / fs_);
-                a = std::clamp(c_.leer(0, 5 * ms()) * g_, -techo, techo); b = std::clamp(c_.leer(1, 5 * ms()) * g_, -techo, techo);
+                tope_.paso(a, b, 0.1f + B * 0.9f, baja_);
                 break;
             }
             case Efecto::Ecualizador: {
@@ -186,7 +278,7 @@ public:
             case Efecto::Vibrato: {
                 c_.escribir(a, b); girar(1, 0.4f + A * A * 11.f);
                 const float hz = 0.4f + A * A * 11.f, am = std::min(12.f, B * B * 11.f / hz) * ms(), o = 1 + ms() + am;
-                a = c_.leer(0, o + am * seno_(fase_)); b = c_.leer(1, o + am * seno_(fase_ + C * 0.5f));
+                a = c_.leerFino(0, o + am * seno_(fase_)); b = c_.leerFino(1, o + am * seno_(fase_ + C * 0.5f));
                 break;
             }
             case Efecto::Paneo: {
@@ -199,17 +291,28 @@ public:
             case Efecto::Filtro: {
                 if (lento) { const double f = 30 * std::pow(2.0, double(A) * 9.2); const float q = 1.42f - B * 1.36f; a_.poner(f, q, fs_); b_.poner(f, q, fs_); }
                 const float k = 1 + D * D * 9.f, c = 1.f / std::sqrt(k);
-                if (D > 0.01f) { a = suave<Tubo>(a * k, xL_) * c; b = suave<Tubo>(b * k, xR_) * c; }
+                if (D > 0.005f) {
+                    // Entra de a poco: con la perilla en cero el sonido pasa intacto.
+                    const float x = x4_[0].paso(a * k, [&](float q) { return tubo_[0](q); }) * c, y = x4_[1].paso(b * k, [&](float q) { return tubo_[1](q); }) * c, w = std::min(1.f, D * 12);
+                    directo(a, b); a += (x - a) * w; b += (y - b) * w;
+                } else { x4_[0].paso(a, [](float q) { return q; }); x4_[1].paso(b, [](float q) { return q; }); directo(a, b); }
                 a_.paso(a); b_.paso(b);
-                switch (std::clamp(int(C * 3 + 0.5f), 0, 3)) { case 1: a = a_.bp; b = b_.bp; break; case 2: a = a_.hp; b = b_.hp; break; case 3: a = a_.lp + a_.hp; b = b_.lp + b_.hp; break; default: a = a_.lp; b = b_.lp; }
+                // Al cambiar de tipo, uno se va mientras el otro llega.
+                const int t = std::clamp(int(C * 3 + 0.5f), 0, 3);
+                static constexpr float tipos[4][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 0, 1}};
+                for (size_t i = 0; i < 3; ++i) pesos_[i] += (tipos[t][i] - pesos_[i]) * 0.005f;
+                a = a_.lp * pesos_[0] + a_.bp * pesos_[1] + a_.hp * pesos_[2]; b = b_.lp * pesos_[0] + b_.bp * pesos_[1] + b_.hp * pesos_[2];
                 break;
             }
             case Efecto::Cabina: {
-                if (lento) { const double f = 210 * std::pow(0.42, double(A)); a_.poner(f, 0.8f, fs_); b_.poner(f, 0.8f, fs_); const double t = 1700 * std::pow(2.0, double(B) * 2); d_.poner(t, 0.75f, fs_); e_.poner(t, 0.75f, fs_); }
-                const float k = 1 + C * C * 24.f, c = 1.f / std::pow(k, 0.5f);
-                const float x = suave<Tubo>(a * k, xL_) * c, y = suave<Tubo>(b * k, xR_) * c;
+                if (lento) {
+                    const double f = 210 * std::pow(0.42, double(A)), t = 1700 * std::pow(2.0, double(B) * 2);
+                    a_.poner(f, 0.8f, fs_); b_.poner(f, 0.8f, fs_); d_.poner(t, 0.75f, fs_); e_.poner(t, 0.75f, fs_); coef_ = 1.f - float(std::exp(-2 * kPi * 4600 / fs_));
+                }
+                const float k = 1 + C * C * 24.f, c = 1.f / std::sqrt(k);
+                const float x = x4_[0].paso(a * k, [&](float q) { return tubo_[0](q * 1.15f); }) * c, y = x4_[1].paso(b * k, [&](float q) { return tubo_[1](q * 1.15f); }) * c;
                 a_.paso(x); b_.paso(y); d_.paso(a_.hp + a_.bp * 1.5f); e_.paso(b_.hp + b_.bp * 1.5f);
-                tL_ += (d_.lp - tL_) * 0.45f; tR_ += (e_.lp - tR_) * 0.45f;
+                tL_ += (d_.lp - tL_) * coef_ + 1e-20f; tR_ += (e_.lp - tR_) * coef_ + 1e-20f; directo(a, b);
                 a += (tL_ * 0.8f - a) * D; b += (tR_ * 0.8f - b) * D;
                 break;
             }
@@ -217,18 +320,20 @@ public:
                 c_.escribir(a, b); girar(1, 0.55f);
                 fase2_ += 7.3f / float(fs_); if (fase2_ >= 1) fase2_ -= 1;
                 const float o = ms() * (2 + C * C * (9 * (1 + seno_(fase_)) + 0.35f * seno_(fase2_)));
-                a = c_.leer(0, o); b = c_.leer(1, o);
-                if (lento) { a_.poner(30 + double(D) * 260, 1.3f, fs_); b_.poner(30 + double(D) * 260, 1.3f, fs_); }
+                a = c_.leerFino(0, o); b = c_.leerFino(1, o);
+                if (lento) { coef_ = coeficiente(0.00022, fs_); a_.poner(30 + double(D) * 260, 1.3f, fs_); b_.poner(30 + double(D) * 260, 1.3f, fs_); }
                 a_.paso(a); b_.paso(b); a = a_.hp; b = b_.hp; tapar(a, b, 1 - D * 0.62f, lento);
-                if (A > 0 && azar_() > 1.f - A * A * float(26 / fs_)) { golpe_ = 1; env_ = 0.12f + 0.5f * std::fabs(azar_()); env2_ = azar_(); }
-                env_ -= env_ * 0.09f; const float ch = azar_() * env_ * env_ * 1.3f, si = azar_() * B * B * 0.035f; a += ch * (1 + env2_ * 0.5f) + si; b += ch * (1 - env2_ * 0.5f) + azar_() * B * B * 0.035f;
+                if (A > 0 && azar_() > 1.f - A * A * float(26 / fs_)) { env_ = 0.12f + 0.5f * std::fabs(azar_()); env2_ = azar_(); }
+                // El polvo y el soplo se van cuando se detiene la música.
+                ruido_ += ((vivo_ ? 1.f : 0.f) - ruido_) * float((vivo_ ? 20 : 4) / fs_); if (!vivo_ && ruido_ < 1e-4f) ruido_ = 0;
+                env_ -= env_ * coef_; const float ch = azar_() * env_ * env_ * 1.3f * ruido_, so = B * B * 0.035f * ruido_; a += ch * (1 + env2_ * 0.5f) + azar_() * so; b += ch * (1 - env2_ * 0.5f) + azar_() * so;
                 break;
             }
             case Efecto::Peine: {
                 if (lento) meta2_ = float(fs_ / hercios(24 + double(A) * 60));
                 if (largo_ <= 0) largo_ = meta2_;
                 largo_ += (meta2_ - largo_) * 0.003f;
-                const float k = std::min(0.985f, B * 1.05f); float x = c_.leer(0, largo_), y = c_.leer(1, largo_);
+                const float k = std::min(0.985f, B * 1.05f); float x = c_.leerFino(0, largo_), y = c_.leerFino(1, largo_);
                 tL_ += (x - tL_) * (1 - C * 0.85f) + 1e-20f; tR_ += (y - tR_) * (1 - C * 0.85f) + 1e-20f;
                 c_.escribir(a + tL_ * k, b + tR_ * k); const float g = std::sqrt(1 - k * k * 0.9f);
                 a += (tL_ * g * 1.6f - a) * D + a * D * 0.35f; b += (tR_ * g * 1.6f - b) * D + b * D * 0.35f;
@@ -265,18 +370,21 @@ public:
                 env_ += (x - env_) * (x > env_ ? sube_ : baja_); env2_ += (x - env2_) * (x > env2_ ? coef_ : baja_); rl_ += (x - rl_) * (x > rl_ ? sube_ : tono_);
                 const float go = std::clamp((env_ - env2_) / (env_ + 1e-3f), 0.f, 1.f), co = std::clamp((rl_ - env_) / (rl_ + 1e-3f), 0.f, 1.f);
                 g_ += (std::exp((A - 0.5f) * 3.6f * go + (B - 0.5f) * 4.f * co) - g_) * 0.05f;
-                const float v = g_ * (0.35f + C * 1.3f); a = suave<Tubo>(a * v, xL_); b = suave<Tubo>(b * v, xR_);
+                const float v = g_ * (0.35f + C * 1.3f); a = tubo_[0](a * v); b = tubo_[1](b * v);
                 break;
             }
             case Efecto::Pliegue: {
-                const float k = 0.6f + A * A * 9.f, o = (B - 0.5f) * 1.4f;
-                float x = seno_((a * k + o) * 0.25f), y = seno_((b * k + o) * 0.25f); dl_ += (x - dl_) * 0.001f; dr_ += (y - dr_) * 0.001f; x = (x - dl_) * 0.7f; y = (y - dr_) * 0.7f;
-                tapar(x, y, C, lento); a += (x - a) * D; b += (y - b) * D;
+                const float k = (0.6f + A * A * 9.f) * 0.25f, o = (B - 0.5f) * 0.35f;
+                float x = x4_[0].paso(a, [&](float q) { return doblez_[0](q * k + o); }), y = x4_[1].paso(b, [&](float q) { return doblez_[1](q * k + o); });
+                sinContinua(x, y); x *= 0.7f; y *= 0.7f;
+                tapar(x, y, C, lento); directo(a, b); a += (x - a) * D; b += (y - b) * D;
                 break;
             }
             default: break;
         }
         l += (a - l) * mez_; r += (b - r) * mez_;
+        // Mientras salga algo se sigue calculando; un eco puede callar un rato entre repeticiones.
+        if (std::fabs(l) + std::fabs(r) > 2e-5f) falta_ = int(float(fs_) * 0.12f + (Efecto(tipo_) == Efecto::Retardo ? largo_ * 1.05f : 0.f)); else if (falta_ > 0) --falta_;
     }
 
 private:
@@ -287,10 +395,9 @@ private:
         if (lento) tono_ = 1.f - float(std::exp(-2 * kPi * std::min(fs_ * 0.45, 500.0 * std::pow(2.0, double(v) * 5.3)) / fs_));
         tL_ += (x - tL_) * tono_ + 1e-20f; tR_ += (y - tR_) * tono_ + 1e-20f; x = tL_; y = tR_;
     }
-    // Curvas con su integral: promediarlas entre muestras genera menos aliasing.
-    struct Tubo { static float f(float x) { return std::tanh(x); } static float i(float x) { const float a = std::fabs(x); return a + std::log1p(std::exp(-2 * a)) - 0.6931472f; } };
-    struct Recta { static float f(float x) { return std::clamp(x, -1.f, 1.f); } static float i(float x) { const float a = std::fabs(x); return a < 1 ? 0.5f * x * x : a - 0.5f; } };
-    template <typename K> static float suave(float x, float& antes) { const float d = x - antes, y = std::fabs(d) < 1e-3f ? K::f(0.5f * (x + antes)) : (K::i(x) - K::i(antes)) / d; antes = x; return y; }
+    void sinContinua(float& x, float& y) { const float k = float(16 / fs_); dl_ += (x - dl_) * k; dr_ += (y - dr_) * k; x -= dl_; y -= dr_; }
+    // El sonido sin efecto espera lo mismo que tarda el sobremuestreo: mezclados quedan juntos.
+    void directo(float& a, float& b) { c_.escribir(a, b); a = c_.en(0, size_t(Cuatro::kAtraso) + 1); b = c_.en(1, size_t(Cuatro::kAtraso) + 1); }
     static float pasaTodo(float x, float c, float& x1, float& y1) { const float y = c * x + x1 - c * y1; x1 = x; y1 = y + 1e-20f; return y; }
     // Cambio de altura por granos: dos lecturas que se cruzan.
     float mover(int canal, float f) const {
@@ -314,15 +421,23 @@ private:
     }
 
     double fs_ = 48000, bpm_ = 124, pos_ = 0;
-    int tipo_ = 0, cuenta_ = 0, golpe_ = 0;
+    int tipo_ = 0, cuenta_ = 0, falta_ = 0;
+    bool vivo_ = true;
     std::array<float, 4> p_{0.5f, 0.5f, 0.5f, 0.5f}, s_{0.5f, 0.5f, 0.5f, 0.5f};
     float on_ = 1, meta_ = 0, mez_ = 0;
-    float env_ = 0, env2_ = 0, g_ = 1, metaG_ = 1, sube_ = 0.01f, baja_ = 0.001f, coef_ = 0.1f, a2_ = 0, xL_ = 0, xR_ = 0, tL_ = 0, tR_ = 0, tono_ = 0.5f, cL_ = 0, cR_ = 0, dl_ = 0, dr_ = 0, rl_ = 0, rr_ = 0;
+    float env_ = 0, env2_ = 0, g_ = 1, metaG_ = 1, sube_ = 0.01f, baja_ = 0.001f, coef_ = 0.1f, a2_ = 0, ruido_ = 0, tL_ = 0, tR_ = 0, tono_ = 0.5f, cL_ = 0, cR_ = 0, dl_ = 0, dr_ = 0, rl_ = 0, rr_ = 0;
     float fase_ = 0, fase2_ = 0, fase3_ = 0, largo_ = 0, meta2_ = 0;
     std::array<float, 24> ap_{};
     std::array<float, 8> fdn_{}, gan_{};
+    std::array<float, 3> pesos_{1, 0, 0};
     Svf a_, b_, d_, e_;
     Cinta c_;
+    Tope tope_;
+    std::array<Cuatro, 2> x4_;
+    std::array<Tubo, 2> tubo_;
+    std::array<Recta, 2> recta_;
+    std::array<Valor, 2> valor_;
+    std::array<Doblez, 2> doblez_;
     Seno seno_;
     Azar azar_;
 };

@@ -15,7 +15,7 @@ namespace auroralab {
 
 class VozAcida final : public Maquina {
 public:
-    static constexpr int kSobre = 2;      // sobremuestreo
+    static constexpr int kSobre = 4;      // sobremuestreo
     static constexpr int kControl = 16;   // muestras entre cálculos lentos
 
     void preparar(double fs) override {
@@ -24,12 +24,13 @@ public:
         coefAtaque_ = 1.f - std::exp(-1.f / float(0.0025 * fs));
         coefSoltar_ = 1.f - std::exp(-1.f / float(0.009 * fs));
         coefDC_ = float(std::exp(-2 * kPi * 12.0 / fs));
+        coefGan_ = coeficiente(0.0012, fs);
         callar();
     }
 
     void callar() override {
         nPila_ = 0; puerta_ = false; amp_ = 0; envF_ = 0; fase_ = 0; flexion_ = 0;
-        s_.fill(0); dcX_ = dcY_ = 0; retardo_.fill(0); cuenta_ = 0;
+        s_.fill(0); dcX_ = dcY_ = 0; mitad_.limpiar(); mitad2_.limpiar(); cuenta_ = 0; suena_ = 0;
     }
 
     void param(int p, float v) override { if (p < int(meta_.size())) meta_[size_t(p)] = v; }
@@ -45,11 +46,13 @@ public:
         destino_ = float(altura);
         if (!ligar) {
             // En silencio no hay nada que suavizar: la nota parte con sus valores.
-            if (amp_ < 1e-3f) { suave_ = meta_; s_.fill(0); retardo_.fill(0); cuenta_ = 0; }
+            const bool calla = amp_ < 1e-3f;
+            if (calla) { suave_ = meta_; s_.fill(0); mitad_.limpiar(); mitad2_.limpiar(); }
             tono_ = destino_;
             fuerza_ = fuerza;
             acento_ = fuerza > 0.88f ? meta_[size_t(Acida::Acento)] : 0.f;
-            envF_ = 1; puerta_ = true; faseV_ = 0;
+            envF_ = 1; puerta_ = true; faseV_ = 0; cuenta_ = 0;
+            if (calla) { lento(); suena_ = gan_; G_ = metaG_; cuenta_ = kControl; }
         }
     }
     void off(int altura) override {
@@ -67,11 +70,15 @@ public:
     float muestra() {
         if (cuenta_-- <= 0) { lento(); cuenta_ = kControl - 1; }
         amp_ += ((puerta_ ? 1.f : 0.f) - amp_) * (puerta_ ? coefAtaque_ : coefSoltar_);
-        float x = 0;
-        for (int i = 0; i < kSobre; ++i) x = diezmar(paso());
+        G_ += pasoG_;
+        // De cuatro veces la frecuencia a dos, y de dos a una.
+        float x;
+        { const float a = paso(), b = paso(), c = mitad_.paso(a, b), d = paso(), e = paso(); x = mitad2_.paso(c, mitad_.paso(d, e)); }
         const float y = x - dcX_ + coefDC_ * dcY_;
         dcX_ = x; dcY_ = y;
-        return y * amp_ * gan_;
+        // El acento y la fuerza cambian en un milisegundo: un salto sonaría a clic.
+        suena_ += (gan_ - suena_) * coefGan_;
+        return y * amp_ * suena_;
     }
 
 private:
@@ -104,28 +111,25 @@ private:
         const float oct = v(Acida::Corte) * 6.3f + v(Acida::Envolvente) * (3.2f + 1.6f * acento_) * envF_ + vaiven;
         const double fc = std::clamp(75.0 * std::pow(2.0, double(oct)), 20.0, std::min(17000.0, fs_ * 0.45));
         const float g = float(std::tan(kPi * fc / fs2_));
-        G_ = g / (1.f + g);
+        // El filtro llega a su lugar de a poco, muestra a muestra.
+        metaG_ = g / (1.f + g); pasoG_ = (metaG_ - G_) / float(kControl);
         k_ = v(Acida::Resonancia) * 4.15f + acento_ * 0.25f * v(Acida::Resonancia);
         comp_ = 1.f + k_ * 0.32f;
 
         const float sat = v(Acida::Saturacion);
         empuje_ = 1.f + sat * sat * 22.f;
         igual_ = 1.f / std::pow(empuje_, 0.55f);
-        gan_ = v(Acida::Volumen) * v(Acida::Volumen) * (0.35f + 0.65f * fuerza_) * (1.f + 0.45f * acento_) * 0.95f;
+        gan_ = v(Acida::Volumen) * v(Acida::Volumen) * (0.35f + 0.65f * fuerza_) * (1.f + 0.45f * acento_) * 1.05f;
         onda_ = std::clamp(int(meta_[size_t(Acida::Onda)] * 3.f + 0.5f), 0, 3);
     }
 
     float oscilador() {
         float y;
         switch (onda_) {
-            case 1: {
-                double m = fase_ + 0.5; if (m >= 1) m -= 1;
-                y = (fase_ < 0.5 ? 0.8f : -0.8f) + 0.8f * (blep(fase_, inc_) - blep(m, inc_));
-                break;
-            }
-            case 2: y = float(4.0 * std::fabs(fase_ - 0.5) - 1.0) * 1.2f; break;
-            case 3: y = float(std::sin(2 * kPi * fase_)) * 1.2f; break;
-            default: y = float(2.0 * fase_ - 1.0) - blep(fase_, inc_);
+            case 1: y = 0.8f * borde_.cuadrada(fase_, inc_); break;
+            case 2: y = 1.2f * borde_.triangulo(fase_, inc_); break;
+            case 3: y = 1.2f * seno_(float(fase_)); break;
+            default: y = borde_.sierra(fase_, inc_);
         }
         fase_ += inc_;
         if (fase_ >= 1) fase_ -= 1;
@@ -147,26 +151,19 @@ private:
         return curva(u * 1.3f * empuje_) * igual_;
     }
 
-    // Filtro de media banda de 23 coeficientes para volver a la frecuencia base.
-    float diezmar(float x) {
-        static constexpr std::array<float, 6> h = {0.3140356f, -0.0933503f, 0.0432235f, -0.0195046f, 0.0074651f, -0.0018693f};
-        for (size_t i = retardo_.size() - 1; i > 0; --i) retardo_[i] = retardo_[i - 1];
-        retardo_[0] = x;
-        float y = 0.5f * retardo_[11];
-        for (size_t i = 0; i < h.size(); ++i) y += h[i] * (retardo_[10 - 2 * i] + retardo_[12 + 2 * i]);
-        return y;
-    }
-
     double fs_ = 48000, fs2_ = 96000, fase_ = 0, inc_ = 0;
     std::array<float, size_t(Acida::Total)> meta_{}, suave_{};
     std::array<int, 16> pila_{};
     int nPila_ = 0, cuenta_ = 0, onda_ = 0;
     bool puerta_ = false;
     float amp_ = 0, envF_ = 0, fuerza_ = 0.8f, acento_ = 0, tono_ = 60, destino_ = 60, flexion_ = 0, faseV_ = 0;
-    float G_ = 0.1f, k_ = 0, comp_ = 1, empuje_ = 1, igual_ = 1, gan_ = 0;
+    float G_ = 0.1f, metaG_ = 0.1f, pasoG_ = 0, suena_ = 0, coefGan_ = 0.02f, k_ = 0, comp_ = 1, empuje_ = 1, igual_ = 1, gan_ = 0;
     float coefAtaque_ = 0.01f, coefSoltar_ = 0.01f, coefDC_ = 0.999f, dcX_ = 0, dcY_ = 0;
     std::array<float, 4> s_{};
-    std::array<float, 23> retardo_{};
+    Mitad<5> mitad_;
+    Mitad<10> mitad2_;
+    Borde borde_;
+    Seno seno_;
 };
 
 }  // namespace auroralab

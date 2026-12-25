@@ -11,34 +11,34 @@ struct VozMarea : VozBase { std::array<double, 7> f{}, d{}; double fs = 0, ds = 
 class SinteMarea final : public Polifonica<VozMarea, 7> {
 public:
     static constexpr int kControl = 16;
-    void preparar(double fs) override { fs_ = fs; callar(); }
-    void callar() override { for (auto& v : voces_) v = {}; q_.saltar(); flexion_ = 0; cuenta_ = 0; ultimo_ = -1; }
+    void preparar(double fs) override { fs_ = fs; gan_.preparar(fs); preparado(fs); callar(); }
+    void callar() override { callarVoces(); q_.saltar(); cuenta_ = 0; ultimo_ = -1; }
     void param(int p, float v) override { q_.poner(p, v); }
 
     void siguiente(float& l, float& r) override {
         if (cuenta_-- <= 0) { lento(); cuenta_ = kControl - 1; }
         l = r = 0;
         for (auto& v : voces_) {
-            if (!v.viva) continue;
-            if (!v.env.paso(v.puerta, ataque_, caida_, sosten_, soltar_)) { v.viva = false; continue; }
-            v.amp += (v.env.v * v.fuerza - v.amp) * 0.1f;
+            if (!v.viva || !avanza(v)) continue;
+            if (!v.env.paso(v.puerta, ataque_, caida_, sosten_, soltar_)) { v.viva = v.muere = false; continue; }
+            v.amp += (v.env.v * v.toque - v.amp) * 0.1f;
             float a = 0, b = 0;
             for (size_t i = 0; i < 7; ++i) {
-                const float y = float(2.0 * v.f[i] - 1.0) - blep(v.f[i], v.d[i]);
+                const float y = borde_.sierra(v.f[i], v.d[i]);
                 a += y * gl_[i]; b += y * gr_[i];
                 v.f[i] += v.d[i]; if (v.f[i] >= 1) v.f[i] -= 1;
             }
             float c = azar_() * ruido_;
-            if (sub_ > 0) { double m = v.fs + 0.5; if (m >= 1) m -= 1; c += ((v.fs < 0.5 ? 1.f : -1.f) + blep(v.fs, v.ds) - blep(m, v.ds)) * sub_; }
+            if (sub_ > 1e-4f) c += borde_.cuadrada(v.fs, v.ds) * sub_;
             v.fs += v.ds; if (v.fs >= 1) v.fs -= 1;
             v.l.paso(a + c); v.r.paso(b + c); v.l2.paso(v.l.lp); v.r2.paso(v.r.lp);
-            l += v.l2.lp * v.amp; r += v.r2.lp * v.amp;
+            const float am = v.amp * v.corte; l += v.l2.lp * am; r += v.r2.lp * am;
         }
-        l *= gan_; r *= gan_;
+        const float g = gan_.paso(); l *= g; r *= g;
     }
 
 private:
-    void despertar() override { q_.saltar(); cuenta_ = 0; }
+    void despertar() override { q_.saltar(); cuenta_ = 0; lento(); gan_.saltar(); }
     void iniciar(VozMarea& v, bool nueva) override {
         v.fuerza = 0.35f + 0.65f * v.fuerza;
         if (nueva) { for (auto& f : v.f) f = 0.5 + 0.5 * double(azar_()); v.fs = 0; v.env = {}; v.amp = 0; for (auto* s : {&v.l, &v.r, &v.l2, &v.r2}) s->limpiar(); }
@@ -56,7 +56,7 @@ private:
         const auto c2 = [&](Marea x, double a, double b) { return coeficiente(a + double(q_[x] * q_[x]) * b, fs_); };
         ataque_ = c2(Marea::Ataque, 0.001, 1.4); caida_ = c2(Marea::Caida, 0.015, 1.6); soltar_ = c2(Marea::Soltar, 0.008, 1.8); sosten_ = q_[Marea::Sosten];
         sub_ = q_[Marea::Sub] * q_[Marea::Sub] * 0.7f; ruido_ = q_[Marea::Ruido] * q_[Marea::Ruido] * 0.7f;
-        const float v = q_[Marea::Volumen], ri = q_[Marea::VaivenRitmo]; gan_ = v * v * 0.46f;
+        const float v = q_[Marea::Volumen], ri = q_[Marea::VaivenRitmo]; gan_.meta = v * v * 0.52f;
         lfo_ += dt * (0.08f + ri * ri * 9.f); if (lfo_ >= 1) lfo_ -= 1;
         vaiven_ = seno_(lfo_) * q_[Marea::VaivenFondo] * 2.4f;
         const float d = q_[Marea::Deslizar]; desliza_ = d < 0.01f ? 1.f : 1.f - std::exp(-dt / (0.01f + d * d * 0.45f));
@@ -77,10 +77,12 @@ private:
     double fs_ = 48000, ultimo_ = -1;
     Perillas<Marea> q_;
     Seno seno_;
+    Borde borde_;
+    Ganancia gan_;
     Azar azar_;
     int cuenta_ = 0;
     std::array<float, 7> gl_{}, gr_{};
-    float ataque_ = 0.1f, caida_ = 0.01f, soltar_ = 0.01f, sosten_ = 1, sub_ = 0, ruido_ = 0, gan_ = 0, lfo_ = 0, vaiven_ = 0, desliza_ = 1;
+    float ataque_ = 0.1f, caida_ = 0.01f, soltar_ = 0.01f, sosten_ = 1, sub_ = 0, ruido_ = 0, lfo_ = 0, vaiven_ = 0, desliza_ = 1;
 };
 
 }  // namespace auroralab

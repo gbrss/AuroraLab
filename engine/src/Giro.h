@@ -10,11 +10,11 @@ class OrganoGiro final : public Maquina {
 public:
     static constexpr int kRuedas = 128, kControl = 32, kLinea = 512;
     void preparar(double fs) override {
-        fs_ = fs; for (int i = 0; i < kRuedas; ++i) base_[size_t(i)] = float(std::min(0.45, hercios(i) / fs));
+        fs_ = fs; gan_.preparar(fs); for (int i = 0; i < kRuedas; ++i) base_[size_t(i)] = float(std::min(0.45, hercios(i) / fs));
         cruce_.poner(800, 1.4f, fs); tapa_.poner(5200, 1.2f, fs); callar();
     }
     void callar() override {
-        q_.saltar(); teclas_.fill(0); amp_.fill(0); meta_.fill(0); nAct_ = 0; nTeclas_ = 0; perc_ = clic_ = 0; percN_ = 0; cuenta_ = 0; flexion_ = 0; lineaA_.fill(0); lineaB_.fill(0);
+        q_.saltar(); gan_.saltar(); teclas_.fill(0); amp_.fill(0); meta_.fill(0); nAct_ = 0; nTeclas_ = 0; perc_ = clic_ = 0; percN_ = 0; cuenta_ = 0; flexion_ = 0; lineaA_.fill(0); lineaB_.fill(0);
         for (int i = 0; i < kRuedas; ++i) fase_[size_t(i)] = float((i * 37) % 128) / 128.f;
         cruce_.limpiar(); tapa_.limpiar(); quieto_ = 0; hzA_ = 0.8f; hzB_ = 0.7f;
     }
@@ -23,7 +23,7 @@ public:
     void soltarTodo() override { teclas_.fill(0); nTeclas_ = 0; sucia_ = true; }
     void off(int n) override { if (teclas_[size_t(n)]) { teclas_[size_t(n)] = 0; --nTeclas_; sucia_ = true; } }
     void on(int n, float fuerza) override {
-        if (!activa()) { q_.saltar(); cuenta_ = 0; }
+        if (!activa()) { q_.saltar(); cuenta_ = 0; lento(); gan_.saltar(); }
         // La percusión suena solo si no había otra tecla abajo, como en los órganos de ruedas.
         if (!nTeclas_) { perc_ = 1; percN_ = 0; }
         if (percN_ < int(percT_.size()) && perc_ > 0.5f) percT_[size_t(percN_++)] = {n, 0.f};
@@ -52,7 +52,7 @@ public:
         x = std::tanh(x * empuje_) / empujeC_;
         quieto_ = std::fabs(x) > 1e-4f ? 0 : std::min(quieto_ + 1, 100000);
         girar(x, l, r);
-        l *= gan_; r *= gan_;
+        const float g = gan_.paso(); l *= g; r *= g;
     }
 
 private:
@@ -80,7 +80,7 @@ private:
         percNivel_ = q_[Giro::Percusion] * q_[Giro::Percusion] * 1.6f; percBaja_ = coeficiente(0.04 + double(q_[Giro::PercusionCaida]) * 0.7, fs_);
         clicNivel_ = q_[Giro::Clic] * q_[Giro::Clic] * 1.1f; clicBaja_ = coeficiente(0.0025, fs_);
         const float s = q_[Giro::Saturacion], v = q_[Giro::Volumen];
-        empuje_ = 0.6f + s * s * 6.f; empujeC_ = std::pow(empuje_, 0.72f); gan_ = v * v * 0.8f;
+        empuje_ = 0.6f + s * s * 6.f; empujeC_ = std::pow(empuje_, 0.72f); gan_.meta = v * v * 0.8f;
         // La bocina cambia de velocidad rápido y el tambor, más pesado, tarda.
         const float m = q_[Giro::Velocidad];
         hzA_ += (0.8f + m * 5.9f - hzA_) * (1.f - std::exp(-dt / 0.35f)); hzB_ += (0.7f + m * 4.9f - hzB_) * (1.f - std::exp(-dt / 1.6f));
@@ -104,6 +104,7 @@ private:
     double fs_ = 48000;
     Perillas<Giro> q_;
     Seno seno_;
+    Ganancia gan_;
     Azar azar_;
     std::array<float, 128> teclas_{}, base_{}, fase_{}, amp_{}, meta_{};
     std::array<int, 128> act_{};
@@ -111,7 +112,7 @@ private:
     std::array<float, kLinea> lineaA_{}, lineaB_{};
     int nAct_ = 0, nTeclas_ = 0, percN_ = 0, cuenta_ = 0, w_ = 0, quieto_ = 100000;
     bool sucia_ = true;
-    float perc_ = 0, percNivel_ = 0, percBaja_ = 0.001f, clic_ = 0, clicNivel_ = 0, clicBaja_ = 0.01f, tono_ = 1, lfo_ = 0, empuje_ = 1, empujeC_ = 1, gan_ = 0;
+    float perc_ = 0, percNivel_ = 0, percBaja_ = 0.001f, clic_ = 0, clicNivel_ = 0, clicBaja_ = 0.01f, tono_ = 1, lfo_ = 0, empuje_ = 1, empujeC_ = 1;
     float hzA_ = 0.8f, hzB_ = 0.7f, fA_ = 0, fB_ = 0, fondo_ = 0.6f, flexion_ = 0;
     Svf cruce_, tapa_;
 };

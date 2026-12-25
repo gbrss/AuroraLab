@@ -77,7 +77,7 @@ public:
             Voz& g = g_[size_t(i)];
             if (!g.viva) continue;
             const float niv = val(i, Pulso::Nivel);
-            static constexpr float gan[8] = {1.25f, 0.85f, 0.85f, 0.65f, 0.75f, 0.75f, 1.15f, 0.6f};
+            static constexpr float gan[8] = {1.1f, 0.75f, 0.75f, 0.57f, 0.65f, 0.65f, 1.f, 0.53f};
             float y = golpe(Golpe(i), g) * g.fuerza * niv * niv * gan[i];
             if (g.corte > 0) { g.cierre *= std::exp(-dt_ / g.corte); y *= g.cierre; }
             g.ultima = y;
@@ -102,10 +102,9 @@ private:
     float val(int i, Pulso p) const { return v_[size_t(i * 4 + int(p))]; }
     float seno(double& f, float hz) { f += hz * dt_; if (f >= 1) f -= 1; return float(std::sin(2 * kPi * f)); }
     float cuadrada(double& f, float hz) {
-        const double d = std::min(0.45, double(hz) * dt_);
+        const double d = std::min(0.45, double(hz) * double(dt_));
         f += d; if (f >= 1) f -= 1;
-        double m = f + 0.5; if (m >= 1) m -= 1;
-        return (f < 0.5 ? 1.f : -1.f) + blep(f, d) - blep(m, d);
+        return borde_.cuadrada(f, d);
     }
 
     float golpe(Golpe i, Voz& g) {
@@ -161,6 +160,7 @@ private:
     std::array<Voz, 8> g_{};
     std::array<float, 32> v_{};
     Azar azar_;
+    Borde borde_;
 };
 
 }  // namespace auroralab

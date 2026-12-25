@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "auroralab/Engine.h"
+#include "Sobre.h"
 
 namespace auroralab {
 
@@ -39,12 +40,63 @@ public:
     virtual void siguiente(float& l, float& r) = 0;
 };
 
-// Corrección PolyBLEP: redondea el salto de una onda para que no genere aliasing.
-inline float blep(double t, double dt) {
-    if (t < dt) { t /= dt; return float(t + t - t * t - 1.0); }
-    if (t > 1.0 - dt) { t = (t - 1.0) / dt; return float(t * t + t + t + 1.0); }
-    return 0;
-}
+// Los saltos de una onda, dibujados con una sinc en ventana de ±8 muestras. Un salto
+// recto suena a ruido digital en las notas agudas; así queda más de 60 dB por debajo.
+struct TablasBorde {
+    static constexpr int kAncho = 8, kFino = 128, kLargo = kAncho * kFino;
+    std::array<float, size_t(kLargo + 2)> salto{}, quiebre{};
+    TablasBorde() {
+        const auto i0 = [](double x) { double s = 1, t = 1; for (int k = 1; k < 40; ++k) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; } return s; };
+        constexpr int n = kLargo * 8;  // integración fina de -8 a 8
+        constexpr double paso = 2.0 * kAncho / n, fc = 0.42, beta = 7;
+        std::vector<double> S(size_t(n + 1)), R(size_t(n + 1));
+        double suma = 0, antes = 0;
+        for (int i = 0; i <= n; ++i) {
+            const double t = i * paso - kAncho, u = t / kAncho, x = 2 * kPi * fc * t;
+            const double h = (std::fabs(x) < 1e-9 ? 1 : std::sin(x) / x) * i0(beta * std::sqrt(std::max(0.0, 1 - u * u)));
+            if (i) suma += (h + antes) * 0.5;
+            S[size_t(i)] = suma; antes = h;
+        }
+        for (auto& s : S) s /= suma;
+        // El residuo es la curva menos el escalón; el quiebre es su integral, para las esquinas.
+        double q = 0;
+        for (int i = n; i >= n / 2; --i) { if (i < n) q += ((1 - S[size_t(i)]) + (1 - S[size_t(i + 1)])) * 0.5 * paso; R[size_t(i)] = q; }
+        for (int k = 0; k <= kLargo; ++k) { const size_t i = size_t(n / 2 + k * 4); salto[size_t(k)] = float(S[i] - 1); quiebre[size_t(k)] = float(R[i]); }
+    }
+    static const TablasBorde& una() { static const TablasBorde t; return t; }
+};
+
+// Lo que hay que sumar a una onda cerca de un salto de altura uno (o de una esquina de
+// pendiente uno) que ocurre cuando la fase pasa por cero. "d" es lo que avanza por muestra.
+class Borde {
+public:
+    float salto(double f, double d) const {
+        const double a = double(TablasBorde::kAncho) * d;
+        float y = 0;
+        if (f < a) y += suma(s_, f / d, 1 / d);
+        if (1 - f < a) y -= suma(s_, (1 - f) / d, 1 / d);
+        return y;
+    }
+    float quiebre(double f, double d) const {
+        const double a = double(TablasBorde::kAncho) * d;
+        float y = 0;
+        if (f < a) y += suma(q_, f / d, 1 / d);
+        if (1 - f < a) y += suma(q_, (1 - f) / d, 1 / d);
+        return y;
+    }
+    // Ondas de amplitud uno, listas para usar.
+    float sierra(double f, double d) const { return float(2.0 * f - 1.0) - 2 * salto(f, d); }
+    float cuadrada(double f, double d) const { const double m = f < 0.5 ? f + 0.5 : f - 0.5; return (f < 0.5 ? 1.f : -1.f) + 2 * (salto(f, d) - salto(m, d)); }
+    float triangulo(double f, double d) const { const double m = f < 0.5 ? f + 0.5 : f - 0.5; return float(4.0 * std::fabs(f - 0.5) - 1.0) - float(8 * d) * (quiebre(f, d) - quiebre(m, d)); }
+private:
+    static float suma(const float* t, double x, double periodo) {
+        float y = 0;
+        for (; x < double(TablasBorde::kAncho); x += periodo) { const float p = float(x) * float(TablasBorde::kFino); const int k = int(p); y += t[k] + (t[k + 1] - t[k]) * (p - float(k)); }
+        return y;
+    }
+    const float* s_ = TablasBorde::una().salto.data();
+    const float* q_ = TablasBorde::una().quiebre.data();
+};
 
 struct Azar {
     uint32_t x = 0x9E3779B9u;
@@ -91,33 +143,63 @@ struct Envolvente {  // ataque, caída, sostén y soltar, con curvas exponencial
     }
 };
 
-struct VozBase { bool viva = false, puerta = false; int altura = 60, turno = 0; float fuerza = 0; };
+// "fuerza" es la que pidió la nota y "toque" la que suena, que llega sin saltar. "corte" baja
+// de uno a cero cuando otra nota le quita el lugar.
+struct VozBase { bool viva = false, puerta = false, muere = false; int altura = 60, turno = 0; float fuerza = 0, toque = 0, corte = 1; };
 
-// Reparto de voces para las máquinas de varias notas. Cada una define qué pasa al
-// partir una voz; sin voces libres se toma la más antigua, y antes una que ya se soltó.
+// Reparto de voces para las máquinas de varias notas. Cada una define qué pasa al partir
+// una voz. Sin voces libres sale la más antigua, y antes una que ya se soltó: se apaga en
+// dos milisegundos mientras la nueva parte en una de relevo, para que no se oiga un clic.
 template <typename Voz, int N>
 class Polifonica : public Maquina {
 public:
     void flexion(float s) override { flexion_ = s; }
     void soltarTodo() override { for (auto& v : voces_) v.puerta = false; }
-    void off(int altura) override { for (auto& v : voces_) if (v.viva && v.altura == altura) v.puerta = false; }
+    void off(int altura) override { for (auto& v : voces_) if (v.viva && !v.muere && v.altura == altura) v.puerta = false; }
     bool activa() const override { for (const auto& v : voces_) if (v.viva) return true; return false; }
     void on(int altura, float fuerza) override {
         if (!activa()) despertar();
         Voz* e = nullptr;
-        for (auto& v : voces_) if (v.viva && v.altura == altura) { e = &v; break; }
-        if (!e) for (auto& v : voces_) if (!v.viva) { e = &v; break; }
-        if (!e) for (auto& v : voces_) if (!e || (e->puerta && !v.puerta) || (e->puerta == v.puerta && v.turno < e->turno)) e = &v;
-        const bool nueva = !e->viva;
-        e->viva = e->puerta = true; e->altura = altura; e->fuerza = fuerza; e->turno = ++turno_;
+        for (auto& v : voces_) if (v.viva && !v.muere && v.altura == altura) { e = &v; break; }
+        const bool nueva = !e;
+        if (nueva) {
+            int n = 0; Voz* sale = nullptr;
+            for (auto& v : voces_) if (v.viva && !v.muere) { ++n; if (!sale || (sale->puerta && !v.puerta) || (sale->puerta == v.puerta && v.turno < sale->turno)) sale = &v; }
+            if (n >= N) sale->muere = true;
+            for (auto& v : voces_) if (!v.viva) { e = &v; break; }
+            // Muchas a la vez: se toma la que está más cerca de apagarse.
+            if (!e) for (auto& v : voces_) if (v.muere && (!e || v.corte < e->corte)) e = &v;
+            e->corte = 1; e->muere = false; e->viva = true;
+        }
+        e->puerta = true; e->altura = altura; e->fuerza = fuerza; e->turno = ++turno_;
         iniciar(*e, nueva);
+        if (nueva) e->toque = e->fuerza;
     }
 protected:
     virtual void despertar() = 0;
+    // Deja la voz lista. Puede cambiar "fuerza" para darle su propia respuesta.
     virtual void iniciar(Voz& v, bool nueva) = 0;
-    std::array<Voz, size_t(N)> voces_{};
+    void preparado(double fs) { apaga_ = float(1 / (0.002 * fs)); llega_ = coeficiente(0.0015, fs); }
+    void callarVoces() { for (auto& v : voces_) v = {}; flexion_ = 0; }
+    // Lo que avanza en cada muestra. Devuelve false si la voz ya cedió su lugar.
+    bool avanza(Voz& v) {
+        v.toque += (v.fuerza - v.toque) * llega_;
+        if (v.muere) { v.corte -= apaga_; if (v.corte <= 0) { v.viva = v.muere = v.puerta = false; return false; } }
+        return true;
+    }
+    std::array<Voz, size_t(N + 4)> voces_{};
     int turno_ = 0;
     float flexion_ = 0;
+private:
+    float apaga_ = 0.01f, llega_ = 0.01f;
+};
+
+// Una ganancia que cambia muestra a muestra: por bloques, subir el volumen sonaría a escalera.
+struct Ganancia {
+    float v = 0, meta = 0, k = 0.01f;
+    void preparar(double fs) { k = coeficiente(0.004, fs); }
+    void saltar() { v = meta; }
+    float paso() { v += (meta - v) * k; return v; }
 };
 
 // Perillas que llegan a su valor de a poco, sin escalones.
