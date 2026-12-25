@@ -14,9 +14,14 @@ internal object Red {
         try { check(c.responseCode == 200) { "respuesta ${c.responseCode}" }; return usar(c) } finally { c.disconnect() }
     }
 
-    fun texto(url: String): String? = runCatching {
-        abrir(url) { c -> c.inputStream.use { e -> val b = e.readNBytesDe(200_000); String(b, Charsets.UTF_8) } }
-    }.getOrNull()
+    /** Una red lenta puede fallar una vez: se intenta hasta tres. */
+    fun texto(url: String): String? {
+        repeat(3) { k ->
+            if (k > 0) Thread.sleep(1500L * k)
+            runCatching { abrir(url) { c -> c.inputStream.use { e -> val b = e.readNBytesDe(200_000); String(b, Charsets.UTF_8) } } }.getOrNull()?.let { return it }
+        }
+        return null
+    }
 
     private fun java.io.InputStream.readNBytesDe(max: Int): ByteArray {
         val s = java.io.ByteArrayOutputStream(); val b = ByteArray(8192)
