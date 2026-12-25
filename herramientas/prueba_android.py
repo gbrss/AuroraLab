@@ -75,6 +75,7 @@ def al_frente():
 print(adb("install", "-r", apk))
 if "Success" not in adb("shell", f"pm path {APP} && echo Success"):
     sys.exit("No se pudo instalar")
+sh("settings put secure immersive_mode_confirmations confirmed")
 sh("logcat -c")
 print(sh(f"am start -W -n {APP}/cl.kadmiel.auroralab.MainActivity"))
 time.sleep(8)
@@ -111,7 +112,10 @@ texto = sh(f"cat '{archivos[0]}'") if archivos else ""
 revisar("preset exportado", "auroralab-preset" in texto and "resonancia" in texto, str(archivos))
 foto("7-exportado")
 tocar(200, 380, 3)
-revisar("aparece al importar", buscar(r"^\s*Neblina\.aurora\s*$"))
+aparece = buscar(r"^\s*Neblina\.aurora\s*$")
+if aparece and not al_frente():
+    buscar(r"^\s*Neblina\.aurora\s*$")
+revisar("aparece al importar", aparece)
 time.sleep(1)
 foto("8-importado")
 revisar("vuelve a la app", al_frente())
@@ -128,7 +132,7 @@ revisar("vuelve desde el inicio", al_frente())
 # Controlador MIDI virtual: entra por el mismo camino que uno USB.
 tocar(32, 213, 1)
 print(adb("install", "-r", midi))
-time.sleep(5)
+hay("Suena", 20)
 foto("10-controlador")
 revisar("reconoce el controlador", hay("Controlador de prueba"))
 revisar("lee sus perillas", hay("control: 74, valor 100"))

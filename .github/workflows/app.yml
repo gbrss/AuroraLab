@@ -35,13 +35,6 @@ jobs:
         with: { name: AuroraLab-apk, path: app/build/outputs/apk/prueba/*.apk }
       - uses: actions/upload-artifact@v4
         with: { name: controlador-de-prueba, path: herramientas/controlador/build/outputs/apk/debug/*.apk }
-      - name: Publicar versión de prueba
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[publicar]')
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          V=v$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          cp app/build/outputs/apk/prueba/*.apk "AuroraLab-${V#v}.apk"
-          gh release create "$V" "AuroraLab-${V#v}.apk" --prerelease --title "AuroraLab ${V#v}" --notes-file docs/NOVEDADES.md --target "$GITHUB_SHA" || gh release upload "$V" "AuroraLab-${V#v}.apk" --clobber
 
   emulador:
     name: Prueba en Android ${{ matrix.api }}
@@ -92,3 +85,18 @@ jobs:
           git add *.jpg
           git commit -qm "Fotos de la última prueba en Android"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fotos-android-${{ matrix.api }}
+
+  publicar:
+    name: Publicar versión de prueba
+    needs: emulador
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[publicar]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: AuroraLab-apk, path: apk }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          mv apk/*.apk "AuroraLab-$V.apk"
+          gh release create "v$V" "AuroraLab-$V.apk" --prerelease --title "AuroraLab $V" --notes-file docs/NOVEDADES.md --target "$GITHUB_SHA" || gh release upload "v$V" "AuroraLab-$V.apk" --clobber
