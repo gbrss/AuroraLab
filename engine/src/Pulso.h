@@ -1,25 +1,28 @@
-// Pulso: caja de ritmos de ocho golpes sintetizados, sin grabaciones.
+// Pulso: caja de ritmos de ocho golpes. Cada uno se sintetiza o, si se le pone una, toca una grabación.
 // Copyright (C) 2026 Kadmiel Software. Licencia GPL-3.0-or-later.
 #pragma once
 
-#include "Maquina.h"
+#include "Muestra.h"
 
 namespace auroralab {
 
 class CajaPulso final : public Maquina {
 public:
+    ~CajaPulso() override { delete z_; delete antes_; }
     void preparar(double fs) override { fs_ = fs; dt_ = float(1.0 / fs); ruido_ = escalaRuido(fs); callar(); }
-    void callar() override { for (auto& g : g_) g = {}; }
+    void callar() override { for (auto& g : g_) g = {}; for (auto& m : m_) m = {}; toques_.fill(0); }
     void param(int p, float v) override { if (p < int(v_.size())) v_[size_t(p)] = v; }
     void flexion(float) override {}
     void off(int) override {}  // un golpe suena completo aunque se suelte
-    void soltarTodo() override { for (auto& g : g_) if (g.viva) g.corte = 0.006f; }
-    bool activa() const override { for (const auto& g : g_) if (g.viva) return true; return false; }
+    void soltarTodo() override { for (auto& g : g_) if (g.viva) g.corte = 0.006f; for (auto& m : m_) if (m.viva) m.corta = std::exp(-dt_ / 0.006f); }
+    bool activa() const override { for (const auto& g : g_) if (g.viva) return true; for (const auto& m : m_) if (m.viva) return true; return false; }
 
     void on(int altura, float fuerza) override {
         const int i = golpeDe(altura);
         // El plato cerrado apaga el abierto, como en una batería.
         if (i == int(Golpe::Plato) && g_[size_t(Golpe::Abierto)].viva) g_[size_t(Golpe::Abierto)].corte = 0.004f;
+        if (i == int(Golpe::Plato)) for (auto& m : m_) if (m.viva && m.golpe == int(Golpe::Abierto)) m.corta = std::exp(-dt_ / 0.004f);
+        if (grabado(i, fuerza)) { if (g_[size_t(i)].viva) g_[size_t(i)].corte = 0.002f; return; }
         Voz& g = g_[size_t(i)];
         const float tono = val(i, Pulso::Tono), at = val(i, Pulso::Ataque), ca = val(i, Pulso::Caida);
         // Lo que quedaba sonando se desvanece en vez de cortarse con un clic.
@@ -87,6 +90,22 @@ public:
             l += y * (1 - std::max(0.f, pan[i])); r += y * (1 + std::min(0.f, pan[i]));
             if (++g.edad > 64 && (g.env + g.envR < 2e-4f || g.cierre < 1e-3f)) g.viva = false;
         }
+        for (auto& m : m_) {
+            if (!m.viva) continue;
+            float a, b; m.lector.leer(*m.z->t.g, m.pos, a, b);
+            const float niv = val(m.golpe, Pulso::Nivel), g = m.fuerza * niv * niv * 0.62f * m.cola * (1 + m.pega);
+            l += a * g * m.z->gl; r += b * g * m.z->gr;
+            m.cola *= m.baja * m.corta; m.pega *= m.kPega; m.pos += m.paso;
+            if (m.pos >= m.z->t.fin || m.cola < 1e-4f) m.viva = false;
+        }
+    }
+
+    // Lo que suena termina con su grabación, que se guarda un cambio más.
+    Recurso* recibir(Recurso* r) override {
+        if (r->clase != Recurso::kZonas) return r;
+        for (auto& m : m_) if (m.viva) { if (antes_ && antes_->tiene(m.z)) m.viva = false; else m.corta = std::exp(-dt_ / 0.002f); }
+        Recurso* sale = antes_; antes_ = z_; z_ = static_cast<ParZonas*>(r);
+        return sale;
     }
 
 private:
@@ -98,6 +117,35 @@ private:
         std::array<double, 6> fase{};
         std::array<Svf, 2> f{};
     };
+
+    struct Grabado {
+        bool viva = false; int golpe = 0;
+        const ParZonas::Una* z = nullptr;
+        double pos = 0, paso = 1;
+        Lector lector;
+        float fuerza = 0, cola = 1, baja = 1, corta = 1, pega = 0, kPega = 0.99f;
+    };
+
+    // Toca la grabación de ese golpe. Devuelve false si no tiene.
+    bool grabado(int i, float fuerza) {
+        if (!z_) return false;
+        const int f = fuerzaMidi(fuerza); const unsigned van = toques_[size_t(i)];
+        const ParZonas::Una* z = nullptr; bool alguna = false;
+        for (const auto& u : z_->z) { if (u.t.g && i >= u.desde && i <= u.hasta) alguna = true; if (u.para(i, f, van)) { z = &u; break; } }
+        if (!alguna) return false;
+        ++toques_[size_t(i)]; if (!z) return true;
+        // La anterior del mismo golpe se apaga en dos milésimas mientras parte la nueva.
+        Grabado* e = nullptr; for (auto& m : m_) { if (m.viva && m.golpe == i) m.corta = std::min(m.corta, std::exp(-dt_ / 0.002f)); if (!m.viva && !e) e = &m; }
+        if (!e) { e = &m_[0]; for (auto& m : m_) if (m.cola < e->cola) e = &m; }
+        const float tono = val(i, Pulso::Tono), at = val(i, Pulso::Ataque), ca = val(i, Pulso::Caida);
+        *e = {}; e->viva = true; e->golpe = i; e->z = z;
+        e->fuerza = fuerza * fuerza * 0.7f + fuerza * 0.3f;
+        e->paso = std::min(z->t.porTecla(0, z->raiz - i - double(tono - 0.5f) * 24, fs_), 64.0); e->lector.velocidad(*z->t.g, e->paso);
+        // A fondo, la caída es la de la grabación. "Golpe" refuerza o ablanda los primeros instantes.
+        e->baja = ca > 0.98f ? 1.f : std::exp(-dt_ / (0.012f + ca * ca * ca * 1.6f));
+        e->pega = at >= 0.5f ? (at - 0.5f) * 2.4f : (at - 0.5f) * 1.8f; e->kPega = std::exp(-dt_ / 0.014f);
+        return true;
+    }
 
     float val(int i, Pulso p) const { return v_[size_t(i * 4 + int(p))]; }
     float seno(double& f, float hz) { f += hz * dt_; if (f >= 1) f -= 1; return float(std::sin(2 * kPi * f)); }
@@ -159,6 +207,9 @@ private:
     float dt_ = 1.f / 48000, ruido_ = 1;
     std::array<Voz, 8> g_{};
     std::array<float, 32> v_{};
+    ParZonas *z_ = nullptr, *antes_ = nullptr;
+    std::array<Grabado, 14> m_{};
+    std::array<unsigned, 8> toques_{};
     Azar azar_;
     Borde borde_;
 };

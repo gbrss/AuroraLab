@@ -6,13 +6,6 @@
 
 namespace auroralab {
 
-// Las grabaciones de una máquina, ya preparadas. El hilo de audio solo las lee.
-struct ParZonas : Recurso {
-    struct Una { Trozo t; uint64_t origen = 0; int desde = 0, hasta = 127, suave = 0, fuerte = 127, vuelta = 0, vueltas = 1, grupo = 0; double raiz = 60; float gl = 1, gr = 1; };
-    ParZonas() : Recurso(kZonas) {}
-    std::vector<Una> z;
-};
-
 struct VozCinta : VozBase {
     const ParZonas::Una* z = nullptr;
     int zona = 0, tecla = 60;
@@ -20,6 +13,8 @@ struct VozCinta : VozBase {
     Lector lector;
     Envolvente env;
     float amp = 0, suave = 0.35f, filtro = 0;
+    float cola = 1, baja = 1, opaca = 1, oL = 0, oR = 0;  // cómo se apaga dentro del bucle
+    bool enCola = false;
     Svf l, r;
 };
 
@@ -41,7 +36,7 @@ public:
     void on(int altura, float fuerza) override {
         if (!z_ || z_->z.empty()) return;
         if (!activa()) { q_.saltar(); cuenta_ = 0; lento(); gan_.saltar(); }
-        const int f = std::clamp(int(fuerza * 127 + 0.5f), 1, 127), tecla = std::clamp(altura + transporte(), 0, 127);
+        const int f = fuerzaMidi(fuerza), tecla = std::clamp(altura + transporte(), 0, 127);
         const bool sola = modo() == 2;
         // En una voz, la nota nueva reemplaza a la anterior.
         if (sola) for (auto& v : voces_) if (v.viva && v.altura != altura) v.muere = true;
@@ -50,7 +45,7 @@ public:
         int capas = 0;
         for (size_t i = 0; i < z_->z.size() && capas < kCapas; ++i) {
             const auto& z = z_->z[i];
-            if (altura < z.desde || altura > z.hasta || f < z.suave || f > z.fuerte || !z.t.g || int(van % unsigned(z.vueltas)) != z.vuelta) continue;
+            if (!z.para(altura, f, van)) continue;
             ++capas; partir(int(i), z, altura, tecla, fuerza);
         }
         ultimo_ = tecla;
@@ -63,8 +58,7 @@ public:
         auto* n = static_cast<ParZonas*>(r);
         for (auto& v : voces_) {
             if (!v.viva) continue;
-            const bool vieja = antes_ && v.z >= antes_->z.data() && v.z < antes_->z.data() + antes_->z.size();
-            if (vieja) { v.viva = v.muere = false; continue; }
+            if (antes_ && antes_->tiene(v.z)) { v.viva = v.muere = false; continue; }
             if (!v.muere && size_t(v.zona) < n->z.size() && n->z[size_t(v.zona)].origen == v.z->origen && v.pos < n->z[size_t(v.zona)].t.fin) { v.z = &n->z[size_t(v.zona)]; lentoVoz(v); }
             else v.muere = true;
         }
@@ -82,6 +76,12 @@ public:
             if (!v.env.paso(v.puerta, ataque_, caida_, sosten_, soltar_)) { v.viva = v.muere = false; continue; }
             v.amp += (v.env.v * v.toque - v.amp) * v.suave;
             float a, b; v.lector.leer(*v.z->t.g, v.pos, a, b);
+            // Una cuerda pierde primero los agudos: a medida que baja, también se opaca.
+            if (v.baja < 1 && (v.enCola || v.pos >= v.z->t.bucleA)) {
+                if (!v.enCola) { v.enCola = true; v.oL = a; v.oR = b; }
+                v.cola *= v.baja; if (v.cola < 1e-5f) { v.viva = v.muere = false; continue; }
+                v.oL += (a - v.oL) * v.opaca; v.oR += (b - v.oR) * v.opaca; a = v.oL * v.cola; b = v.oR * v.cola;
+            }
             // El filtro entra y sale mezclándose: aun abierto atrasa un poco, y ese salto se oiría.
             if (filtra_ || v.filtro > 0) {
                 v.filtro += ((filtra_ ? 1.f : 0.f) - v.filtro) * llega_; if (!filtra_ && v.filtro < 1e-4f) v.filtro = 0;
@@ -147,6 +147,9 @@ private:
         const double semis = v.tono + double(flexion_) + double(vibra_) + (double(q_[Cinta::Fino]) - 0.5) * 2;
         v.paso = std::min(v.z->t.porTecla(0, v.z->raiz - semis, fs_), 64.0);
         v.lector.velocidad(*v.z->t.g, v.paso);
+        // Más agudo se apaga más rápido, igual que la grabación.
+        v.baja = v.z->caida > 0 && v.z->t.bucleB > 0 ? float(std::pow(10.0, -double(v.z->caida) * v.paso / (v.z->t.g->fs * 20))) : 1.f;
+        if (v.baja < 1) v.opaca = coeficiente(1 / (2 * kPi * std::max(12000 * std::pow(double(v.cola), 1.25), 3 * hercios(semis))), fs_);
         if (filtra_ || v.filtro > 0) {
             const float oct = q_[Cinta::Corte] * 8.6f + q_[Cinta::Envolvente] * 5.f * v.env.v * (0.5f + 0.5f * v.toque) + float(semis - 60) / 12.f * 0.3f + abre_;
             v.l.poner(std::min(20000.0, 52.0 * std::pow(2.0, double(oct))), amortigua_, fs_);

@@ -46,16 +46,19 @@ std::vector<float> mono(const Grabacion& g, Tramo t, size_t salto) {
 
 // Autocorrelación normalizada (de -1 a 1) de x[0..n) para atrasos de 0 a n.
 struct Parecido {
-    Fourier f; std::vector<Cx> b; std::vector<float> r;
-    explicit Parecido(size_t n) : f(potencia(n * 2)), b(f.largo()), r(n) {}
+    Fourier f; std::vector<Cx> b; std::vector<float> r; std::vector<double> suma;  // la energía hasta cada frecuencia
+    explicit Parecido(size_t n) : f(potencia(n * 2)), b(f.largo()), r(n), suma(f.largo() / 2 + 1, 0.0) {}
     void operator()(const float* x, size_t n) {
         std::fill(b.begin(), b.end(), Cx()); for (size_t i = 0; i < n; ++i) b[i] = x[i];
         f(b); for (auto& v : b) v = std::norm(v);
+        for (size_t k = 0; k < suma.size() - 1; ++k) suma[k + 1] = suma[k] + double(b[k].real());
         f(b);
         double m = 0; for (size_t i = 0; i < n; ++i) m += 2 * double(x[i]) * double(x[i]);
         const float e = 1.f / float(b.size());
         for (size_t t = 0; t < n; ++t) { r[t] = m > 1e-9 ? float(2 * double(b[t].real() * e) / m) : 0.f; m -= double(x[t]) * double(x[t]) + double(x[n - 1 - t]) * double(x[n - 1 - t]); }
     }
+    // Qué parte de la energía está más abajo de esa frecuencia, dada en vueltas por muestra.
+    float debajo(double v) const { return suma.back() > 0 ? float(suma[std::min(suma.size() - 1, size_t(v * double(b.size())))] / suma.back()) : 0.f; }
 };
 
 float cima(const std::vector<float>& r, size_t i, float* alto = nullptr) {  // el punto más alto entre muestras
@@ -98,45 +101,70 @@ Tramo sinSilencio(const Audio& a) {
     return {i > antes ? i - antes : 0, std::min(a->cuadros, j + despues)};
 }
 
+namespace {
+struct Voto { float nota, peso; };
+
+// Escucha un trozo del largo de "p" y opina qué nota suena. Un peso de cero es que no hay una clara.
+Voto opinar(Parecido& p, const float* x, size_t W, double fs, float nivel) {
+    p(x, W); const auto& r = p.r;
+    // La primera cima que llega cerca de la más alta es el período. Antes hay que bajar de cero.
+    size_t k = 1; const size_t fin = std::min(W * 2 / 3, size_t(fs / 24)); while (k < fin && r[k] > 0) ++k;
+    std::vector<std::pair<size_t, float>> cimas; float mejor = 0;
+    for (; k + 1 < fin; ++k) if (r[k] > 0 && r[k] >= r[k - 1] && r[k] > r[k + 1]) { float h; cima(r, k, &h); cimas.push_back({k, h}); mejor = std::max(mejor, h); }
+    if (mejor >= 0.5f) {
+        // Si buena parte del sonido es más grave que la nota propuesta, esa nota no es la base: es
+        // un armónico fuerte, como los de una barra de metal.
+        float T = 0, claro = 0; for (const auto& c : cimas) if (c.second >= mejor * 0.9f && p.debajo(0.72 / double(c.first)) < 0.2f) { T = cima(r, c.first); claro = c.second; break; }
+        if (T >= 2) {
+            // Varios períodos más allá, el mismo error pesa menos: se afina por partes.
+            for (int n = 2; n <= 64; n *= 2) {
+                const float en = T * float(n); if (en + 3 > float(fin)) break;
+                const int ancho = std::max(1, int(T * 0.2f)); size_t m = size_t(en); for (int d = -ancho; d <= ancho; ++d) { const size_t q = size_t(int(en) + d); if (r[q] > r[m]) m = q; }
+                if (r[m] < claro * 0.85f || r[m] < r[m - 1] || r[m] < r[m + 1]) break;
+                T = cima(r, m) / float(n);
+            }
+            return {float(69 + 12 * std::log2(fs / double(T) / 440)), nivel * claro * claro};
+        }
+    }
+    // Láminas, campanas y placas no repiten una forma exacta: su nota es la frecuencia que más suena.
+    const size_t N = p.b.size(), desde = size_t(30 / fs * double(N)) + 1; auto& b = p.b; double suma = 0; size_t m = desde;
+    for (size_t i = 0; i < N; ++i) b[i] = i < W ? x[i] * float(0.5 - 0.5 * std::cos(2 * kPi * (double(i) + 0.5) / double(W))) : 0.f;
+    p.f(b); for (size_t i = desde; i + 2 < N / 2; ++i) { const float e = std::norm(b[i]); suma += double(e); if (e > std::norm(b[m])) m = i; }
+    const size_t junto = 2 * N / W + 1; double cerca = 0; for (size_t i = m > junto ? m - junto : 0; i <= std::min(N / 2, m + junto); ++i) cerca += double(std::norm(b[i]));
+    if (suma < 1e-9 || cerca < suma * 0.35 || m < 2) return {0, 0};
+    const auto l = [&](size_t i) { return std::log(double(std::norm(b[i])) + 1e-20); }; const double u = l(m - 1), v = l(m), w = l(m + 1), d = u - 2 * v + w, q = std::fabs(d) > 1e-9 ? std::clamp(0.5 * (u - w) / d, -0.5, 0.5) : 0.0;
+    return {float(69 + 12 * std::log2((double(m) + q) * fs / double(N) / 440)), nivel * float(cerca / suma) * 0.6f};
+}
+}  // namespace
+
 float notaDe(const Audio& a, size_t desde, size_t hasta) {
     if (!a) return -1;
     Tramo t = acotar(*a, desde, hasta); if (t.hasta - t.desde < 256) return -1;
     const size_t salto = std::max<size_t>(1, size_t(a->fs / 22050 + 0.5)); const double fs = a->fs / double(salto);
-    // Se escucha desde poco después del golpe y hasta dos segundos y medio.
     { const Tramo s = sinSilencio(a); t.desde = std::max(t.desde, std::min(s.desde, t.hasta)); if (s.hasta > t.desde) t.hasta = std::min(t.hasta, s.hasta); }
     const size_t largo = t.hasta - t.desde; if (largo < 256) return -1;
-    t.desde += std::min(size_t(a->fs * 0.06), largo / 6); t.hasta = std::min(t.hasta, t.desde + size_t(a->fs * 2.6));
+    t.hasta = std::min(t.hasta, t.desde + size_t(a->fs * 2.7));
     std::vector<float> x = mono(*a, t, salto); if (x.size() < 64) return -1;
     { double m = 0; for (float v : x) m += double(v); m /= double(x.size()); for (float& v : x) v -= float(m); }
-    const size_t W = std::min<size_t>(8192, x.size()), paso = std::max<size_t>(1, W / 3);
-    Parecido p(W); struct Voto { float nota, peso; }; std::vector<Voto> votos; float total = 0;
-    for (size_t i = 0; i + W <= x.size() && votos.size() < 24; i += paso) {
-        double e = 0; for (size_t k = 0; k < W; ++k) e += double(x[i + k]) * double(x[i + k]);
-        const float nivel = float(std::sqrt(e / double(W))); if (nivel < 1e-4f) continue;
-        p(&x[i], W); const auto& r = p.r;
-        // La primera cima que llega cerca de la más alta es el período. Antes hay que bajar de cero.
-        size_t k = 1; const size_t fin = std::min(W * 2 / 3, size_t(fs / 24)); while (k < fin && r[k] > 0) ++k;
-        std::vector<std::pair<size_t, float>> cimas; float mejor = 0;
-        for (; k + 1 < fin; ++k) if (r[k] > 0 && r[k] >= r[k - 1] && r[k] > r[k + 1]) { float h; cima(r, k, &h); cimas.push_back({k, h}); mejor = std::max(mejor, h); }
-        total += nivel; if (mejor < 0.5f) continue;
-        float T = 0, claro = 0; for (const auto& c : cimas) if (c.second >= mejor * 0.9f) { T = cima(r, c.first); claro = c.second; break; }
-        if (T < 2) continue;
-        // Varios períodos más allá, el mismo error pesa menos: se afina por partes.
-        for (int n = 2; n <= 64; n *= 2) {
-            const float en = T * float(n); if (en + 3 > float(fin)) break;
-            const int ancho = std::max(1, int(T * 0.2f)); size_t m = size_t(en); for (int d = -ancho; d <= ancho; ++d) { const size_t q = size_t(int(en) + d); if (r[q] > r[m]) m = q; }
-            if (r[m] < claro * 0.85f || r[m] < r[m - 1] || r[m] < r[m + 1]) break;
-            T = cima(r, m) / float(n);
+    // Primero con calma, desde poco después del golpe. Si no se decide, de cerca: un sonido agudo y
+    // seco se apaga antes de que termine una ventana larga.
+    for (const size_t ventana : {size_t(8192), size_t(2048)}) {
+        const size_t W = std::min(ventana, x.size()), ini = std::min(size_t(fs * (ventana > 4096 ? 0.06 : 0.012)), (x.size() - W) / 2 + std::min<size_t>(x.size() / 6, x.size() - W)), paso = std::max<size_t>(1, W / 3);
+        Parecido p(W); std::vector<Voto> votos; float total = 0;
+        for (size_t i = ini; i + W <= x.size() && int(votos.size()) < (ventana > 4096 ? 24 : 8); i += paso) {
+            double e = 0; for (size_t k = 0; k < W; ++k) e += double(x[i + k]) * double(x[i + k]);
+            const float nivel = float(std::sqrt(e / double(W))); if (nivel < 1e-4f) continue;
+            total += nivel; const Voto v = opinar(p, &x[i], W, fs, nivel); if (v.peso > 0) votos.push_back(v);
         }
-        votos.push_back({float(69 + 12 * std::log2(fs / double(T) / 440)), nivel * claro * claro});
+        if (votos.empty()) continue;
+        std::sort(votos.begin(), votos.end(), [](const Voto& u, const Voto& v) { return u.nota < v.nota; });
+        float suma = 0; for (const auto& v : votos) suma += v.peso;
+        float q = 0, media = votos[0].nota; for (const auto& v : votos) { q += v.peso; if (q >= suma / 2) { media = v.nota; break; } }
+        float cerca = 0, s = 0; for (const auto& v : votos) if (std::fabs(v.nota - media) < 0.6f) { cerca += v.peso; s += v.nota * v.peso; }
+        // Solo hay nota si la mayor parte de lo que suena está de acuerdo.
+        if (cerca > suma * 0.6f && cerca > total * 0.2f && s / cerca > 10 && s / cerca < 128) return s / cerca;
     }
-    if (votos.empty()) return -1;
-    std::sort(votos.begin(), votos.end(), [](const Voto& u, const Voto& v) { return u.nota < v.nota; });
-    float suma = 0; for (const auto& v : votos) suma += v.peso;
-    float q = 0, media = votos[0].nota; for (const auto& v : votos) { q += v.peso; if (q >= suma / 2) { media = v.nota; break; } }
-    float cerca = 0, s = 0; for (const auto& v : votos) if (std::fabs(v.nota - media) < 0.6f) { cerca += v.peso; s += v.nota * v.peso; }
-    // Solo hay nota si la mayor parte de lo que suena está de acuerdo.
-    return cerca > suma * 0.6f && cerca > total * 0.3f && s / cerca > 10 && s / cerca < 128 ? s / cerca : -1.f;
+    return -1;
 }
 
 std::vector<size_t> golpesDe(const Audio& a, float sensibilidad, size_t desde, size_t hasta) {
@@ -190,7 +218,8 @@ Vuelta buscarBucle(const Audio& a, size_t desde, size_t hasta) {
     const size_t N = potencia(B - A + 2 * w); const Fourier f(N); std::vector<Cx> S(N); for (size_t i = A > w ? A - w : 0; i < B; ++i) S[i - (A > w ? A - w : 0)] = x[i];
     const size_t base = A > w ? A - w : 0, largo = B - base; f(S);
     std::vector<double> suma(largo + 1, 0.0); for (size_t i = 0; i < largo; ++i) suma[i + 1] = suma[i] + double(x[base + i]) * double(x[base + i]);
-    double puntaje = -1; const int intentos = 24; std::vector<Cx> q(N);
+    struct Candidato { size_t a, b; double igual; }; std::vector<Candidato> lista;
+    const int intentos = 24; constexpr int kZonas = 4; std::vector<Cx> q(N);
     for (int k = 0; k < intentos; ++k) {
         // Se prueban finales repartidos en el último tercio, cada uno en un cruce por cero hacia arriba.
         size_t b = B - w - size_t(double(B - A) * 0.33 * k / intentos); while (b > A + corto + w && !(x[b - 1] < 0 && x[b] >= 0)) --b;
@@ -198,15 +227,34 @@ Vuelta buscarBucle(const Audio& a, size_t desde, size_t hasta) {
         std::fill(q.begin(), q.end(), Cx()); double e = 0; for (size_t i = 0; i < 2 * w; ++i) { const float v = x[b - w + i]; q[i] = v; e += double(v) * double(v); }
         if (e < 1e-9) continue;
         f(q); for (size_t i = 0; i < N; ++i) q[i] = std::conj(S[i] * std::conj(q[i])); f(q);  // correlación contra todo lo anterior
+        // Queda el mejor principio de cada cuarto, para que después haya de dónde elegir.
+        std::array<double, kZonas> puntaje; puntaje.fill(-1); std::array<Candidato, kZonas> suyo{};
         for (size_t p = 0; p + 2 * w <= largo; ++p) {
             const size_t inicio = base + p + w; if (inicio < A || inicio + corto > b) continue;
+            const size_t z = std::min<size_t>(kZonas - 1, (inicio - A) * kZonas / (b - corto - A + 1));
             const double r = double(q[p].real()) / double(N), ee = suma[p + 2 * w] - suma[p]; if (ee < e * 0.25 || ee > e * 4) continue;
             const double igual = r / std::sqrt(e * ee), cambio = std::fabs(std::log(ee / e)), y = igual - 0.05 * cambio + 0.02 * std::min(1.0, double(b - inicio) / (fs * 1.5));
-            if (y > puntaje) { puntaje = y; mejor.a = t.desde + inicio; mejor.b = t.desde + b; mejor.parecido = float(igual); }
+            if (y > puntaje[z]) { puntaje[z] = y; suyo[z] = {inicio, b, igual}; }
         }
+        for (size_t z = 0; z < kZonas; ++z) if (puntaje[z] > -1) lista.push_back(suyo[z]);
     }
-    if (mejor.b) mejor.cruce = float(std::min({0.25, double(mejor.a - t.desde) / fs * 0.9, double(mejor.b - mejor.a) / fs * 0.5}));
-    if (mejor.parecido > 0.995f) mejor.cruce = std::min(mejor.cruce, 0.02f);
+    // Un cruce largo disimula también los armónicos débiles, que rara vez calzan aunque lo demás sí.
+    // Pero con vibrato las dos puntas pueden calzar en la unión y anularse un poco antes: por eso se
+    // hace cada cruce de prueba y se mira que el volumen no se hunda ni salte por el camino.
+    double costo = 1e9; const size_t v = std::max<size_t>(16, size_t(fs * 0.008));
+    for (const Candidato& c : lista) for (const double seg : {0.25, 0.16, 0.1, 0.06, 0.03}) {
+        const size_t k = size_t(std::min({seg * fs, double(c.a) * 0.9, double(c.b - c.a) * 0.5})); if (k < 32) continue;
+        const float *u = &x[c.b - k], *w2 = &x[c.a - k];
+        double ab = 0, aa = 1e-9, bb = 1e-9; for (size_t i = 0; i < k; ++i) { ab += double(u[i]) * double(w2[i]); aa += double(u[i]) * double(u[i]); bb += double(w2[i]) * double(w2[i]); }
+        const float igual = float(std::clamp(ab / std::sqrt(aa * bb), 0.0, 1.0)); double peor = 0;
+        for (size_t i0b = 0; i0b < k; i0b += v) {
+            double e = 1e-12, debe = 1e-12;
+            for (size_t i = i0b; i < std::min(k, i0b + v); ++i) { const float g = float(i + 1) / float(k + 1), m = (u[i] * (1 - g) + w2[i] * g) * nivelar(g, igual); e += double(m) * double(m); debe += double(u[i]) * double(u[i]) * double(1 - g) + double(w2[i]) * double(w2[i]) * double(g); }
+            peor = std::max(peor, std::fabs(10 * std::log10(e / debe)));
+        }
+        const double y = std::max(0.0, peor - 0.5) + 8 * (1 - c.igual) + 0.5 * std::log2(0.25 * fs / double(k)) - 0.4 * std::min(1.0, double(c.b - c.a) / (fs * 1.5));
+        if (y < costo) { costo = y; mejor.a = t.desde + c.a; mejor.b = t.desde + c.b; mejor.parecido = float(c.igual); mejor.cruce = float(double(k) / fs); }
+    }
     return mejor;
 }
 

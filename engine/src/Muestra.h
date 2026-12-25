@@ -28,10 +28,24 @@ public:
         for (size_t i = 0; i < cuadros; ++i) { a[i] = x[i * size_t(canales)]; if (canales > 1) b[i] = x[i * size_t(canales) + 1]; }
         return crear(std::move(a), std::move(b), fs, niveles);
     }
+    // De a trozos. Se detiene al llegar al máximo.
+    static std::shared_ptr<const Grabacion> crear(const Fuente& leer, int canales, double fs, size_t maximo) {
+        if (canales < 1 || !(fs >= 1000)) return nullptr;
+        constexpr size_t kTrozo = 4096; std::vector<float> x(kTrozo * size_t(canales)); Nivel v; const int c = std::min(canales, 2);
+        for (int k = 0; k < c; ++k) v.d[size_t(k)].assign(size_t(kBorde), 0);
+        size_t n = 0; while (n < maximo) {
+            const size_t m = std::min(leer(x.data(), std::min(kTrozo, maximo - n)), kTrozo); if (!m) break;
+            for (int k = 0; k < c; ++k) { auto& d = v.d[size_t(k)]; for (size_t i = 0; i < m; ++i) d.push_back(redondo(x[i * size_t(canales) + size_t(k)])); }
+            n += m;
+        }
+        if (!n) return nullptr;
+        for (int k = 0; k < c; ++k) { v.d[size_t(k)].insert(v.d[size_t(k)].end(), size_t(kBorde), 0); v.d[size_t(k)].shrink_to_fit(); }
+        auto g = std::make_shared<Grabacion>(); g->numero = ++cuenta(); g->fs = fs; g->cuadros = n; g->estereo = c > 1; g->niveles.push_back(std::move(v));
+        return g;
+    }
     static std::shared_ptr<const Grabacion> crear(std::vector<float> a, std::vector<float> b, double fs, int niveles) {
-        static std::atomic<uint64_t> cuenta{0};
         auto g = std::make_shared<Grabacion>();
-        g->numero = ++cuenta; g->fs = fs; g->cuadros = a.size(); g->estereo = !b.empty();
+        g->numero = ++cuenta(); g->fs = fs; g->cuadros = a.size(); g->estereo = !b.empty();
         for (int n = 0; n < std::max(1, niveles); ++n) {
             if (n) { a = mitad(a); if (!b.empty()) b = mitad(b); if (a.size() < 64) break; }
             Nivel v; v.d[0] = guardar(a); if (!b.empty()) v.d[1] = guardar(b); g->niveles.push_back(std::move(v));
@@ -48,9 +62,11 @@ public:
     std::vector<Nivel> niveles;
 
 private:
+    static std::atomic<uint64_t>& cuenta() { static std::atomic<uint64_t> n{0}; return n; }
+    static int16_t redondo(float x) { return int16_t(std::lrint(std::clamp(std::isfinite(x) ? x : 0.f, -1.f, 1.f) * 32767.f)); }
     static std::vector<int16_t> guardar(const std::vector<float>& x) {
         std::vector<int16_t> r(x.size() + size_t(2 * kBorde), 0);
-        for (size_t i = 0; i < x.size(); ++i) r[i + size_t(kBorde)] = int16_t(std::lrint(std::clamp(std::isfinite(x[i]) ? x[i] : 0.f, -1.f, 1.f) * 32767.f));
+        for (size_t i = 0; i < x.size(); ++i) r[i + size_t(kBorde)] = redondo(x[i]);
         return r;
     }
     static std::vector<float> mitad(const std::vector<float>& x) {
@@ -149,6 +165,10 @@ inline Receta receta(const Zona& z, double agudo, double fsSalida) {
     return c;
 }
 
+// Cuánto subir la mezcla en un punto del cruce (q va de 0 a 1). Si las dos puntas se parecen basta
+// sumarlas; si no, hay que compensar el hueco que dejarían.
+inline float nivelar(float q, float igual) { return 1 / std::sqrt((1 - q) * (1 - q) + q * q + 2 * q * (1 - q) * igual); }
+
 // Prepara un trozo: recorta, da vuelta, y hornea el cruce del bucle para que no se note la unión.
 inline Trozo preparar(const Receta& c, const std::shared_ptr<const Grabacion>& g) {
     Trozo t; if (!c.numero) return t;
@@ -163,8 +183,7 @@ inline Trozo preparar(const Receta& c, const std::shared_ptr<const Grabacion>& g
     if (c.bucle) {
         size_t A = c.a - c.ini, B = c.b - c.ini; if (c.alReves) { const size_t q = largo - B; B = largo - A; A = q; }
         const size_t k = c.bucle == 1 ? std::min({c.cruce, A, (B - A) * 9 / 10}) : 0;
-        // Si las dos puntas se parecen basta sumarlas; si no, se compensa el hueco que dejarían. Se
-        // mide con los dos lados juntos, para que ninguno cambie de volumen por su cuenta.
+        // Se mide con los dos lados juntos, para que ninguno cambie de volumen por su cuenta.
         double ab = 0, aa = 1e-9, bb = 1e-9;
         if (k) for (const auto& d : x) if (!d.empty()) for (size_t i = 0; i < k; ++i) { const double u = double(d[B - k + i]), v = double(d[A - k + i]); ab += u * v; aa += u * u; bb += v * v; }
         const float igual = float(std::clamp(ab / std::sqrt(aa * bb), 0.0, 1.0));
@@ -173,7 +192,7 @@ inline Trozo preparar(const Receta& c, const std::shared_ptr<const Grabacion>& g
             d.resize(B);
             if (c.bucle == 2) { const size_t v = B - A; for (size_t i = 0; i < v; ++i) d.push_back(d[B - 1 - i]); }  // ida y vuelta
             // Al acercarse al final, entra de a poco lo que hay antes del principio.
-            for (size_t i = 0; i < k; ++i) { const float q = float(i + 1) / float(k + 1), m = 1 / std::sqrt((1 - q) * (1 - q) + q * q + 2 * q * (1 - q) * igual); const size_t p = B - k + i; d[p] = (d[p] * (1 - q) + d[A - k + i] * q) * m; }
+            for (size_t i = 0; i < k; ++i) { const float q = float(i + 1) / float(k + 1); const size_t p = B - k + i; d[p] = (d[p] * (1 - q) + d[A - k + i] * q) * nivelar(q, igual); }
             // La vuelta queda escrita un poco más allá, para leer la unión de corrido.
             const size_t v = d.size() - A; for (size_t i = 0; i < size_t(64 << c.niveles); ++i) d.push_back(d[A + i % v]);
             t.bucleA = double(A); t.bucleB = double(A + v);
@@ -186,5 +205,19 @@ inline Trozo preparar(const Receta& c, const std::shared_ptr<const Grabacion>& g
     t.g = Grabacion::crear(std::move(x[0]), std::move(x[1]), o.fs, c.niveles);
     return t;
 }
+
+// Las grabaciones de una máquina, ya preparadas. El hilo de audio solo las lee.
+struct ParZonas : Recurso {
+    struct Una {
+        Trozo t; uint64_t origen = 0;
+        int desde = 0, hasta = 127, suave = 0, fuerte = 127, vuelta = 0, vueltas = 1, grupo = 0;
+        double raiz = 60; float gl = 1, gr = 1, caida = 0;
+        bool para(int altura, int fuerza, unsigned van) const { return t.g && altura >= desde && altura <= hasta && fuerza >= suave && fuerza <= fuerte && int(van % unsigned(vueltas)) == vuelta; }
+    };
+    ParZonas() : Recurso(kZonas) {}
+    std::vector<Una> z;
+    bool tiene(const Una* u) const { return u >= z.data() && u < z.data() + z.size(); }
+};
+inline int fuerzaMidi(float f) { return std::clamp(int(f * 127 + 0.5f), 1, 127); }
 
 }  // namespace auroralab

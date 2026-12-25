@@ -9,7 +9,7 @@ import numpy as np
 AQUI = pathlib.Path(__file__).resolve().parent
 MOTOR = AQUI.parent.parent / "engine"
 F, P, D, I = C.c_float, C.c_void_p, C.c_double, C.c_int
-MAQUINAS = ["", "acida", "pulso", "prisma", "velo", "cobre", "giro", "fibra", "marea", "pixel"]
+MAQUINAS = ["", "acida", "pulso", "prisma", "velo", "cobre", "giro", "fibra", "marea", "pixel", "cinta"]
 EFECTOS = ["", "Compresor", "Distorsión", "Bits", "Autofiltro", "Coro", "Trémolo", "Flanger", "Fases", "Retardo", "Sala", "Limitador",
            "Ecualizador", "Octavador", "Vibrato", "Paneo", "Filtro", "Cabina", "Vinilo", "Peine", "Anillo", "Anchura", "Puerta", "Transitorios", "Pliegue"]
 # Las perillas con que parte cada efecto en la app.
@@ -23,11 +23,12 @@ VOLUMEN, PAN, GRAVES, MEDIOS, AGUDOS, ECO, ESPACIO, MUDO, EFECTO1, EFECTO2 = 96,
 def compilar(fuentes=MOTOR):
     """Compila el motor y lo carga. Con otra carpeta se compara contra otra versión."""
     so = pathlib.Path(tempfile.mkdtemp()) / "motor.so"
-    subprocess.run(["g++", "-std=c++17", "-O3", "-fPIC", "-shared", f"-I{fuentes}/include", f"-I{fuentes}/src", str(AQUI / "puente.cpp"), f"{fuentes}/src/Engine.cpp", "-o", str(so)], check=True)
+    subprocess.run(["g++", "-std=c++17", "-O3", "-fPIC", "-shared", f"-I{fuentes}/include", f"-I{fuentes}/src", str(AQUI / "puente.cpp"), f"{fuentes}/src/Engine.cpp", f"{fuentes}/src/Analisis.cpp", "-o", str(so)], check=True)
     b = C.CDLL(str(so))
     b.m_crear.restype = P
     b.m_crear.argtypes = [D]
-    for f, a in dict(m_borrar=[P], m_tipo=[P, I, I], m_param=[P, I, I, F], m_formulas=[P, I, C.c_char_p, C.c_char_p], m_on=[P, I, I, F], m_off=[P, I, I], m_render=[P, C.POINTER(F), I],
+    b.g_crear.restype, b.g_nota.restype = P, D
+    for f, a in dict(g_crear=[C.POINTER(F), I, I, D], g_borrar=[P], g_nota=[P, I, I], g_bucle=[P, I, I, C.POINTER(D)], g_golpes=[P, F, C.POINTER(I), I], m_zonas=[P, I, C.POINTER(P), C.POINTER(D), I], m_borrar=[P], m_tipo=[P, I, I], m_param=[P, I, I, F], m_formulas=[P, I, C.c_char_p, C.c_char_p], m_on=[P, I, I, F], m_off=[P, I, I], m_render=[P, C.POINTER(F), I],
                      m_tempo=[P, F], m_tocar=[P, D], m_detener=[P], m_silencio=[P], m_patron=[P, I, I, C.POINTER(F), I, C.POINTER(F), I],
                      efecto=[D, I, C.POINTER(F), C.POINTER(F), I, C.POINTER(F), I], espacio=[D, F, F, F, C.POINTER(F), I, C.POINTER(F), I]).items():
         getattr(b, f).argtypes = a
@@ -46,6 +47,33 @@ def biblioteca():
 
 def _f(a):
     return a.ctypes.data_as(C.POINTER(F))
+
+
+class Grabacion:
+    """Un sonido listo para el motor. x va de -1 a 1, con una columna por canal."""
+    def __init__(self, x, fs, b=None):
+        self.b = b or biblioteca()
+        x = np.ascontiguousarray(np.atleast_2d(np.asarray(x, np.float32).T).T, np.float32)
+        self.n, self.canales, self.fs = len(x), x.shape[1], fs
+        self.g = self.b.g_crear(_f(x), self.n, self.canales, fs)
+
+    def __del__(self):
+        self.b.g_borrar(self.g)
+
+    def nota(self, desde=0, hasta=0):
+        return self.b.g_nota(self.g, desde, hasta)
+
+    def bucle(self, desde=0, hasta=0):
+        r = (D * 4)()
+        self.b.g_bucle(self.g, desde, hasta, r)
+        return int(r[0]), int(r[1]), r[2], r[3]
+
+    def golpes(self, sensibilidad=.5):
+        r = (I * 4096)()
+        return list(r[:self.b.g_golpes(self.g, sensibilidad, r, 4096)])
+
+
+ZONA = dict(desde=0, hasta=127, suave=0, fuerte=127, raiz=60, afinar=0, volumen=1, lado=0, inicio=0, fin=0, bucle=0, bucleA=0, bucleB=0, cruce=0, alReves=0, vuelta=0, vueltas=1, grupo=0, caida=0)
 
 
 class Motor:
@@ -72,6 +100,12 @@ class Motor:
         self.param(base, n / 100, pista)
         for i, v in enumerate(perillas or PARTIDA[n]):
             self.param(base + 1 + i, v, pista)
+        return self
+
+    def zonas(self, zonas, pista=0):
+        """Cada zona es un diccionario con su grabación en "audio" y lo que cambie respecto de ZONA."""
+        v = np.array([[z.get(k, d) for k, d in ZONA.items()] for z in zonas], np.float64).ravel()
+        self.b.m_zonas(self.m, pista, (P * len(zonas))(*[z["audio"].g for z in zonas]), v.ctypes.data_as(C.POINTER(D)), len(zonas))
         return self
 
     def preset(self, q, pista=0):

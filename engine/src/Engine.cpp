@@ -229,6 +229,7 @@ int Motor::ponerFormulas(int pista, const std::string& una, const std::string& o
     return -1;
 }
 Audio crearGrabacion(const float* x, size_t n, int canales, double fs) { return Grabacion::crear(x, n, canales, fs); }
+Audio juntarGrabacion(const Fuente& leer, int canales, double fs, size_t maximo) { return Grabacion::crear(leer, canales, fs, maximo); }
 // Lo último que se preparó en cada pista: al mover un punto de una zona, las demás no se rehacen.
 struct Motor::Preparadas { std::vector<Preparada> v; };
 void Motor::ponerZonas(int pista, const std::vector<Zona>& zonas) {
@@ -243,7 +244,7 @@ void Motor::ponerZonas(int pista, const std::vector<Zona>& zonas) {
         u.raiz = double(std::clamp(z.raiz, 0, 127)) - double(std::isfinite(z.afinar) ? std::clamp(z.afinar, -24.f, 24.f) : 0.f);
         const float v = std::isfinite(z.volumen) ? std::clamp(z.volumen, 0.f, 4.f) : 1.f, l = std::isfinite(z.lado) ? std::clamp(z.lado, -1.f, 1.f) : 0.f;
         u.gl = v * std::min(1.f, 1 - l); u.gr = v * std::min(1.f, 1 + l);
-        u.vueltas = std::clamp(z.vueltas, 1, 64); u.vuelta = std::clamp(z.vuelta, 0, u.vueltas - 1); u.grupo = z.grupo;
+        u.caida = std::isfinite(z.caida) ? std::clamp(z.caida, 0.f, 400.f) : 0.f; u.vueltas = std::clamp(z.vueltas, 1, 64); u.vuelta = std::clamp(z.vuelta, 0, u.vueltas - 1); u.grupo = z.grupo;
         const Receta c = receta(z, double(u.hasta) - u.raiz, fs);
         const auto busca = [&](const std::vector<Preparada>& x) { for (const auto& p : x) if (p.r == c) { u.t = p.t; return true; } return false; };
         if (!busca(listas->v)) { if (!antes || !busca(antes->v)) u.t = preparar(c, z.grabacion); listas->v.push_back({c, u.t}); }
@@ -362,6 +363,12 @@ void Motor::cortarNotas() noexcept {
     for (auto& p : pistas_) { if (p->m) for (int i = 0; i < p->nSonando; ++i) p->m->off(p->sonando[size_t(i)].altura); p->nSonando = 0; }
 }
 
+void Motor::soltarPedal() noexcept {
+    pedal_ = false; if (sostenidas_.none()) return;
+    for (int n = 0; n < 128; ++n) if (sostenidas_[size_t(n)]) { if (auto* m = pistas_[size_t(pistaMidi_)]->m) m->off(n); avisar(TipoEvento::NotaOff, n, 0); }
+    sostenidas_.reset();
+}
+
 void Motor::aplicar(const Orden& o) noexcept {
     const auto maquina = [&](int i) { return pistas_[size_t(i < 0 ? pistaMidi_ : i)]->m; };
     switch (o.op) {
@@ -388,17 +395,22 @@ void Motor::aplicar(const Orden& o) noexcept {
             cortarNotas();
             for (auto& p : pistas_) p->soltarPuntos();
             break;
-        case Op::Silencio: for (auto& p : pistas_) { if (p->m) p->m->soltarTodo(); p->nSonando = 0; } break;
-        case Op::NotaOn: if (auto* m = maquina(o.a)) m->on(o.b, float(o.v)); avisar(TipoEvento::NotaOn, o.b, float(o.v)); break;
-        case Op::NotaOff: if (auto* m = maquina(o.a)) m->off(o.b); avisar(TipoEvento::NotaOff, o.b, 0); break;
+        case Op::Silencio: sostenidas_.reset(); pedal_ = false; for (auto& p : pistas_) { if (p->m) p->m->soltarTodo(); p->nSonando = 0; } break;
+        case Op::NotaOn: if (o.a < 0 || o.a == pistaMidi_) sostenidas_.reset(size_t(o.b)); if (auto* m = maquina(o.a)) m->on(o.b, float(o.v)); avisar(TipoEvento::NotaOn, o.b, float(o.v)); break;
+        case Op::NotaOff:
+            // Con el pedal abajo, la nota sigue hasta que se levante. En la grabación queda igual de larga.
+            if (pedal_ && o.a < 0) { sostenidas_.set(size_t(o.b)); break; }
+            if (auto* m = maquina(o.a)) m->off(o.b);
+            avisar(TipoEvento::NotaOff, o.b, 0);
+            break;
         case Op::Flexion: if (auto* m = maquina(-1)) m->flexion(float(o.v)); break;
         case Op::PistaMidi:
-            if (o.a != pistaMidi_) { if (auto* m = maquina(-1)) { m->soltarTodo(); m->flexion(0); } pistaMidi_ = o.a; }
+            if (o.a != pistaMidi_) { soltarPedal(); if (auto* m = maquina(-1)) { m->soltarTodo(); m->flexion(0); } pistaMidi_ = o.a; }
             break;
         case Op::Aprender: aprender_ = o.a; break;
         case Op::Asignar: controles_[size_t(o.a)] = int16_t(o.b); break;
         case Op::Control: {
-            if (o.a == 120 || o.a == 123) { if (auto* m = maquina(-1)) m->soltarTodo(); break; }
+            if (o.a == 120 || o.a == 123) { sostenidas_.reset(); if (auto* m = maquina(-1)) m->soltarTodo(); break; }
             if (o.a > 119) break;
             if (aprender_ >= 0) {
                 for (auto& c : controles_) if (c == aprender_) c = -1;
@@ -407,6 +419,8 @@ void Motor::aplicar(const Orden& o) noexcept {
                 aprender_ = -1;
             }
             const int c = controles_[size_t(o.a)];
+            // Si no se le ha dado otro uso, el control 64 es el pedal de sostener.
+            if (o.a == 64 && c < 0) { if (o.v >= 0.5) pedal_ = true; else soltarPedal(); }
             if (c >= 0) fijar(c / kParams, c % kParams, float(o.v));
             avisar(TipoEvento::Control, o.a, float(o.v), c);
             break;

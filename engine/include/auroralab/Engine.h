@@ -10,6 +10,7 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -113,6 +114,10 @@ struct Patron {
 class Grabacion;
 using Audio = std::shared_ptr<const Grabacion>;
 Audio crearGrabacion(const float* muestras, size_t cuadros, int canales, double frecuencia);
+// Igual, pero pide el sonido de a trozos para no tenerlo dos veces en memoria. "leer" llena el
+// bloque y devuelve cuántos cuadros puso; cero cuando se acaba.
+using Fuente = std::function<size_t(float* bloque, size_t cuadros)>;
+Audio juntarGrabacion(const Fuente& leer, int canales, double frecuencia, size_t maximo);
 
 // Dónde y cómo suena una grabación. Los puntos van en cuadros del original.
 struct Zona {
@@ -129,6 +134,7 @@ struct Zona {
     bool alReves = false;
     int32_t vuelta = 0, vueltas = 1;      // al repetir la tecla suena una distinta cada vez: esta es la "vuelta" de "vueltas"
     int32_t grupo = 0;                    // las del mismo grupo se cortan entre sí (0: ninguno)
+    float caida = 0;                      // decibeles por segundo que baja desde que entra al bucle, como una cuerda
 };
 
 enum class TipoEvento : int32_t { NotaOn = 1, NotaOff = 2, Control = 3, Aprendido = 4, FinToma = 5, FinCancion = 6 };
@@ -160,7 +166,8 @@ public:
         return true;
     }
 private:
-    std::array<T, N> d_{};
+    // Fuera del objeto: un Motor debe caber en la pila de un hilo, que en Windows es de 1 MB.
+    std::unique_ptr<T[]> d_ = std::make_unique<T[]>(N);
     std::atomic<size_t> w_{0}, r_{0};
 };
 
@@ -189,7 +196,8 @@ public:
     // Las dos fórmulas de Píxel. Devuelve -1 si se entienden, o el lugar del error
     // (más 1000 si está en la segunda); en ese caso sigue sonando lo anterior.
     int ponerFormulas(int pista, const std::string& una, const std::string& otra);
-    // Las grabaciones de Cinta. Se preparan aquí mismo, así que la primera vez puede tardar. Las
+    // Las grabaciones de Cinta, o las de Pulso: ahí las teclas van de 0 a 7, una por golpe, y la
+    // raíz es el mismo número. Se preparan aquí mismo, así que la primera vez puede tardar. Las
     // que no cambiaron se reutilizan. Puede llamarse desde cualquier hilo menos el de audio.
     void ponerZonas(int pista, const std::vector<Zona>& zonas);
     void ponerTempo(float bpm);
@@ -238,6 +246,7 @@ private:
     void fijar(int pista, int param, float v) noexcept;
     void cortarNotas() noexcept;
     void perseguir(Pista& p) noexcept;
+    void soltarPedal() noexcept;
     void vaciarBasura();
     void tirar(const Basura& b) noexcept;
     static void borrar(const Basura& b);
@@ -265,6 +274,8 @@ private:
     double faseClic_ = 0;
     float envClic_ = 0, tonoClic_ = 1300;
     int pistaMidi_ = 0, aprender_ = -1;
+    bool pedal_ = false;                   // pedal de sostener (control 64)
+    std::bitset<128> sostenidas_;          // teclas ya soltadas que siguen por el pedal
     std::array<int16_t, 128> controles_{};
 
     // Publicado hacia la interfaz.
