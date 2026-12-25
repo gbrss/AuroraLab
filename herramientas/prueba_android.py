@@ -120,6 +120,8 @@ print(adb("install", "-r", apk))
 if "Success" not in adb("shell", f"pm path {APP} && echo Success"):
     sys.exit("No se pudo instalar")
 sh("settings put secure immersive_mode_confirmations confirmed")
+# Los avisos de otras apps que se cuelgan en el emulador taparían la nuestra. Las fallas propias se buscan al final en el registro.
+sh("settings put global hide_error_dialogs 1")
 sh("logcat -c")
 print(sh(f"am start -W -n {APP}/cl.kadmiel.auroralab.MainActivity"))
 time.sleep(8)

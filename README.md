@@ -98,7 +98,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 1. Descarga AuroraLab para tu sistema desde [kadmiel.cl/AuroraLab](https://kadmiel.cl/AuroraLab) y ábrelo.
    - **Android** pedirá permiso para instalar apps de ese origen.
    - **Windows** mostrará un aviso porque el instalador no está firmado: **Más información > Ejecutar de todas formas**. También hay un `.zip` que no se instala.
-   - **Linux**: `sudo apt install ./AuroraLab-Linux.deb`, o descomprime el `.tar.gz` y abre `bin/auroralab`.
+   - **Linux**: `sudo apt install ./AuroraLab-Linux.deb`, o descomprime el `.tar.gz` y abre `AuroraLab/bin/AuroraLab`.
 2. Pulsa **Reproducir**, mueve las perillas y elige otros presets con las flechas.
 3. Entra en **Editar** para cambiar las notas.
 
