@@ -1,0 +1,16 @@
+name: Enlace de descarga
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [herramientas/rama_apk.sh, .github/workflows/descarga.yml]
+permissions:
+  contents: write
+jobs:
+  apk:
+    name: Rama apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: herramientas/rama_apk.sh
+        env: { GH_TOKEN: "${{ github.token }}" }

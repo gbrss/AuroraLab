@@ -7,7 +7,8 @@
 **Un estudio de música completo en el teléfono, con motor de audio propio y código abierto.**<br>
 Gratis, sin cuentas, sin anuncios y sin conexión.
 
-[![Descargar el APK](https://img.shields.io/badge/⬇_Descargar_el_APK-Android_8_o_superior-2dd4bf?style=for-the-badge)](https://github.com/gbrss/AuroraLab/releases)
+[![Descargar el APK](https://img.shields.io/badge/⬇_Descargar_el_APK-Android_8_o_superior-2dd4bf?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-android)
+[![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
 ![Versión](https://img.shields.io/badge/versión-0.1.0_de_prueba-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
@@ -58,7 +59,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 
 ## 🚀 Guía de uso
 
-1. Descarga el APK desde [Releases](https://github.com/gbrss/AuroraLab/releases) y ábrelo. Android pedirá permiso para instalar apps de ese origen.
+1. Descarga el APK desde [kadmiel.cl/AuroraLab](https://kadmiel.cl/AuroraLab) y ábrelo. Android pedirá permiso para instalar apps de ese origen.
 2. Pulsa **Reproducir**, mueve las perillas y elige otros presets con las flechas.
 3. Entra en **Editar** para cambiar las notas.
 
@@ -130,6 +131,7 @@ En cada cambio, GitHub Actions prueba el motor en Linux y Windows, compila el AP
 engine/                 Motor en C++17, sin dependencias
   include/auroralab/    API pública
   src/                  Voz de Ácida, secuenciador, mezcla y MIDI
+  web/                  El mismo motor en WebAssembly, para tocar Ácida en el navegador
   tests/                Afinación, aliasing, ritmo, MIDI e hilos
 app/src/
   commonMain/           Estado e interfaz (Compose Multiplatform)

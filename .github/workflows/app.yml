@@ -2,7 +2,7 @@ name: App
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**"]
+    paths-ignore: ["**.md", "docs/**", "engine/web/**", "herramientas/rama_apk.sh", ".github/workflows/descarga.yml"]
   pull_request:
 permissions:
   contents: write
@@ -100,3 +100,4 @@ jobs:
           V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           mv apk/*.apk "AuroraLab-$V.apk"
           gh release create "v$V" "AuroraLab-$V.apk" --prerelease --title "AuroraLab $V" --notes-file docs/NOVEDADES.md --target "$GITHUB_SHA" || gh release upload "v$V" "AuroraLab-$V.apk" --clobber
+          herramientas/rama_apk.sh "v$V"
