@@ -102,12 +102,12 @@ private fun Conexiones(e: Estudio) {
         val u = 1.dp.toPx()
         // Altura de cada operador: uno más que el más alto de los que modula.
         val alto = IntArray(4); for (o in 0..3) for (m in o + 1..3) if (x.entra[o] shr m and 1 == 1) alto[m] = maxOf(alto[m], alto[o] + 1)
-        val lugar = Array(4) { Offset.Zero }
-        for (h in 0..3) { val l = (0..3).filter { alto[it] == h }; l.forEachIndexed { j, o -> lugar[o] = Offset(size.width * (j + 1) / (l.size + 1), size.height - 22 * u - h * 25 * u) } }
+        val lugar = Array(4) { Offset.Zero }; val base = size.height / 2 + alto.max() * 12.5f * u - 4 * u
+        for (h in 0..3) { val l = (0..3).filter { alto[it] == h }; l.forEachIndexed { j, o -> lugar[o] = Offset(size.width * (j + 1) / (l.size + 1), base - h * 25 * u) } }
         for (o in 0..3) for (m in o + 1..3) if (x.entra[o] shr m and 1 == 1) drawLine(C.lila, lugar[m], lugar[o], 2 * u, StrokeCap.Round)
         for (o in 0..3) {
             val si = x.suena shr o and 1 == 1; val p = lugar[o]; val w = if (x.suena == 15) 14 * u else 18 * u
-            if (si) drawLine(Tipo.COBRE.color, p, Offset(p.x, size.height - 5 * u), 2 * u, StrokeCap.Round)
+            if (si) drawLine(Tipo.COBRE.color, p, Offset(p.x, p.y + 17 * u), 2 * u, StrokeCap.Round)
             drawRoundRect(if (si) Tipo.COBRE.color else C.activo, Offset(p.x - w / 2, p.y - 9 * u), Size(w, 18 * u), CornerRadius(5 * u))
             val t = medidor.measure("${o + 1}", TextStyle(if (si) C.fondo else C.claro, 11.sp, FontWeight.Bold, fontFamily = letra)); drawText(t, topLeft = p - Offset(t.size.width / 2f, t.size.height / 2f))
         }

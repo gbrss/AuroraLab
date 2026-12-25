@@ -93,7 +93,7 @@ def elegir(archivo):
 
 def riel(nombre):
     """Abre una pantalla desde la columna de la izquierda, que se desliza."""
-    for dy in (0, -1, 1):
+    for dy in (0, -1, -1, -1, 1, 1, 1, 1):
         if dy:
             sh(f"input swipe {int(33 * E)} {int((230 + 130 * -dy) * E)} {int(33 * E)} {int((230 + 130 * dy) * E)} 300")
             time.sleep(1.2)
@@ -156,6 +156,7 @@ time.sleep(1.5)
 # Efectos: poner una distorsión a la primera máquina.
 revisar("abre los efectos", riel("Efectos") and hay("Dos por máquina"))
 revisar("ofrece los efectos", buscar("^\\s*Agregar efecto a Ácida") and hay("Compresor"))
+foto("5-elegir")
 buscar("^\\s*Distorsión")
 revisar("pone el efecto", hay("Distorsión de Ácida"))
 foto("5-efectos")
@@ -167,7 +168,7 @@ for maquina in ("Cobre", "Giro", "Fibra", "Marea", "Píxel"):
     sh(f"input swipe {int(400 * E)} {int(370 * E)} {int(400 * E)} {int(370 * E)} 600")
     foto("5-" + maquina[:3])
 if buscar("^\\s*Fórmula 1, editar"):
-    revisar("ofrece fórmulas", buscar("^\\s*Usar t&t>>3"))
+    revisar("ofrece fórmulas", buscar(r"^\s*Usar sin\(t\)\s*$"))
     foto("5-formulas")
     buscar("^\\s*Listo")
 riel("Ácida")

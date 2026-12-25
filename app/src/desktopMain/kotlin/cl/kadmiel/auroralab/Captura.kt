@@ -77,9 +77,9 @@ fun main(args: Array<String>) {
     foto("pulso") { elegirPista(1); tocar() }
     foto("prisma") { elegirPista(2); tocar() }
     foto("velo") { elegirPista(3); tocar() }
-    for (t in listOf(Tipo.COBRE, Tipo.GIRO, Tipo.FIBRA, Tipo.MAREA, Tipo.PIXEL)) foto(t.clave) { agregar(t); mensaje = ""; tocar() }
-    foto("formulas") { agregar(Tipo.PIXEL); editandoFormula = true }
-    foto("efectos") { vista = Vista.EFECTOS; tocar() }
+    for (t in listOf(Tipo.COBRE, Tipo.GIRO, Tipo.FIBRA, Tipo.MAREA, Tipo.PIXEL)) foto(t.clave) { agregar(t); mensajeN = 0; tocar() }
+    foto("formulas") { agregar(Tipo.PIXEL); mensajeN = 0; editandoFormula = true }
+    foto("efectos") { listOf(Triple(0, 0, 17), Triple(0, 1, 9), Triple(1, 0, 23), Triple(1, 1, 10), Triple(2, 1, 8)).forEach { (p, k, n) -> ponerEfecto(p, k, n) }; vista = Vista.EFECTOS; tocar() }
     foto("automatizacion") { tocar(); carril = Ac.CORTE; trazar(Ac.CORTE, 0f, .15f, 9f, .85f); trazar(Ac.CORTE, 9f, .85f, 15f, .3f); editar(true) }
     foto("actualizar") { vista = Vista.ACTUALIZAR; buscarVersion() }
     foto("exportar") { vista = Vista.EXPORTAR }
