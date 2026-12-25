@@ -12,7 +12,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 [![Linux](https://img.shields.io/badge/⬇_Linux-Debian_y_Ubuntu-e85fd9?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-linux)
 [![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
-![Versión](https://img.shields.io/badge/versión-0.3.1_de_prueba-a855f7)
+![Versión](https://img.shields.io/badge/versión-0.4.0_de_prueba-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
 ![C++17](https://img.shields.io/badge/motor-C++17-00599c?logo=cplusplus&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/interfaz-Kotlin-7f52ff?logo=kotlin&logoColor=white)
@@ -36,7 +36,12 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 | 🥁 **Pulso** | Caja de ritmos de ocho golpes sintetizados, con tono, golpe, caída y nivel |
 | 🔺 **Prisma** | Sintetizador de ocho voces en estéreo, con dos osciladores, filtro y envolvente |
 | 🌌 **Velo** | Pad armónico para acordes: dibujas con el dedo los 16 armónicos del sonido |
-| ✨ **Efectos** | Dos por máquina y dos en el máster: distorsión, compresor, coro, autofiltro, trémolo y pérdida |
+| 🔔 **Cobre** | Síntesis FM de cuatro operadores y ocho conexiones: pianos eléctricos, campanas y metales |
+| 🎹 **Giro** | Órgano de ruedas con nueve barras, percusión y parlante giratorio |
+| 🎸 **Fibra** | Cuerdas calculadas con su física: nailon, acero, arpa, clavecín y arco |
+| 🌊 **Marea** | Siete sierras por voz para acordes y melodías enormes |
+| 👾 **Píxel** | El sonido se escribe con fórmulas de 8 bits, y dos de ellas se mezclan |
+| ✨ **Efectos** | 24 distintos, con hasta cuatro perillas: distorsión, compresor, coro, flanger, fases, retardo, sala, ecualizador, cabina, vinilo, puerta y más. Dos por máquina y dos en el máster |
 | 📈 **Automatización** | Cualquier perilla se mueve sola: grábala en vivo o dibuja su curva |
 | 📤 **Exportar** | Canción, zona o patrón a WAV en estéreo, y las notas a MIDI |
 | 🎚️ **Mezcla y máster** | Hasta 14 máquinas con ecualizador, eco a tempo, reverberación, lado, silencio y solo |
@@ -75,6 +80,26 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 ### Velo
 
 <img src="docs/velo.png" alt="Pad armónico con 16 barras para dibujar" width="760">
+
+### Cobre
+
+<img src="docs/cobre.png" alt="Cuatro operadores FM y su diagrama de conexiones" width="760">
+
+### Giro
+
+<img src="docs/giro.png" alt="Órgano con nueve barras" width="760">
+
+### Fibra
+
+<img src="docs/fibra.png" alt="Cuerdas físicas" width="760">
+
+### Marea
+
+<img src="docs/marea.png" alt="Siete sierras con filtro y envolvente" width="760">
+
+### Píxel
+
+<img src="docs/formulas.png" alt="Editor de fórmulas de 8 bits" width="760">
 
 ### Efectos
 
@@ -177,6 +202,9 @@ Un archivo `.aurora` es texto JSON. Cada parámetro va de 0 a 1 y los que falten
 - [x] Automatización de perillas
 - [x] Versiones para Windows y Linux
 - [x] Inglés, francés, portugués, alemán y ruso
+- [x] Cobre, Giro, Fibra, Marea, Píxel y 24 efectos
+- [ ] Cinta, un sampler con tus grabaciones, y muestras propias en Pulso
+- [ ] Verbo, un vocoder, y Trama, una máquina modular
 - [ ] Ajustes según el uso real, y versión 1.0
 - [ ] [Comunidad](docs/COMUNIDAD.md): compartir sonidos, skins y canciones, remixes y colaboraciones
 
@@ -217,7 +245,7 @@ En cada cambio, GitHub Actions prueba el motor en Linux y Windows, compila el AP
 ```text
 engine/                 Motor en C++17, sin dependencias
   include/auroralab/    API pública
-  src/                  Ácida, Pulso, Prisma, Velo, efectos, secuenciador y mezcla
+  src/                  Un archivo por máquina, efectos, secuenciador y mezcla
   web/                  El mismo motor en WebAssembly, para tocar Ácida en el navegador
   tests/                Afinación, aliasing, ritmo, MIDI e hilos
 app/src/

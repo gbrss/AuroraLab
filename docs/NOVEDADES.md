@@ -1,10 +1,14 @@
-AuroraLab ahora se actualiza desde la propia app.
+Cinco máquinas nuevas y 24 efectos.
 
-- **Aviso al abrir**: cuando hay una versión nueva, aparece un punto ámbar en Menú. Se puede apagar.
-- **Descargar e instalar**: en Android, Windows y Linux, sin volver a la página. Tus canciones y presets se conservan.
-- Atrás en Exportar vuelve al menú.
+- **Cobre**: síntesis FM de cuatro operadores, con ocho formas de conectarlos.
+- **Giro**: órgano de ruedas con nueve barras, percusión y parlante giratorio.
+- **Fibra**: cuerdas calculadas con su física, pulsadas o con arco.
+- **Marea**: siete sierras por voz.
+- **Píxel**: escribes fórmulas y suenan como una consola de 8 bits.
+- **24 efectos** en lugar de seis, con hasta cuatro perillas cada uno. Nuevos: flanger, fases, retardo, sala, limitador, ecualizador, octavador, vibrato, paneo, filtro, cabina, vinilo, peine, anillo, anchura, puerta, transitorios y pliegue.
+- **44 presets nuevos**, y los archivos MIDI usan las máquinas nuevas al importar.
 
-La versión 0.3.0 todavía no sabe actualizarse: instala esta una vez a mano y las siguientes llegarán solas.
+Tus canciones, presets y controles asignados de versiones anteriores siguen funcionando. Una canción guardada con esta versión puede no abrirse completa en las anteriores.
 
 | Sistema | Archivo |
 | --- | --- |

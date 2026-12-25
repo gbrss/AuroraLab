@@ -109,7 +109,7 @@ private fun Conexiones(e: Estudio) {
             val si = x.suena shr o and 1 == 1; val p = lugar[o]; val w = if (x.suena == 15) 14 * u else 18 * u
             if (si) drawLine(Tipo.COBRE.color, p, Offset(p.x, size.height - 5 * u), 2 * u, StrokeCap.Round)
             drawRoundRect(if (si) Tipo.COBRE.color else C.activo, Offset(p.x - w / 2, p.y - 9 * u), Size(w, 18 * u), CornerRadius(5 * u))
-            val t = medidor.measure("${o + 1}", TextStyle(if (si) C.fondo else C.claro, 11.sp, FontWeight.Bold, fontFamily = letra)); drawText(t, p - Offset(t.size.width / 2f, t.size.height / 2f))
+            val t = medidor.measure("${o + 1}", TextStyle(if (si) C.fondo else C.claro, 11.sp, FontWeight.Bold, fontFamily = letra)); drawText(t, topLeft = p - Offset(t.size.width / 2f, t.size.height / 2f))
         }
     }
 }
