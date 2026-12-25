@@ -18,6 +18,7 @@ import sys
 
 import numpy as np
 import scipy.signal as sg
+from scipy.ndimage import maximum_filter1d
 import soundfile as sf
 
 AQUI = pathlib.Path(__file__).resolve().parent
@@ -63,12 +64,13 @@ class I:
     largo    segundos, en la nota más grave y en la más aguda
     alturas  la nota de cada grabación cuando el nombre no la dice o se equivoca; con decimales, ya medida
     doble    junta dos momentos de la misma toma, para que uno llene los silencios del otro
+    techo    lo más que el golpe inicial puede pasar al cuerpo de la nota, en decibeles; 0 lo deja como es
     bucle    "" termina sola; "sigue" para sonidos sostenidos; "cae" para cuerdas pulsadas y percutidas
     """
-    def __init__(self, fuente, patron, titulo, capas=None, octava=0, cada=4, largo=(3, 3), bucle="", estereo=False, calidad=.45, abanico=0, afinar=True, notas=None, fin=.25, inicio=-46, alturas=None, doble=False, credito=None):
+    def __init__(self, fuente, patron, titulo, capas=None, octava=0, cada=4, largo=(3, 3), bucle="", estereo=False, calidad=.45, abanico=0, afinar=True, notas=None, fin=.25, inicio=-46, alturas=None, doble=False, credito=None, techo=0):
         self.voces = patron if isinstance(patron, list) else None
         self.fuente, self.patron, self.titulo, self.capas, self.octava, self.cada, self.largo = fuente, None if self.voces else re.compile(patron), titulo, capas or {None: 127}, octava, cada, largo
-        self.alturas, self.doble, self.credito = alturas, doble, credito or CREDITO[fuente]
+        self.techo, self.alturas, self.doble, self.credito = techo, alturas, doble, credito or CREDITO[fuente]
         self.bucle, self.estereo, self.calidad, self.abanico, self.afinar, self.notas, self.fin, self.inicio = bucle, estereo, calidad, abanico, afinar, notas, fin, inicio
 
 
@@ -82,9 +84,9 @@ INSTRUMENTOS = {
     "organo": I("vcsl", rf"Pipe Organ/Loud/Rode_Man3Open_{_N}\.", "Órgano de tubos", octava=1, cada=6, largo=(3, 2.4), bucle="sigue", estereo=True, afinar=False),
     # Cuerdas pulsadas
     "guitarra": I("gm", r"026-Acoustic Guitar \(steel\)/MartinGM2_\d+_+(?P<n>[A-G]b?\d)_1", "Guitarra acústica Martin HD-28", cada=4, largo=(1.95, .66), bucle="cae", calidad=.5),
-    "limpia": I("limpia", r"notes/(?P<n>[a-g]b?\d)_(?P<c>mp|f)_rr1", "Guitarra eléctrica limpia Epiphone", {"mp": 80, "f": 127}, cada=6, largo=(2.2, 1.1), bucle="cae"),
-    "bajo": I("bajo", r"notes/(?P<n>[a-g]b?\d)_(?P<c>mf|ff)_rr1", "Bajo eléctrico", {"mf": 88, "ff": 127}, cada=6, largo=(2.4, 1.6), bucle="cae", notas=["c1", "f1", "b1", "d2", "ab2", "d3", "ab3", "d4", "a4"]),
-    "contrabajo": I("contra", r"Samples/pizz/(?P<n>[a-g]b?\d)_(?P<c>vl2|vl4)_rr1", "Contrabajo pulsado", {"vl2": 80, "vl4": 127}, cada=6, largo=(1.8, 1.1), bucle="cae"),
+    "limpia": I("limpia", r"notes/(?P<n>[a-g]b?\d)_(?P<c>mp|f)_rr1", "Guitarra eléctrica limpia Epiphone", {"mp": 80, "f": 127}, cada=6, largo=(2.2, 1.1), bucle="cae", techo=12),
+    "bajo": I("bajo", r"notes/(?P<n>[a-g]b?\d)_(?P<c>mf|ff)_rr1", "Bajo eléctrico", {"mf": 88, "ff": 127}, cada=6, largo=(2.4, 1.6), bucle="cae", techo=11, notas=["c1", "f1", "b1", "d2", "ab2", "d3", "ab3", "d4", "a4"]),
+    "contrabajo": I("contra", r"Samples/pizz/(?P<n>[a-g]b?\d)_(?P<c>vl2|vl4)_rr1", "Contrabajo pulsado", {"vl2": 80, "vl4": 127}, cada=6, largo=(1.8, 1.1), bucle="cae", techo=13),
     "arpa": I("vcsl", rf"Concert Harp/KSHarp_{_N}_(mf|f1|p1)", "Arpa de concierto", cada=5, largo=(2.6, .9), bucle="cae", abanico=35),
     # Cuerdas frotadas
     "cuerdas": I("vsco", [V("vsco", rf"Cello Section/susvib/susvib_{_N}_v3_1", 36, 74, 1, -1, 35), V("vsco", rf"Viola Section/susvib/ViolaEns_susvib_{_N}_v2_1", 48, 86, 1, -2, 10),
@@ -430,8 +432,20 @@ def doblar(x, raiz):
     return y * (np.clip((np.median(e) / e) ** .7, .3, 4) ** entra)[:, None]
 
 
+def domar(x, techo):
+    """Un bajo grabado directo trae en el ataque una punta de unos milisegundos, muy por encima de la nota. No
+    se oye más fuerte por ella, pero obliga a bajar todo lo demás: aquí se redondea, como lo haría un amplificador."""
+    a = np.abs(x).max(1)
+    i = int(a[:int(.12 * FS)].argmax())
+    cuerpo = np.sqrt((x[i + int(.04 * FS):i + int(.16 * FS)] ** 2).mean())
+    g = np.minimum(1, (cuerpo * 10 ** (techo / 20) / np.maximum(maximum_filter1d(a, int(.003 * FS)), 1e-9)) ** .85)
+    v = np.hanning(int(.002 * FS))
+    return x * np.convolve(np.pad(g, len(v), mode="edge"), v / v.sum(), "same")[len(v):-len(v), None]
+
+
 def tratar(f, i, raiz, frac):
     x = f if isinstance(f, np.ndarray) else limpiar(abrir(f, i.estereo), raiz, i.inicio)
+    x = domar(x, i.techo) if i.techo else x
     x = doblar(x, raiz) if i.doble else x
     largo = i.largo[0] * (i.largo[1] / i.largo[0]) ** frac
     g = motor.Grabacion(x, FS)
@@ -675,6 +689,7 @@ if __name__ == "__main__":
         igualar(sys.argv[2:])
     elif que == "medir":
         for n in cuales:
-            medir(n)
+            if n in INSTRUMENTOS:  # la batería no tiene notas que afinar ni bucles
+                medir(n)
     else:
         print(__doc__)

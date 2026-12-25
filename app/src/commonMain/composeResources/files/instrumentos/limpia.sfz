@@ -1,24 +1,24 @@
 // Guitarra eléctrica limpia Epiphone
 // Emilyguitar, Karoryfer Samples, CC0 1.0
 // Preparado por herramientas/instrumentos.py
-<global> global_volume=8.2 sample=limpia.ogg loop_mode=loop_continuous
-<region> lokey=0 hikey=39 pitch_keycenter=37 lovel=1 hivel=80 offset=0 end=82821 loop_start=66732 loop_end=82757 loop_crossfade=0.16 aurora_caida=6.06 tune=9 volume=-2.8
-<region> lokey=0 hikey=39 pitch_keycenter=37 lovel=81 hivel=127 offset=84870 end=178548 loop_start=162502 loop_end=178484 loop_crossfade=0.1812 aurora_caida=5.74 tune=-3 volume=2.5
-<region> lokey=40 hikey=45 pitch_keycenter=42 lovel=1 hivel=80 offset=180597 end=266388 loop_start=251516 loop_end=266324 loop_crossfade=0.1679 aurora_caida=5.27 tune=1 volume=-5.5
-<region> lokey=40 hikey=45 pitch_keycenter=42 lovel=81 hivel=127 offset=268437 end=356245 loop_start=321339 loop_end=356181 loop_crossfade=0.25 aurora_caida=5.0 tune=-6 volume=-1.6
-<region> lokey=46 hikey=51 pitch_keycenter=48 lovel=1 hivel=80 offset=358294 end=428341 loop_start=414481 loop_end=428277 loop_crossfade=0.1564 aurora_caida=9.14 tune=-4 volume=-5.4
-<region> lokey=46 hikey=51 pitch_keycenter=48 lovel=81 hivel=127 offset=430390 end=508254 loop_start=494396 loop_end=508190 loop_crossfade=0.1564 aurora_caida=10.41 tune=-8 volume=0.3
-<region> lokey=52 hikey=57 pitch_keycenter=54 lovel=1 hivel=80 offset=510303 end=585391 loop_start=559922 loop_end=585327 loop_crossfade=0.25 aurora_caida=6.16 tune=7 volume=-4.3
-<region> lokey=52 hikey=57 pitch_keycenter=54 lovel=81 hivel=127 offset=587440 end=662390 loop_start=633839 loop_end=662326 loop_crossfade=0.2449 aurora_caida=6.18 tune=4 volume=1.2
-<region> lokey=58 hikey=63 pitch_keycenter=60 lovel=1 hivel=80 offset=664439 end=733726 loop_start=711864 loop_end=733662 loop_crossfade=0.2471 aurora_caida=5.94 tune=3 volume=-8.0
-<region> lokey=58 hikey=63 pitch_keycenter=60 lovel=81 hivel=127 offset=735775 end=794417 loop_start=780324 loop_end=794353 loop_crossfade=0.1591 aurora_caida=6.12 tune=3 volume=3.5
-<region> lokey=64 hikey=69 pitch_keycenter=66 lovel=1 hivel=80 offset=796466 end=857588 loop_start=838819 loop_end=857524 loop_crossfade=0.2121 aurora_caida=12.31 tune=-1 volume=-6.9
-<region> lokey=64 hikey=69 pitch_keycenter=66 lovel=81 hivel=127 offset=859637 end=923779 loop_start=913359 loop_end=923715 loop_crossfade=0.1174 aurora_caida=12.45 tune=-1 volume=-0.9
-<region> lokey=70 hikey=75 pitch_keycenter=72 lovel=1 hivel=80 offset=925828 end=985091 loop_start=966898 loop_end=985027 loop_crossfade=0.2056 aurora_caida=11.19 volume=-8.2
-<region> lokey=70 hikey=75 pitch_keycenter=72 lovel=81 hivel=127 offset=987140 end=1046420 loop_start=1032610 loop_end=1046356 loop_crossfade=0.1559 aurora_caida=10.17 tune=1 volume=2.4
-<region> lokey=76 hikey=81 pitch_keycenter=78 lovel=1 hivel=80 offset=1048469 end=1100994 loop_start=1083424 loop_end=1100930 loop_crossfade=0.1985 aurora_caida=10.88 tune=-2 volume=-6.5
-<region> lokey=76 hikey=81 pitch_keycenter=78 lovel=81 hivel=127 offset=1103043 end=1157682 loop_start=1141116 loop_end=1157618 loop_crossfade=0.1871 aurora_caida=12.04 tune=-1 volume=2.3
-<region> lokey=82 hikey=85 pitch_keycenter=84 lovel=1 hivel=80 offset=1159731 end=1209875 loop_start=1192266 loop_end=1209811 loop_crossfade=0.187 aurora_caida=15.7 tune=-3 volume=-8.1
-<region> lokey=82 hikey=85 pitch_keycenter=84 lovel=81 hivel=127 offset=1211924 end=1262078 loop_start=1244254 loop_end=1262014 loop_crossfade=0.1828 aurora_caida=20.52 tune=-3 volume=-0.3
-<region> lokey=86 hikey=127 pitch_keycenter=86 lovel=1 hivel=80 offset=1264127 end=1310845 loop_start=1294109 loop_end=1310781 loop_crossfade=0.1709 aurora_caida=13.3 tune=-3 volume=-5.9
-<region> lokey=86 hikey=127 pitch_keycenter=86 lovel=81 hivel=127 offset=1312894 end=1359614 loop_start=1343503 loop_end=1359550 loop_crossfade=0.182 aurora_caida=17.98 tune=6 volume=-3.2
+<global> global_volume=7.2 sample=limpia.ogg loop_mode=loop_continuous
+<region> lokey=0 hikey=39 pitch_keycenter=37 lovel=1 hivel=80 offset=0 end=82821 loop_start=66732 loop_end=82757 loop_crossfade=0.16 aurora_caida=6.06 tune=9 volume=-1.8
+<region> lokey=0 hikey=39 pitch_keycenter=37 lovel=81 hivel=127 offset=84870 end=178548 loop_start=162502 loop_end=178484 loop_crossfade=0.1812 aurora_caida=5.74 tune=-3 volume=-0.3
+<region> lokey=40 hikey=45 pitch_keycenter=42 lovel=1 hivel=80 offset=180597 end=266388 loop_start=251516 loop_end=266324 loop_crossfade=0.1679 aurora_caida=5.27 tune=1 volume=-4.0
+<region> lokey=40 hikey=45 pitch_keycenter=42 lovel=81 hivel=127 offset=268437 end=356245 loop_start=321339 loop_end=356181 loop_crossfade=0.25 aurora_caida=5.0 tune=-6 volume=-1.5
+<region> lokey=46 hikey=51 pitch_keycenter=48 lovel=1 hivel=80 offset=358294 end=428341 loop_start=414481 loop_end=428277 loop_crossfade=0.1564 aurora_caida=9.14 tune=-4 volume=-3.9
+<region> lokey=46 hikey=51 pitch_keycenter=48 lovel=81 hivel=127 offset=430390 end=508254 loop_start=494396 loop_end=508190 loop_crossfade=0.1564 aurora_caida=10.48 tune=-8 volume=-1.3
+<region> lokey=52 hikey=57 pitch_keycenter=54 lovel=1 hivel=80 offset=510303 end=585391 loop_start=559922 loop_end=585327 loop_crossfade=0.25 aurora_caida=6.16 tune=7 volume=-2.9
+<region> lokey=52 hikey=57 pitch_keycenter=54 lovel=81 hivel=127 offset=587440 end=662390 loop_start=633839 loop_end=662326 loop_crossfade=0.2449 aurora_caida=6.18 tune=4 volume=-1.7
+<region> lokey=58 hikey=63 pitch_keycenter=60 lovel=1 hivel=80 offset=664439 end=733726 loop_start=711864 loop_end=733662 loop_crossfade=0.2471 aurora_caida=5.94 tune=3 volume=-6.5
+<region> lokey=58 hikey=63 pitch_keycenter=60 lovel=81 hivel=127 offset=735775 end=794417 loop_start=780324 loop_end=794353 loop_crossfade=0.1591 aurora_caida=6.12 tune=3 volume=-2.2
+<region> lokey=64 hikey=69 pitch_keycenter=66 lovel=1 hivel=80 offset=796466 end=857588 loop_start=838819 loop_end=857524 loop_crossfade=0.2121 aurora_caida=12.31 tune=-1 volume=-5.5
+<region> lokey=64 hikey=69 pitch_keycenter=66 lovel=81 hivel=127 offset=859637 end=923779 loop_start=913359 loop_end=923715 loop_crossfade=0.1174 aurora_caida=12.5 tune=-1 volume=-2.4
+<region> lokey=70 hikey=75 pitch_keycenter=72 lovel=1 hivel=80 offset=925828 end=985091 loop_start=966898 loop_end=985027 loop_crossfade=0.2056 aurora_caida=11.19 volume=-6.7
+<region> lokey=70 hikey=75 pitch_keycenter=72 lovel=81 hivel=127 offset=987140 end=1046420 loop_start=1032610 loop_end=1046356 loop_crossfade=0.1559 aurora_caida=10.26 tune=1 volume=-1.6
+<region> lokey=76 hikey=81 pitch_keycenter=78 lovel=1 hivel=80 offset=1048469 end=1100994 loop_start=1083424 loop_end=1100930 loop_crossfade=0.1985 aurora_caida=10.88 tune=-2 volume=-5.0
+<region> lokey=76 hikey=81 pitch_keycenter=78 lovel=81 hivel=127 offset=1103043 end=1157682 loop_start=1141116 loop_end=1157618 loop_crossfade=0.1871 aurora_caida=12.12 tune=-1 volume=-2.2
+<region> lokey=82 hikey=85 pitch_keycenter=84 lovel=1 hivel=80 offset=1159731 end=1209875 loop_start=1192266 loop_end=1209811 loop_crossfade=0.187 aurora_caida=15.7 tune=-3 volume=-6.6
+<region> lokey=82 hikey=85 pitch_keycenter=84 lovel=81 hivel=127 offset=1211924 end=1262078 loop_start=1244254 loop_end=1262014 loop_crossfade=0.1828 aurora_caida=20.52 tune=-3 volume=-3.1
+<region> lokey=86 hikey=127 pitch_keycenter=86 lovel=1 hivel=80 offset=1264127 end=1310845 loop_start=1294109 loop_end=1310781 loop_crossfade=0.1709 aurora_caida=13.3 tune=-3 volume=-4.4
+<region> lokey=86 hikey=127 pitch_keycenter=86 lovel=81 hivel=127 offset=1312894 end=1359614 loop_start=1343503 loop_end=1359550 loop_crossfade=0.182 aurora_caida=17.98 tune=6 volume=-4.3

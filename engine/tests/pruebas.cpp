@@ -8,11 +8,11 @@
 #include <thread>
 #include <vector>
 
+#include "../src/Muestra.h"
 #include "auroralab/Analisis.h"
 
 using namespace auroralab;
 
-static constexpr double kPi = 3.14159265358979323846;
 static int fallas = 0;
 #define EXIGIR(c, ...) do { if (!(c)) { ++fallas; std::printf("  FALLA %s:%d %s | ", __FILE__, __LINE__, #c); std::printf(__VA_ARGS__); std::printf("\n"); } } while (0)
 
@@ -447,7 +447,7 @@ static void analisis() {
     float d[20]; dibujar(s, 0, 0, 10, d); EXIGIR(std::fabs(picoDe(s) - .6f) < .001f && picoDe(s, 40000) == 0 && d[0] == 0 && d[1] == 0 && d[8] < -.55f && d[9] > .55f && d[18] == 0, "dibujo %f %f", double(d[8]), double(d[9]));
     const Ficha f = fichaDe(s); EXIGIR(f.canales == 2 && f.cuadros == 48000 && f.frecuencia == 48000, "ficha");
     // De a trozos queda lo mismo que de una vez.
-    { std::vector<float> x(20000); for (size_t i = 0; i < x.size(); ++i) x[i] = float(std::sin(double(i) * .03)); size_t en = 0; const auto leer = [&](float* b, size_t n) { n = std::min({n, size_t(777), 10000 - en}); std::copy_n(&x[en * 2], n * 2, b); en += n; return n; };
+    { std::vector<float> x(20000); for (size_t i = 0; i < x.size(); ++i) x[i] = float(std::sin(double(i) * .03)); size_t en = 0; const auto leer = [&](float* b, size_t n) { n = std::min({n, size_t(777), 10000 - en}); std::copy_n(x.data() + en * 2, n * 2, b); en += n; return n; };
       const Audio p = juntarGrabacion(leer, 2, 44100, 1000000), q = crearGrabacion(x.data(), 10000, 2, 44100); std::array<float, 64> u, w; dibujar(p, 0, 0, 32, u.data()); dibujar(q, 0, 0, 32, w.data()); EXIGIR(fichaDe(p).cuadros == 10000 && fichaDe(p).canales == 2 && u == w, "de a trozos"); en = 0; EXIGIR(fichaDe(juntarGrabacion(leer, 2, 44100, 5000)).cuadros == 5000 && !juntarGrabacion([](float*, size_t) { return size_t(0); }, 1, 44100, 100), "máximo"); }
     // Trozos imposibles.
     for (size_t i : {size_t(0), size_t(5), size_t(47999), size_t(90000)}) for (size_t j : {size_t(0), size_t(1), size_t(6), size_t(200), size_t(90000)}) { notaDe(s, i, j); golpesDe(s, 1, i, j); buscarBucle(s, i, j); picoDe(s, i, j); dibujar(s, i, j, 10, d); }
@@ -550,9 +550,21 @@ static void rendimiento() {
     std::printf("rendimiento: 14 máquinas usan %.1f %% de un núcleo\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count() * 10);
 }
 
+// Una posición apenas antes de una muestra se redondea a la muestra misma: no debe leer más allá de los filtros.
+static void lecturaJusta() {
+    std::puts("lectura de grabaciones en el borde entre muestras");
+    std::vector<float> x(400); for (size_t i = 0; i < x.size(); ++i) x[i] = float(std::sin(double(i) * 0.05));
+    const auto g = Grabacion::crear(x.data(), x.size(), 1, 48000); Lector l; float peor = 0;
+    for (const double paso : {1.0, 1.15, 1.35, 1.6, 1.99}) {
+        l.velocidad(*g, paso);
+        for (int k = 20; k < 380; ++k) for (const double antes : {1e-9, 1e-12}) { float a, b, c; l.leer(*g, k - antes, a, c); l.leer(*g, k, b, c); peor = std::max(peor, std::fabs(a - b)); }
+    }
+    EXIGIR(peor < 1e-4f, "salta %f", double(peor));
+}
+
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // si algo se cae, que se vea hasta dónde llegó
-    afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); hilos(); rendimiento();
+    afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); lecturaJusta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); hilos(); rendimiento();
     std::printf(fallas ? "%d fallas\n" : "todo en orden\n", fallas);
     return fallas ? 1 : 0;
 }

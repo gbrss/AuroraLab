@@ -121,7 +121,8 @@ public:
     void leer(const Grabacion& g, double pos, float& l, float& r) const {
         const auto& n = g.niveles[size_t(nivel_)];
         const double p = pos * escala_; const long k = long(p); const float x = float(p - double(k)) * float(TablasLectura::kFases);
-        const int f = int(x); const float q = x - float(f);
+        // Muy cerca del punto siguiente, la fracción puede redondearse a uno: ahí se usa la última fila entera.
+        const int f = std::min(int(x), TablasLectura::kFases - 1); const float q = x - float(f);
         const float* a = t_->t[size_t(corte_)][size_t(f)].data(); const float* b = t_->t[size_t(corte_)][size_t(f + 1)].data();
         alignas(16) float h[TablasLectura::kPuntos];
         for (int i = 0; i < TablasLectura::kPuntos; ++i) h[i] = a[i] + (b[i] - a[i]) * q;

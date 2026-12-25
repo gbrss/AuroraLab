@@ -79,16 +79,33 @@ def ir(x, y, patron, intentos=4):
     return False
 
 
+def dedo(x, y):
+    """Toca con la pantalla del emulador: para Android 11, "input tap" no es un dedo y el selector de archivos lo ignora."""
+    adb("emu", "event", "mouse", str(x), str(y), "0", "1")
+    time.sleep(0.1)
+    adb("emu", "event", "mouse", str(x), str(y), "0", "0")
+
+
 def elegir(archivo):
     """Toca un archivo en el selector del sistema, probando varios gestos."""
-    aparece = hay(rf'text="{re.escape(archivo)}"', 12)
-    for gesto in ("tap {x} {y}", "swipe {x} {y} {x} {y} 120", "tap {x} {z}", "swipe {x} {z} {x} {z} 120"):
+    texto = rf'text="{re.escape(archivo)}"'
+    aparece = hay(texto, 6)
+    if not aparece:
+        # El selector parte en "Recientes", que tarda en mostrar lo nuevo: se busca en la carpeta de descargas.
+        buscar(r"(?i)show roots|mostrar (las )?raíces", 4)
+        buscar(r"^\s*(Downloads|Descargas)\s*$", 4)
+        aparece = hay(texto, 8)
+    for gesto in ("tap {x} {y}", "dedo", "swipe {x} {y} {x} {y} 120", "tap {x} {z}", "swipe {x} {z} {x} {z} 120", "dedo"):
         if al_frente():
             break
-        m = re.search(rf'text="{re.escape(archivo)}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("uiautomator dump /sdcard/v.xml >/dev/null; cat /sdcard/v.xml"))
+        m = re.search(texto + r'[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("uiautomator dump /sdcard/v.xml >/dev/null; cat /sdcard/v.xml"))
         if m:
             a, b, c, d = map(int, m.groups())
-            sh("input " + gesto.format(x=(a + c) // 2, y=(b + d) // 2, z=(b + d) // 2 - 70))
+            x, y = (a + c) // 2, (b + d) // 2
+            if gesto == "dedo":
+                dedo(x, y)
+            else:
+                sh("input " + gesto.format(x=x, y=y, z=y - 70))
         time.sleep(3)
     return aparece
 
@@ -185,11 +202,6 @@ def traer_sonido(archivo, nota):
     revisar("abre el selector para " + archivo, hay("documentsui", 15))
     elegir(archivo)
     time.sleep(3)
-    if android == 30 and not al_frente():
-        print("omitido: importar en Android 11")
-        sh("input keyevent 4")
-        buscar("^\\s*Volver")
-        return
     revisar("reconoce la nota de " + archivo, hay("raíz " + nota, 10))
     foto("5-" + archivo.split(".")[1])
 
@@ -244,14 +256,8 @@ ir(200, 380, "documentsui")
 revisar("aparece al importar", elegir("Neblina.aurora"))
 time.sleep(1)
 foto("8-importado")
-importa = al_frente()
-if android == 30 and not importa:
-    # El selector de este emulador no responde a toques simulados: ahí no se puede comprobar.
-    print("omitido: importar en Android 11")
-    sh("input keyevent 4")
-else:
-    revisar("vuelve a la app", importa)
-    revisar("preset importado", hay("Preset Neblina 2"))
+revisar("vuelve a la app", al_frente())
+revisar("preset importado", hay("Preset Neblina 2"))
 
 # Salir y volver, y muchos toques al azar.
 sh("input keyevent 3")
@@ -292,31 +298,27 @@ revisar("abre el menú de archivos", ir(32, 29, "Importar un archivo"))
 ir(180, 90, "documentsui")
 elegir("prueba.mid")
 time.sleep(1)
-if android == 30 and not al_frente():
-    print("omitido: importar MIDI en Android 11")
-    sh("input keyevent 4")
-else:
-    revisar("importa la canción", hay("24 compases, 0:55"))
-    foto("11-cancion")
-    tocar(-37, 38, 5)
-    foto("12-cancion-sonando")
-    tocar(32, 29, 3)
-    foto("13-uso")
-    tocar(-37, 38)
+revisar("importa la canción", hay("24 compases, 0:55"))
+foto("11-cancion")
+tocar(-37, 38, 5)
+foto("12-cancion-sonando")
+tocar(32, 29, 3)
+foto("13-uso")
+tocar(-37, 38)
 
-    # Sus instrumentos son grabaciones: si alguna no abriera en Android, el archivo saldría en silencio.
-    sh("rm -f /sdcard/Download/*.wav")
-    buscar("Exportar o compartir")
-    hay("Audio para escuchar")
-    tocar(170, 160, 1)
-    buscar("Guardar archivo")
-    revisar("exporta la canción importada", guardar_en_sistema())
-    f = sh("ls /sdcard/Download/*.wav").strip().splitlines()[0]
-    adb("pull", f, "/tmp/importada.wav")
-    d = array.array("h", pathlib.Path("/tmp/importada.wav").read_bytes()[44:44 + 58 * 48000 * 4])
-    por_segundo = [math.sqrt(sum(v * v for v in d[i:i + 96000:7]) / (96000 / 7)) / 32768 for i in range(0, len(d) - 96000, 96000)]
-    revisar("suenan sus instrumentos", len(por_segundo) > 50 and min(por_segundo[2:50]) > .01 and max(por_segundo) < .5, " ".join(f"{v:.3f}" for v in por_segundo[::6]))
-    buscar("^\\s*Volver")
+# Sus instrumentos son grabaciones: si alguna no abriera en Android, el archivo saldría en silencio.
+sh("rm -f /sdcard/Download/*.wav")
+buscar("Exportar o compartir")
+hay("Audio para escuchar")
+tocar(170, 160, 1)
+buscar("Guardar archivo")
+revisar("exporta la canción importada", guardar_en_sistema())
+f = sh("ls /sdcard/Download/*.wav").strip().splitlines()[0]
+adb("pull", f, "/tmp/importada.wav")
+d = array.array("h", pathlib.Path("/tmp/importada.wav").read_bytes()[44:44 + 58 * 48000 * 4])
+por_segundo = [math.sqrt(sum(v * v for v in d[i:i + 96000:7]) / (96000 / 7)) / 32768 for i in range(0, len(d) - 96000, 96000)]
+revisar("suenan sus instrumentos", len(por_segundo) > 50 and min(por_segundo[2:50]) > .01 and max(por_segundo) < .5, " ".join(f"{v:.3f}" for v in por_segundo[::6]))
+buscar("^\\s*Volver")
 
 print(sh(f"monkey -p {APP} --throttle 40 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 -s 7 1500")[-400:])
 time.sleep(2)

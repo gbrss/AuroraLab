@@ -21,4 +21,17 @@ jobs:
       - run: ctest --test-dir build -C Release --output-on-failure
       - name: Con la pila de un hilo de Windows o de Android
         if: runner.os == 'Linux'
-        run: ulimit -s 1024 && ./build/pruebas
+        run: ulimit -s 1024 && ./build/pruebas > /dev/null
+      - name: Con revisión de memoria y de límites
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S engine -B revision -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined -D_GLIBCXX_ASSERTIONS"
+          cmake --build revision --target pruebas
+          ./revision/pruebas > /dev/null
+      - name: Con revisión de hilos
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S engine -B hilos -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_FLAGS="-fsanitize=thread"
+          cmake --build hilos --target pruebas
+          sudo sysctl -w vm.mmap_rnd_bits=28 > /dev/null
+          ./hilos/pruebas > /dev/null
