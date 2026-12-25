@@ -8,7 +8,7 @@
 #include <thread>
 #include <vector>
 
-#include "auroralab/Engine.h"
+#include "auroralab/Analisis.h"
 
 using namespace auroralab;
 
@@ -153,7 +153,8 @@ static void hilos() {
     std::thread a([&] { std::vector<float> b(384); while (!fin) m.render(b.data(), 192); });
     std::thread c([&] { while (!fin) { const uint8_t d[] = {0x90, 60, 100, 60, 0, 0xB0, 1, 64}; m.midi(d, 8); std::this_thread::yield(); } });
     Patron p; for (int i = 0; i < 100; ++i) p.notas.push_back({float(i % 16), 1, 40 + i % 30, .8f});
-    for (int i = 0; i < 20000; ++i) { if (i % 50 == 0) m.ponerTipo(i / 50 % 14, Tipo(i / 50 % int(Tipo::Total))); m.ponerPatron(i % 14, p); m.ponerParam(i % 14, i % kParams, float(i % 100) / 100); Evento e; while (m.leerEvento(e)) {} float o[256]; m.onda(o, 256); if (i % 64 == 0) std::this_thread::sleep_for(std::chrono::microseconds(200)); }
+    std::vector<float> onda(3000); for (size_t i = 0; i < onda.size(); ++i) onda[i] = float(std::sin(double(i) * .1));
+    for (int i = 0; i < 20000; ++i) { if (i % 50 == 0) { m.ponerTipo(i / 50 % 14, Tipo(i / 50 % int(Tipo::Total))); Zona z; z.grabacion = crearGrabacion(onda.data(), onda.size() - size_t(i % 200), 1, 44100); z.bucle = i / 50 % 3; m.ponerZonas(i / 50 % 14, {z, z}); } m.ponerPatron(i % 14, p); m.ponerParam(i % 14, i % kParams, float(i % 100) / 100); Evento e; while (m.leerEvento(e)) {} float o[256]; m.onda(o, 256); if (i % 64 == 0) std::this_thread::sleep_for(std::chrono::microseconds(200)); }
     fin = true; a.join(); c.join();
 }
 
@@ -278,12 +279,29 @@ static double desviacion(const std::vector<float>& x, double fs, double f0, size
     return fm;
 }
 
+// Lo más agudo del sonido, donde se nota un clic: la cuarta diferencia entre muestras.
+static float filo(const std::vector<float>& x, size_t a, size_t b) {
+    float p = 0; for (size_t i = std::max<size_t>(a, 4); i < std::min(b, x.size()); ++i) p = std::max(p, std::fabs(x[i] - 4 * x[i - 1] + 6 * x[i - 2] - 4 * x[i - 3] + x[i - 4]));
+    return p;
+}
+// Una grabación inventada: un seno, o lo que se pida.
+template <typename Fn> static Audio grabar(double seg, double fs, int canales, Fn fn) {
+    std::vector<float> x; for (int i = 0; i < int(seg * fs); ++i) for (int c = 0; c < canales; ++c) x.push_back(float(fn(i / fs, c)));
+    return crearGrabacion(x.data(), x.size() / size_t(canales), canales, fs);
+}
+static Audio seno(double f, double seg = 1, double fs = 44100, double amp = .5) { return grabar(seg, fs, 1, [=](double t, int) { return amp * std::sin(2 * kPi * f * t); }); }
+// Elige la máquina. A Cinta, que parte vacía, le pone un la de 440 Hz con bucle.
+static void poner(Motor& m, int pista, Tipo t) {
+    m.ponerTipo(pista, t); if (t != Tipo::Cinta) return;
+    Zona z; z.grabacion = seno(440); z.raiz = 69; z.bucle = 1; z.bucleA = 4410; z.bucleB = 39690; m.ponerZonas(pista, {z});
+}
+
 static void nuevas() {
     std::puts("máquinas nuevas");
-    static const char* n[] = {"", "Ácida", "Pulso", "Prisma", "Velo", "Cobre", "Giro", "Fibra", "Marea", "Píxel"};
+    static const char* n[] = {"", "Ácida", "Pulso", "Prisma", "Velo", "Cobre", "Giro", "Fibra", "Marea", "Píxel", "Cinta"};
     for (int t = int(Tipo::Cobre); t < int(Tipo::Total); ++t) {
         for (double fs : {44100.0, 48000.0, 96000.0}) for (int nota : {33, 45, 57, 69, 81}) {
-            Motor m; m.prepararSalida(fs); m.ponerTipo(0, Tipo(t));
+            Motor m; m.prepararSalida(fs); poner(m, 0, Tipo(t));
             const auto pon = [&](int p, float v) { m.ponerParam(0, p, v); };
             // Cada una en su sonido más simple, para medir la nota.
             if (t == int(Tipo::Cobre)) { pon(int(Cobre::Conexion), 1); for (int i = 1; i < 4; ++i) pon(i * 4 + 1, 0); pon(int(Cobre::Vaiven), 0); pon(3, 1); }
@@ -293,7 +311,7 @@ static void nuevas() {
             m.notaOn(0, nota, .8f); auto x = sacar(m, fs, 1.4); const double f0 = 440 * std::pow(2, (nota - 69) / 12.0), c = desviacion(x, fs, f0, size_t(fs * .3), size_t(fs));
             EXIGIR(std::fabs(c) <= 3, "%s nota %d a %.0f Hz: %.1f cents", n[t], nota, fs, c);
         }
-        Motor m; m.ponerTipo(0, Tipo(t)); for (int k : {60, 63, 67}) m.notaOn(0, k, .8f);
+        Motor m; poner(m, 0, Tipo(t)); for (int k : {60, 63, 67}) m.notaOn(0, k, .8f);
         auto x = sacar(m, 48000, 2); for (int k : {60, 63, 67}) EXIGIR(energia(x, 48000, 440 * std::pow(2, (k - 69) / 12.0), 2400, 24000) > .003, "%s: falta la nota %d", n[t], k);
         double rms = 0; for (size_t i = 4800; i < 28800; ++i) rms += double(x[i]) * double(x[i]); rms = std::sqrt(rms / 24000);
         std::printf("  %s: acorde con pico %.2f y nivel %.1f dB", n[t], double(pico(x)), 20 * std::log10(rms)); EXIGIR(pico(x) > .1f && pico(x) < .95f, "%s: pico %f", n[t], double(pico(x)));
@@ -308,6 +326,96 @@ static void nuevas() {
     EXIGIR(cola(.8f, 0) > cola(.3f, 0) * 5, "duración"); EXIGIR(cola(.3f, .8f) > .03f && cola(.3f, .8f) < .9f, "arco: %f", double(cola(.3f, .8f)));
     // El parlante gira: con fondo, el volumen sube y baja.
     Motor g; g.ponerTipo(0, Tipo::Giro); g.ponerParam(0, int(Giro::Velocidad), 1); g.ponerParam(0, int(Giro::Fondo), 1); g.notaOn(0, 69, .8f); sacar(g, 48000, 6); auto x = sacar(g, 48000, 1); float a = 9, b = 0; for (size_t i = 0; i + 480 < x.size(); i += 480) { const float p = pico(x, i, i + 480); a = std::min(a, p); b = std::max(b, p); } EXIGIR(b > a * 1.25f, "no gira: %f %f", double(a), double(b));
+}
+
+static void cinta() {
+    std::puts("Cinta");
+    const auto una = [](Audio a, int raiz = 69) { Zona z; z.grabacion = std::move(a); z.raiz = raiz; return z; };
+    const auto arma = [](Motor& m, double fs, std::vector<Zona> z) { m.prepararSalida(fs); m.ponerTipo(0, Tipo::Cinta); m.ponerZonas(0, z); };
+    // Afinación e igual volumen en dos octavas hacia cada lado, y nada ajeno.
+    for (double fs : {44100.0, 48000.0, 96000.0}) {
+        float antes = 0;
+        for (int n : {45, 57, 69, 76, 81, 93}) {
+            Motor m; arma(m, fs, {una(seno(440, 6))}); m.notaOn(0, n, .8f); const auto x = sacar(m, fs, 1.4); const double f0 = 440 * std::pow(2, (n - 69) / 12.0), c = desviacion(x, fs, f0, size_t(fs * .2), size_t(fs)), e = energia(x, fs, f0, size_t(fs * .2), size_t(fs));
+            EXIGIR(std::fabs(c) <= .5, "nota %d a %.0f Hz: %.1f cents", n, fs, c); const float p = pico(x, size_t(fs * .2)); if (antes > 0) EXIGIR(std::fabs(p / antes - 1) < .02f, "nota %d: volumen %f de %f", n, double(p), double(antes)); antes = p;
+            double peor = 0; for (double f = 133; f < 20000; f += 97) if (std::fabs(f - f0) > 60) peor = std::max(peor, energia(x, fs, f, size_t(fs * .2), size_t(fs * .5))); EXIGIR(peor < e * 4e-4, "nota %d a %.0f Hz: ajeno a %.1f dB", n, fs, 20 * std::log10(peor / e));
+        }
+    }
+    // Un tono muy agudo llevado más arriba de lo que cabe no debe volver convertido en otra nota.
+    { Motor m; Zona z = una(seno(9000, 3)); arma(m, 48000, {z}); m.notaOn(0, 69 + 12, .8f); const auto a = sacar(m, 48000, .5); Motor o; arma(o, 48000, {z}); o.notaOn(0, 69 + 24, .8f); const auto b = sacar(o, 48000, .5); EXIGIR(pico(a, 4800, 20000) > .05f && pico(b, 4800, 20000) < pico(a, 4800, 20000) * .002f, "agudo %f y %f", double(pico(a, 4800, 20000)), double(pico(b, 4800, 20000))); }
+    // Bucles: sigue sonando todo lo que haga falta y la unión no se oye, ni siquiera cuando las puntas no calzan.
+    for (int tipo : {1, 2}) for (bool calza : {true, false}) {
+        Motor m; Zona z = una(seno(440, 1)); z.bucle = tipo; z.bucleA = 8820; z.bucleB = calza ? 8820 + 22050 : 8820 + 22091; z.cruce = calza ? 0.f : .05f; if (tipo == 2 && !calza) continue; arma(m, 48000, {z});
+        m.notaOn(0, 69, .8f); const auto x = sacar(m, 48000, 8); const float limpio = filo(x, 2400, 7000), unido = filo(x, 9000, x.size());
+        EXIGIR(pico(x, 47 * 8000) > .05f, "bucle %d no sigue", tipo); EXIGIR(unido < limpio * (tipo == 2 ? 80 : 2.5f) + 1e-4f, "bucle %d (%d): %f de %f", tipo, calza, double(unido), double(limpio));
+        m.notaOff(0, 69); sacar(m, 48000, 3); EXIGIR(pico(sacar(m, 48000, .1)) < 1e-5f, "bucle %d queda sonando", tipo);
+    }
+    // Cada tecla y cada fuerza toca lo suyo. Fuera de las zonas, nada.
+    {
+        Zona a = una(seno(300, 2), 40), b = una(seno(700, 2), 60), c = una(seno(1500, 2), 60); a.desde = 36; a.hasta = 47; b.desde = 48; b.hasta = 72; b.fuerte = 90; c.desde = 48; c.hasta = 72; c.suave = 91;
+        const auto suena = [&](int n, float f, double hz) { Motor m; arma(m, 48000, {a, b, c}); m.notaOn(0, n, f); return energia(sacar(m, 48000, .6), 48000, hz, 4800, 20000); };
+        EXIGIR(suena(40, .8f, 300) > .02 && suena(40, .8f, 700) < 1e-5 && suena(60, .5f, 700) > .02 && suena(60, .5f, 1500) < 1e-5 && suena(60, 1, 1500) > .02 && suena(60, 1, 700) < 1e-5 && suena(80, .8f, 700) < 1e-6, "zonas mal repartidas");
+    }
+    // Completa: aunque se suelte la tecla, termina. Una voz: la nueva corta a la anterior.
+    { Motor m; arma(m, 48000, {una(seno(440, 1))}); m.ponerParam(0, int(Cinta::Modo), .5f); m.notaOn(0, 69, .8f); sacar(m, 48000, .05); m.notaOff(0, 69); EXIGIR(pico(sacar(m, 48000, .8), 24000) > .05f, "completa se corta"); EXIGIR(pico(sacar(m, 48000, .3), 9600) < 1e-6f, "completa no termina"); }
+    { Motor m; arma(m, 48000, {una(seno(440, 3))}); m.ponerParam(0, int(Cinta::Modo), 1); m.notaOn(0, 57, .8f); sacar(m, 48000, .1); m.notaOn(0, 69, .8f); const auto x = sacar(m, 48000, 1); EXIGIR(energia(x, 48000, 440, 4800, 24000) > .02 && energia(x, 48000, 220, 4800, 24000) < 1e-4, "una voz"); }
+    // Al revés y recortada: lo que estaba al final suena primero.
+    { Motor m; Zona z = una(grabar(1, 48000, 1, [](double t, int) { return t < .5 ? .5 * std::sin(2 * kPi * 500 * t) : .5 * std::sin(2 * kPi * 1200 * t); })); z.alReves = true; arma(m, 48000, {z}); m.notaOn(0, 69, .8f); const auto x = sacar(m, 48000, 1); EXIGIR(energia(x, 48000, 1200, 2400, 16000) > .02 && energia(x, 48000, 500, 2400, 16000) < 1e-3 && energia(x, 48000, 500, 28000, 16000) > .02, "al revés");
+      Motor o; z.alReves = false; z.inicio = 24000; arma(o, 48000, {z}); o.notaOn(0, 69, .8f); const auto y = sacar(o, 48000, 1); EXIGIR(energia(y, 48000, 1200, 1000, 16000) > .02 && pico(y, 24200) < 1e-6f, "recorte"); }
+    // En estéreo cada lado queda en su lugar, y la anchura en cero los junta.
+    { const Audio e = grabar(2, 44100, 2, [](double t, int c) { return .5 * std::sin(2 * kPi * (c ? 900 : 300) * t); }); const auto lados = [&](float ancho) { Motor m; arma(m, 48000, {una(e)}); m.ponerParam(0, int(Cinta::Anchura), ancho); m.notaOn(0, 69, .8f); const auto s = estereo(m, 48000, 1); std::vector<float> l, r; for (size_t i = 0; i < s.size(); i += 2) { l.push_back(s[i]); r.push_back(s[i + 1]); } return std::array{energia(l, 48000, 300, 9600, 24000), energia(l, 48000, 900, 9600, 24000), energia(r, 48000, 300, 9600, 24000)}; };
+      const auto a = lados(.5f), b = lados(0); EXIGIR(a[0] > .02 && a[1] < a[0] * .001 && a[2] < a[0] * .001 && std::fabs(b[0] / b[2] - 1) < .01 && b[1] > .01, "estéreo"); }
+    // Cambiar las grabaciones mientras suenan, sin parar, no deja nada colgando.
+    { Motor m; arma(m, 48000, {una(seno(440, 1))}); const Audio g = seno(440, 1); for (int i = 0; i < 400; ++i) { Zona z = una(i % 7 == 0 ? seno(200 + i, .2) : g); z.bucle = i & 1; z.bucleA = 100 + i * 20; z.bucleB = 30000; m.ponerZonas(0, i % 11 == 5 ? std::vector<Zona>{} : std::vector<Zona>(size_t(1 + i % 5), z)); if (i % 3 == 0) m.notaOn(0, 50 + i % 40, .8f); if (i % 5 == 0) sacar(m, 48000, .004); } m.silencio(); sacar(m, 48000, 3); EXIGIR(pico(sacar(m, 48000, .1)) < 1e-5f, "queda sonando"); }
+    // Repetir la tecla alterna las grabaciones, y las de un mismo grupo se cortan entre sí.
+    { Motor m; Zona a = una(seno(300, 1)), b = una(seno(700, 1)); a.vueltas = b.vueltas = 2; b.vuelta = 1; arma(m, 48000, {a, b}); for (int i = 0; i < 4; ++i) { m.notaOn(0, 69, .8f); const auto x = sacar(m, 48000, .3); EXIGIR(energia(x, 48000, i % 2 ? 700 : 300, 2400, 9600) > .02 && energia(x, 48000, i % 2 ? 300 : 700, 2400, 9600) < 1e-4, "vuelta %d", i); }
+      Motor o; Zona c = una(seno(300, 2), 40), d = una(seno(700, 2), 41); c.desde = c.hasta = 40; d.desde = d.hasta = 41; c.grupo = d.grupo = 1; arma(o, 48000, {c, c, d}); o.notaOn(0, 40, .8f); EXIGIR(pico(sacar(o, 48000, .2), 4800) > .1f, "grupo: capas"); o.notaOn(0, 41, .8f); const auto y = sacar(o, 48000, .4); EXIGIR(energia(y, 48000, 700, 2400, 9600) > .02 && energia(y, 48000, 300, 2400, 9600) < 1e-4, "grupo: no corta"); }
+    // Un golpe conserva su pegada: suena desde la primera muestra.
+    { Motor m; arma(m, 44100, {una(grabar(.2, 44100, 1, [](double t, int) { return .8 * std::exp(-t * 60) * std::cos(2 * kPi * 100 * t); }))}); m.notaOn(0, 69, 1); const auto x = sacar(m, 44100, .1); size_t en = 0; for (size_t i = 0; i < x.size(); ++i) if (std::fabs(x[i]) > std::fabs(x[en])) en = i; EXIGIR(en < 130, "la pegada llega %zu muestras tarde", en); }
+    // Los tres filtros dejan pasar lo suyo, y abrirlos o cerrarlos con la nota puesta no hace clic.
+    { const Audio dos = grabar(3, 44100, 1, [](double t, int) { return .25 * std::sin(2 * kPi * 150 * t) + .25 * std::sin(2 * kPi * 6000 * t); });
+      const auto mide = [&](float tipo, float corte) { Motor m; arma(m, 48000, {una(dos)}); m.ponerParam(0, int(Cinta::Filtro), tipo); m.ponerParam(0, int(Cinta::Corte), corte); m.notaOn(0, 69, .8f); const auto x = sacar(m, 48000, 1); return std::array{energia(x, 48000, 150, 9600, 24000), energia(x, 48000, 6000, 9600, 24000)}; };
+      const auto g = mide(0, .5f), b = mide(.5f, .16f), a = mide(1, .6f); EXIGIR(g[0] > g[1] * 20 && b[0] > b[1] * 8 && a[1] > a[0] * 20, "filtros %f %f %f %f %f %f", g[0], g[1], b[0], b[1], a[0], a[1]);
+      Motor m; arma(m, 48000, {una(seno(440, 4))}); m.notaOn(0, 69, .8f); sacar(m, 48000, .2); const float limpio = filo(sacar(m, 48000, .2), 0, 9000); m.ponerParam(0, int(Cinta::Corte), .9f); const float mueve = filo(sacar(m, 48000, .2), 0, 9000); m.ponerParam(0, int(Cinta::Corte), 1); const float vuelve = filo(sacar(m, 48000, .2), 0, 9000); EXIGIR(mueve < limpio * 12 && vuelve < limpio * 12, "clic del filtro: %f %f de %f", double(mueve), double(vuelve), double(limpio)); }
+    // El vaivén llega a la altura, al filtro o al volumen.
+    { const auto varia = [&](float destino, bool ruido) { Motor m; arma(m, 48000, {una(ruido ? grabar(4, 44100, 1, [a = uint32_t(7)](double, int) mutable { a = a * 1664525u + 1013904223u; return .3 * double(int32_t(a)) * 4.66e-10; }) : seno(440, 4))}); m.ponerParam(0, int(Cinta::VaivenDestino), destino); m.ponerParam(0, int(Cinta::VaivenFondo), 1); m.ponerParam(0, int(Cinta::VaivenRitmo), .6f); m.ponerParam(0, int(Cinta::Corte), .7f); m.notaOn(0, 69, .8f); sacar(m, 48000, .2); const auto x = sacar(m, 48000, 2); double a = 1e9, b = 0; for (size_t i = 0; i + 1920 < x.size(); i += 1920) { double e = 0; for (size_t k = 0; k < 1920; ++k) e += double(x[i + k]) * double(x[i + k]); a = std::min(a, e); b = std::max(b, e); } return b / a; }; EXIGIR(varia(1, false) > 8 && varia(0, false) < 1.3 && varia(.5f, true) > 2, "vaivén: %f %f %f", varia(1, false), varia(0, false), varia(.5f, true)); }
+    // Mover un punto de una zona no rehace las demás.
+    { Motor m; std::vector<Zona> z; for (int i = 0; i < 24; ++i) { Zona q = una(seno(200 + i, 4)); q.desde = q.hasta = 40 + i; q.raiz = 40 + i; q.bucle = 1; q.bucleA = 20000; q.bucleB = 160000; q.cruce = .1f; z.push_back(q); } m.ponerTipo(0, Tipo::Cinta); const auto mide = [&] { const auto t0 = std::chrono::steady_clock::now(); m.ponerZonas(0, z); return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); }; const double todas = mide(); z[3].bucleA += 100; const double una1 = mide(), nada = mide(); std::printf("  preparar 24 zonas: %.0f ms; mover una: %.1f ms; ninguna: %.2f ms\n", todas, una1, nada); EXIGIR(una1 < todas / 4 && nada < todas / 20, "rehace de más"); }
+    // Una vez preparada, la grabación original se puede soltar: lo recortado suena igual.
+    { Motor m; Zona z = una(seno(440, 1)); z.inicio = 100; std::weak_ptr<const Grabacion> w = z.grabacion; arma(m, 48000, {z}); z.grabacion.reset(); EXIGIR(w.expired(), "retiene la original"); m.notaOn(0, 69, .8f); EXIGIR(energia(sacar(m, 48000, .5), 48000, 440, 4800, 14400) > .02, "no suena sin la original"); }
+    // Datos imposibles no rompen nada.
+    { Motor m; Zona z; z.desde = 90; z.hasta = -5; z.raiz = 900; z.afinar = NAN; z.volumen = INFINITY; z.inicio = -5; z.fin = 1; z.bucle = 1; z.bucleA = 99999; z.bucleB = 3; m.ponerTipo(0, Tipo::Cinta); m.ponerZonas(0, {z}); z.grabacion = seno(440, .001); for (int k = 0; k < 60; ++k) { z.inicio = k * 7 - 50; z.fin = k * 3; z.bucleB = k; z.bucleA = -k; z.cruce = float(k); z.alReves = k & 1; z.desde = 0; z.hasta = 127; m.ponerZonas(0, {z}); m.notaOn(0, k, 1); sacar(m, 48000, .01); } m.ponerZonas(-1, {}); m.ponerZonas(3, {z}); EXIGIR(crearGrabacion(nullptr, 5, 1, 44100) == nullptr, "grabación vacía"); }
+}
+
+static void analisis() {
+    std::puts("análisis de grabaciones");
+    // La nota de un sonido con armónicos, a varias frecuencias de muestreo, y con su afinación exacta.
+    double peor = 0;
+    for (double fs : {22050.0, 44100.0, 48000.0, 96000.0}) for (int n = 21; n <= 105; n += 3) {
+        const double real = n + (n % 4 - 1.5) * .15, f0 = 440 * std::pow(2, (real - 69) / 12);
+        const Audio a = grabar(1.2, fs, 1 + n % 2, [=](double t, int) { double y = 0; for (int k = 1; k <= 12 && k * f0 < fs * .45; ++k) y += std::sin(2 * kPi * k * f0 * t + k) / k * (k % 2 ? 1 : .6); return .3 * y * std::exp(-t * 1.5); });
+        const float r = notaDe(a); peor = std::max(peor, std::fabs(double(r) - real)); EXIGIR(std::fabs(double(r) - real) < .06, "nota %.2f a %.0f Hz: dice %.2f", real, fs, double(r));
+    }
+    std::printf("  la nota se equivoca hasta en %.1f cents\n", peor * 100);
+    uint32_t az = 5; const auto ruido = [&] { az = az * 1664525u + 1013904223u; return double(int32_t(az)) * 4.66e-10; };
+    EXIGIR(notaDe(grabar(1, 44100, 1, [&](double, int) { return .4 * ruido(); })) < 0 && notaDe(grabar(1, 44100, 1, [](double, int) { return 0.; })) < 0 && notaDe(nullptr) < 0, "encuentra nota en el ruido");
+    // Golpes: ni uno más ni uno menos, y cada uno en su lugar.
+    const double en[] = {.1, .35, .6, .74, 1.1, 1.6, 1.75, 2.2}; double seg = 0;
+    const Audio g = grabar(3, 44100, 2, [&](double t, int) { double y = .02 * std::sin(2 * kPi * 80 * t); int k = 0; for (double q : en) { if (t >= q) y += (k % 2 ? ruido() * std::exp(-(t - q) * 40) * .5 : std::sin(2 * kPi * 120 * (t - q)) * std::exp(-(t - q) * 15) * .7); ++k; } return y; });
+    const auto o = golpesDe(g, .5f); EXIGIR(o.size() == 8, "encontró %zu golpes de 8", o.size()); for (size_t i = 0; i < std::min<size_t>(8, o.size()); ++i) { seg = std::max(seg, std::fabs(double(o[i]) / 44100 - en[i])); EXIGIR(std::fabs(double(o[i]) / 44100 - en[i]) < .004, "golpe %zu en %.4f y no en %.4f", i, double(o[i]) / 44100, en[i]); }
+    EXIGIR(golpesDe(seno(440, 2)).size() <= 1, "un tono parejo tiene golpes"); std::printf("  los golpes se equivocan hasta en %.1f ms\n", seg * 1000);
+    // Bucle de un tono con vibrato y un ataque distinto: la unión no se debe oír.
+    const Audio v = grabar(4, 44100, 1, [&](double t, int) { double y = 0; for (int k = 1; k <= 8; ++k) y += std::sin(k * (2 * kPi * 220 * t + .35 * std::sin(2 * kPi * 5.3 * t))) / k; return .25 * y * std::min(1., t * 8) * (t > 3.7 ? (4 - t) / .3 : 1) + (t < .08 ? ruido() * .2 : 0); });
+    const Vuelta b = buscarBucle(v); EXIGIR(b.b > b.a + 17640 && b.parecido > .95f && b.a > 8000 && b.b < 44100 * 38 / 10, "bucle de %zu a %zu, parecido %.3f", b.a, b.b, double(b.parecido));
+    Zona z; z.grabacion = v; z.raiz = 57; z.bucle = 1; z.bucleA = int64_t(b.a); z.bucleB = int64_t(b.b); z.cruce = b.cruce; Motor m; m.prepararSalida(44100); m.ponerTipo(0, Tipo::Cinta); m.ponerZonas(0, {z}); m.notaOn(0, 57, .8f); sacar(m, 44100, .5); const auto y = sacar(m, 44100, 12);
+    const float limpio = filo(y, 0, 20000), todo = filo(y, 20000, y.size()); EXIGIR(todo < limpio * 1.6f, "la unión se oye: %f de %f", double(todo), double(limpio)); std::printf("  bucle de %.2f s, parecido %.3f\n", double(b.b - b.a) / 44100, double(b.parecido));
+    EXIGIR(buscarBucle(grabar(.03, 44100, 1, [](double, int) { return .5; })).b == 0 && buscarBucle(nullptr).b == 0, "bucle en algo muy corto");
+    // Silencios, volumen y dibujo.
+    const Audio s = grabar(1, 48000, 2, [](double t, int c) { return t > .2 && t < .7 ? (c ? -.6 : .3) * std::cos(2 * kPi * 500 * t) : 0; }); const Tramo t = sinSilencio(s); EXIGIR(std::fabs(double(t.desde) - 9600) < 100 && std::fabs(double(t.hasta) - 33600) < 600, "silencios: %zu a %zu", t.desde, t.hasta);
+    float d[20]; dibujar(s, 0, 0, 10, d); EXIGIR(std::fabs(picoDe(s) - .6f) < .001f && picoDe(s, 40000) == 0 && d[0] == 0 && d[1] == 0 && d[8] < -.55f && d[9] > .55f && d[18] == 0, "dibujo %f %f", double(d[8]), double(d[9]));
+    const Ficha f = fichaDe(s); EXIGIR(f.canales == 2 && f.cuadros == 48000 && f.frecuencia == 48000, "ficha");
+    // Trozos imposibles.
+    for (size_t i : {size_t(0), size_t(5), size_t(47999), size_t(90000)}) for (size_t j : {size_t(0), size_t(1), size_t(6), size_t(200), size_t(90000)}) { notaDe(s, i, j); golpesDe(s, 1, i, j); buscarBucle(s, i, j); picoDe(s, i, j); dibujar(s, i, j, 10, d); }
 }
 
 static void formulas() {
@@ -326,11 +434,6 @@ static void formulas() {
     m.ponerTipo(1, Tipo::Prisma); m.ponerFormulas(1, "t", "t"); m.ponerFormulas(99, "t", "t"); sacar(m, 48000, .01);
 }
 
-// Lo más agudo del sonido, donde se nota un clic: la cuarta diferencia entre muestras.
-static float filo(const std::vector<float>& x, size_t a, size_t b) {
-    float p = 0; for (size_t i = std::max<size_t>(a, 4); i < std::min(b, x.size()); ++i) p = std::max(p, std::fabs(x[i] - 4 * x[i - 1] + 6 * x[i - 2] - 4 * x[i - 3] + x[i - 4]));
-    return p;
-}
 static void limpieza() {
     std::puts("limpieza");
     const double fs = 48000;
@@ -360,7 +463,7 @@ static void limpieza() {
     // Sin corriente continua, y con los dos lados parejos.
     for (int t = 1; t < int(Tipo::Total); ++t) {
         if (Tipo(t) == Tipo::Pulso) continue;
-        Motor m; m.ponerTipo(0, Tipo(t)); for (int n : {48, 55, 64}) m.notaOn(0, n, .9f); estereo(m, fs, .2); const auto s = estereo(m, fs, 1.5); double l = 0, r = 0, el = 0, er = 0;
+        Motor m; poner(m, 0, Tipo(t)); for (int n : {48, 55, 64}) m.notaOn(0, n, .9f); estereo(m, fs, .2); const auto s = estereo(m, fs, 1.5); double l = 0, r = 0, el = 0, er = 0;
         for (size_t i = 0; i < s.size(); i += 2) { l += s[i]; r += s[i + 1]; el += s[i] * s[i]; er += s[i + 1] * s[i + 1]; }
         const double k = double(s.size() / 2), vl = std::sqrt(el / k), vr = std::sqrt(er / k); EXIGIR(std::fabs(l / k) < vl * .03 && std::fabs(r / k) < vr * .03, "máquina %d: continua %f %f de %f", t, l / k, r / k, vl);
         EXIGIR(std::fabs(20 * std::log10(vl / vr)) < 2, "máquina %d: %.1f dB entre lados", t, 20 * std::log10(vl / vr));
@@ -413,7 +516,7 @@ static void rendimiento() {
 }
 
 int main() {
-    afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); grabacion(); pulso(); prisma(); velo(); nuevas(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); hilos(); rendimiento();
+    afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); hilos(); rendimiento();
     std::printf(fallas ? "%d fallas\n" : "todo en orden\n", fallas);
     return fallas ? 1 : 0;
 }

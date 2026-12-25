@@ -18,7 +18,7 @@ constexpr double kPi = 3.14159265358979323846;
 // Lo que una máquina necesita además de sus perillas: fórmulas, muestras, conexiones.
 // Se arma fuera del hilo de audio y se entrega ya listo.
 struct Recurso {
-    enum Clase { kFormulas };
+    enum Clase { kFormulas, kZonas };
     const Clase clase;
     explicit Recurso(Clase c) : clase(c) {}
     virtual ~Recurso() = default;

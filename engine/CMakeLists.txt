@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 project(auroralab_motor LANGUAGES CXX)
 
-add_library(auroralab_motor STATIC src/Engine.cpp)
+add_library(auroralab_motor STATIC src/Engine.cpp src/Analisis.cpp)
 target_include_directories(auroralab_motor PUBLIC include)
 target_compile_features(auroralab_motor PUBLIC cxx_std_17)
 set_target_properties(auroralab_motor PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)

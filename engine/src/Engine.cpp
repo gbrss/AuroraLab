@@ -10,6 +10,7 @@
 #include <xmmintrin.h>
 #endif
 
+#include "Cinta.h"
 #include "Cobre.h"
 #include "Efectos.h"
 #include "Fibra.h"
@@ -33,6 +34,7 @@ constexpr float kGiro0[] = {0.9f, 0.7f, 1, 0.55f, 0, 0, 0, 0, 0.35f, 0.45f, 0.35
 constexpr float kFibra0[] = {0.55f, 0.6f, 0.7f, 0.72f, 0.1f, 0.4f, 0, 0.2f, 0.25f, 0, 0.5f, 0.75f};
 constexpr float kMarea0[] = {0.45f, 0.7f, 0.75f, 0.25f, 0, 0.62f, 0.15f, 0.25f, 0.03f, 0.5f, 0.75f, 0.35f, 0.3f, 0, 0, 0.75f};
 constexpr float kPixel0[] = {0.5f, 0.25f, 0.5f, 0, 1, 1, 0.5f, 0.3f, 0, 0.6f, 0, 0.4f, 0.7f, 0.15f, 0.75f};
+constexpr float kCinta0[] = {0.5f, 0.5f, 0, 0, 0, 1, 0, 0, 0, 0.5f, 1, 0.3f, 0.5f, 0, 0, 0.7f, 0.5f, 0, 0.75f};
 constexpr float kMaster0[] = {4 / 7.f, 0.4f, 0.4f, 0.7f, 0.45f, 0.15f, 0.4f, 0.7f, 0.8f};
 constexpr int kMaxSonando = 64;
 constexpr int kTramo = 64;
@@ -78,6 +80,7 @@ float valorInicial(Tipo t, int p) {
     if (t == Tipo::Fibra && p < int(Fibra::Total)) return kFibra0[p];
     if (t == Tipo::Marea && p < int(Marea::Total)) return kMarea0[p];
     if (t == Tipo::Pixel && p < int(Pixel::Total)) return kPixel0[p];
+    if (t == Tipo::Cinta && p < int(Cinta::Total)) return kCinta0[p];
     if (t == Tipo::Pulso && p < 32) return p % 4 == int(Pulso::Nivel) ? 0.75f : 0.5f;
     return 0;
 }
@@ -95,6 +98,7 @@ static Maquina* crear(Tipo t, double fs) {
         case Tipo::Fibra: m = new CuerdasFibra(); break;
         case Tipo::Marea: m = new SinteMarea(); break;
         case Tipo::Pixel: m = new SintePixel(); break;
+        case Tipo::Cinta: m = new MaquinaCinta(); break;
         default: return nullptr;
     }
     m->preparar(fs);
@@ -210,7 +214,12 @@ static bool pistaValida(int p) { return p >= 0 && p < kMaxPistas; }
 
 static bool paramValido(int pista, int param) { return param >= 0 && ((pistaValida(pista) && param < kParams) || (pista == kMaster && param < int(Master::Total))); }
 
-void Motor::ponerTipo(int pista, Tipo t) { if (pistaValida(pista) && int(t) >= 0 && t < Tipo::Total) { Orden o{Op::Tipo, pista, int(t)}; o.m = crear(t, fs_); enviar(o); } }
+void Motor::ponerTipo(int pista, Tipo t) {
+    if (!pistaValida(pista) || int(t) < 0 || t >= Tipo::Total) return;
+    { std::lock_guard<std::mutex> l(estudio_); preparadas_[size_t(pista)].reset(); }
+    double fs; { std::lock_guard<std::mutex> l(entrada_); fs = fs_; }
+    Orden o{Op::Tipo, pista, int(t)}; o.m = crear(t, fs); enviar(o);
+}
 int Motor::ponerFormulas(int pista, const std::string& una, const std::string& otra) {
     if (!pistaValida(pista)) return 0;
     auto f = std::make_unique<ParFormulas>(); int e = 0;
@@ -218,6 +227,31 @@ int Motor::ponerFormulas(int pista, const std::string& una, const std::string& o
     if (!f->otra.compilar(otra, &e)) return 1000 + e;
     Orden o{Op::Recurso, pista}; o.r = f.release(); enviar(o);
     return -1;
+}
+Audio crearGrabacion(const float* x, size_t n, int canales, double fs) { return Grabacion::crear(x, n, canales, fs); }
+// Lo último que se preparó en cada pista: al mover un punto de una zona, las demás no se rehacen.
+struct Motor::Preparadas { std::vector<Preparada> v; };
+void Motor::ponerZonas(int pista, const std::vector<Zona>& zonas) {
+    if (!pistaValida(pista)) return;
+    double fs; { std::lock_guard<std::mutex> l(entrada_); fs = fs_; }
+    std::lock_guard<std::mutex> l(estudio_);
+    auto r = std::make_unique<ParZonas>();
+    auto listas = std::make_unique<Preparadas>();
+    auto& antes = preparadas_[size_t(pista)];
+    for (const Zona& z : zonas) {
+        ParZonas::Una u; u.desde = std::clamp(z.desde, 0, 127); u.hasta = std::clamp(z.hasta, u.desde, 127); u.suave = std::clamp(z.suave, 0, 127); u.fuerte = std::clamp(z.fuerte, u.suave, 127);
+        u.raiz = double(std::clamp(z.raiz, 0, 127)) - double(std::isfinite(z.afinar) ? std::clamp(z.afinar, -24.f, 24.f) : 0.f);
+        const float v = std::isfinite(z.volumen) ? std::clamp(z.volumen, 0.f, 4.f) : 1.f, l = std::isfinite(z.lado) ? std::clamp(z.lado, -1.f, 1.f) : 0.f;
+        u.gl = v * std::min(1.f, 1 - l); u.gr = v * std::min(1.f, 1 + l);
+        u.vueltas = std::clamp(z.vueltas, 1, 64); u.vuelta = std::clamp(z.vuelta, 0, u.vueltas - 1); u.grupo = z.grupo;
+        const Receta c = receta(z, double(u.hasta) - u.raiz, fs);
+        const auto busca = [&](const std::vector<Preparada>& x) { for (const auto& p : x) if (p.r == c) { u.t = p.t; return true; } return false; };
+        if (!busca(listas->v)) { if (!antes || !busca(antes->v)) u.t = preparar(c, z.grabacion); listas->v.push_back({c, u.t}); }
+        u.origen = c.numero;
+        r->z.push_back(std::move(u));  // también las vacías, para que cada una conserve su lugar
+    }
+    antes = std::move(listas);
+    Orden o{Op::Recurso, pista}; o.r = r.release(); enviar(o);
 }
 void Motor::ponerParam(int pista, int param, float valor) {
     if (paramValido(pista, param) && std::isfinite(valor)) enviar({Op::Param, pista, param, std::clamp(valor, 0.f, 1.f)});

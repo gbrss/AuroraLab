@@ -22,7 +22,7 @@ constexpr int kMaster = kMaxPistas;  // como pista: eco, espacio y volumen final
 constexpr int kMaxCompases = 999;    // un patrón usa hasta 8; una canción entera, lo que haga falta
 constexpr int kPasosPorCompas = 16;
 
-enum class Tipo : int { Ninguna, Acida, Pulso, Prisma, Velo, Cobre, Giro, Fibra, Marea, Pixel, Total };
+enum class Tipo : int { Ninguna, Acida, Pulso, Prisma, Velo, Cobre, Giro, Fibra, Marea, Pixel, Cinta, Total };
 
 // Cada pista tiene 128 parámetros: los primeros 96 son de su máquina y los
 // siguientes, de su canal en la mezcla. Todos van de 0 a 1.
@@ -65,6 +65,10 @@ enum class Marea : int { Densidad, Mezcla, Anchura, Sub, Ruido, Corte, Resonanci
 
 enum class Pixel : int { A, B, C, Mezcla, Resolucion, Muestreo, Barrido, BarridoTiempo, Arpegio, ArpegioRitmo, Ataque, Caida, Sosten, Soltar, Volumen, Total };
 
+// Cinta: sus grabaciones se entregan aparte, con ponerZonas.
+// Filtro: deja pasar graves, banda o agudos. Destino del vaivén: altura, filtro o volumen. Modo: normal, completa o una voz.
+enum class Cinta : int { Afinar, Fino, Inicio, Deslizar, Filtro, Corte, Resonancia, Envolvente, Ataque, Caida, Sosten, Soltar, VaivenRitmo, VaivenFondo, VaivenDestino, Toque, Anchura, Modo, Volumen, Total };
+
 enum class Canal : int { Volumen = kCanal, Pan, Graves, Medios, Agudos, Eco, Espacio, Mudo, Efecto1, Efecto2 = Efecto1 + kPorEfecto, Total = kParams };
 
 // Cada espacio de efecto usa seis parámetros: tipo (en centésimos), cuatro perillas y encendido.
@@ -102,6 +106,29 @@ struct Patron {
     int compases = 1;
     std::vector<Nota> notas;
     std::vector<Punto> puntos;
+};
+
+// Una grabación en memoria, que pueden compartir muchas teclas. Se crea una vez, fuera del
+// hilo de audio, con muestras intercaladas de -1 a 1.
+class Grabacion;
+using Audio = std::shared_ptr<const Grabacion>;
+Audio crearGrabacion(const float* muestras, size_t cuadros, int canales, double frecuencia);
+
+// Dónde y cómo suena una grabación. Los puntos van en cuadros del original.
+struct Zona {
+    Audio grabacion;
+    int32_t desde = 0, hasta = 127;       // teclas
+    int32_t suave = 0, fuerte = 127;      // fuerza con que se toca
+    int32_t raiz = 60;                    // la tecla en que suena como se grabó
+    float afinar = 0;                     // semitonos, con decimales
+    float volumen = 1, lado = 0;          // lado de -1 a 1
+    int64_t inicio = 0, fin = 0;          // fin 0: hasta el final
+    int32_t bucle = 0;                    // 0 no, 1 sigue, 2 va y vuelve
+    int64_t bucleA = 0, bucleB = 0;
+    float cruce = 0;                      // segundos en que se mezclan las puntas del bucle
+    bool alReves = false;
+    int32_t vuelta = 0, vueltas = 1;      // al repetir la tecla suena una distinta cada vez: esta es la "vuelta" de "vueltas"
+    int32_t grupo = 0;                    // las del mismo grupo se cortan entre sí (0: ninguno)
 };
 
 enum class TipoEvento : int32_t { NotaOn = 1, NotaOff = 2, Control = 3, Aprendido = 4, FinToma = 5, FinCancion = 6 };
@@ -162,6 +189,9 @@ public:
     // Las dos fórmulas de Píxel. Devuelve -1 si se entienden, o el lugar del error
     // (más 1000 si está en la segunda); en ese caso sigue sonando lo anterior.
     int ponerFormulas(int pista, const std::string& una, const std::string& otra);
+    // Las grabaciones de Cinta. Se preparan aquí mismo, así que la primera vez puede tardar. Las
+    // que no cambiaron se reutilizan. Puede llamarse desde cualquier hilo menos el de audio.
+    void ponerZonas(int pista, const std::vector<Zona>& zonas);
     void ponerTempo(float bpm);
     void ponerShuffle(float cantidad, bool semicorcheas);
     void ponerMetronomo(bool activo, float volumen);
@@ -217,6 +247,9 @@ private:
     std::unique_ptr<Salida> salida_;
 
     std::mutex entrada_;  // solo entre productores; el hilo de audio nunca lo toca
+    std::mutex estudio_;  // cuida lo ya preparado de cada pista
+    struct Preparadas;
+    std::array<std::unique_ptr<Preparadas>, kMaxPistas> preparadas_;
     Cola<Orden, 8192> ordenes_;  // abrir una canción de 14 máquinas usa cerca de 1.900
     Cola<Evento, 512> eventos_;
     Cola<Basura, 512> basura_;

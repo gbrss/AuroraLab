@@ -13,7 +13,7 @@ namespace auroralab {
 
 // Memoria para retardos. calloc entrega páginas que no ocupan nada hasta usarlas, y
 // contar lo escrito evita tener que borrarlas al cambiar de efecto.
-class Cinta {
+class Carrete {
 public:
     void preparar(size_t n) {
         size_t m = 1; while (m < n) m <<= 1;
@@ -449,7 +449,7 @@ private:
     std::array<float, 24> ap_{};
     std::array<float, 3> pesos_{1, 0, 0};
     Svf a_, b_, d_, e_;
-    Cinta c_;
+    Carrete c_;
     Tope tope_;
     std::array<Lectura, 3> octava_{};
     Red red_;
