@@ -142,9 +142,9 @@ fun Seccion(titulo: String?, modifier: Modifier = Modifier, contenido: @Composab
     }
 }
 
-val Tipo.color get() = when (this) { Tipo.ACIDA -> C.acida; Tipo.PULSO -> C.violeta; Tipo.PRISMA -> C.indigo; Tipo.VELO -> C.fucsia }
-val Tipo.placa get() = when (this) { Tipo.ACIDA -> listOf(Color(0xFF123C46), Color(0xFF0A1424)); Tipo.PULSO -> listOf(Color(0xFF3B1C6B), Color(0xFF120A26)); Tipo.PRISMA -> listOf(Color(0xFF27307F), Color(0xFF0C0E2C)); Tipo.VELO -> listOf(Color(0xFF5E2260), Color(0xFF1B0A26)) }
-val Tipo.dibujo get() = when (this) { Tipo.ACIDA -> "M3 18L12 5v13L21 5"; Tipo.PULSO -> "M5 9v10M10 4v15M15 8v11M20 12v7"; Tipo.PRISMA -> "M12 4L3 19h18zM12 4v15"; Tipo.VELO -> "M3 18c4 0 3-12 7-12s3 9 6 9 2-6 5-6" }
+val Tipo.color get() = when (this) { Tipo.ACIDA -> C.acida; Tipo.PULSO -> C.violeta; Tipo.PRISMA -> C.indigo; Tipo.VELO -> C.fucsia; Tipo.COBRE -> Color(0xFFF2A26B); Tipo.GIRO -> Color(0xFFFF7F93); Tipo.FIBRA -> Color(0xFF9FE36B); Tipo.MAREA -> Color(0xFF55BFFA); Tipo.PIXEL -> Color(0xFFFFD95E) }
+val Tipo.placa get() = when (this) { Tipo.ACIDA -> listOf(Color(0xFF123C46), Color(0xFF0A1424)); Tipo.PULSO -> listOf(Color(0xFF3B1C6B), Color(0xFF120A26)); Tipo.PRISMA -> listOf(Color(0xFF27307F), Color(0xFF0C0E2C)); Tipo.VELO -> listOf(Color(0xFF5E2260), Color(0xFF1B0A26)); Tipo.COBRE -> listOf(Color(0xFF63361F), Color(0xFF1C0D14)); Tipo.GIRO -> listOf(Color(0xFF692438), Color(0xFF1D0A18)); Tipo.FIBRA -> listOf(Color(0xFF24502B), Color(0xFF0A1716)); Tipo.MAREA -> listOf(Color(0xFF134A78), Color(0xFF081227)); Tipo.PIXEL -> listOf(Color(0xFF56470F), Color(0xFF181207)) }
+val Tipo.dibujo get() = when (this) { Tipo.ACIDA -> "M3 18L12 5v13L21 5"; Tipo.PULSO -> "M5 9v10M10 4v15M15 8v11M20 12v7"; Tipo.PRISMA -> "M12 4L3 19h18zM12 4v15"; Tipo.VELO -> "M3 18c4 0 3-12 7-12s3 9 6 9 2-6 5-6"; Tipo.COBRE -> "M12 3v5M8 8h8l2 9H6zM10 17a2 2 0 0 0 4 0"; Tipo.GIRO -> "M5 4v16M10 4v11M15 4v14M20 4v8"; Tipo.FIBRA -> "M4 5c5 5 11 5 16 0M4 12h16M4 19c5-5 11-5 16 0"; Tipo.MAREA -> "M2 9l6-4v8l6-4v8l6-4M2 17l6-3"; Tipo.PIXEL -> "M4 16v-4h4V8h4v4h4v4h4" }
 
 /** El color de un control también cuenta en qué va la asignación al controlador. */
 private fun Estudio.tinte(d: Int, color: Color) = if (esperando == d) C.rojo else if (asignando) C.fucsia else color
@@ -339,34 +339,39 @@ fun Golpes(e: Estudio, modifier: Modifier = Modifier) {
     }
 }
 
-/** Los dieciséis armónicos de Velo: se dibujan pasando el dedo. */
+/** Barras que se dibujan pasando el dedo: los armónicos de Velo y las barras de Giro. Son los primeros parámetros de la máquina. */
 @Composable
-fun Armonicos(e: Estudio, modifier: Modifier = Modifier) = Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(C.fondo).semantics { contentDescription = tr("Armónicos: desliza el dedo para dibujarlos") }.pointerInput(e.p.sel) {
-    val pista = e.p.sel; val pares = Tipo.VELO.params
-    awaitEachGesture {
-        val d = awaitFirstDown(); d.consume()
-        fun cual(x: Float) = (x / size.width * 16).toInt().coerceIn(0, 15)
-        fun alto(y: Float) = (1 - (y - 8.dp.toPx()) / (size.height - 14.dp.toPx())).coerceIn(0f, 1f)
-        if (e.asignando) { e.esperar(pista, cual(d.position.x)); return@awaitEachGesture }
-        e.marcar(); var ax = d.position.x; var ay = d.position.y
-        e.param(pista, pares[cual(ax)], alto(ay))
-        while (true) {
-            val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
-            if (!c.pressed) break
-            val a = cual(ax); val b = cual(c.position.x)
-            // Si el dedo salta barras, las de en medio quedan en línea recta.
-            for (k in minOf(a, b)..max(a, b)) { val f = if (a == b) 1f else (k - a).toFloat() / (b - a); e.param(pista, pares[k], alto(ay + (c.position.y - ay) * f)) }
-            ax = c.position.x; ay = c.position.y; c.consume()
+fun Barras(e: Estudio, cuantas: Int, modifier: Modifier = Modifier, rotulos: List<String>? = null) {
+    val medidor = rememberTextMeasurer(); val letra = LocalLetras.current.angosta; val tipo = e.pista.tipo
+    Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(C.fondo).semantics { contentDescription = tr(if (rotulos == null) "Armónicos: desliza el dedo para dibujarlos" else "Barras: desliza el dedo para moverlas") }.pointerInput(e.p.sel, cuantas) {
+        val pista = e.p.sel; val pares = tipo.params; val pie = if (rotulos == null) 14.dp.toPx() else 26.dp.toPx()
+        awaitEachGesture {
+            val d = awaitFirstDown(); d.consume()
+            fun cual(x: Float) = (x / size.width * cuantas).toInt().coerceIn(0, cuantas - 1)
+            fun alto(y: Float) = (1 - (y - 8.dp.toPx()) / (size.height - pie)).coerceIn(0f, 1f)
+            if (e.asignando) { e.esperar(pista, cual(d.position.x)); return@awaitEachGesture }
+            e.marcar(); var ax = d.position.x; var ay = d.position.y
+            e.param(pista, pares[cual(ax)], alto(ay))
+            while (true) {
+                val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                if (!c.pressed) break
+                val a = cual(ax); val b = cual(c.position.x)
+                // Si el dedo salta barras, las de en medio quedan en línea recta.
+                for (k in minOf(a, b)..max(a, b)) { val f = if (a == b) 1f else (k - a).toFloat() / (b - a); e.param(pista, pares[k], alto(ay + (c.position.y - ay) * f)) }
+                ax = c.position.x; ay = c.position.y; c.consume()
+            }
+            e.soltarPerilla()
         }
-        e.soltarPerilla()
-    }
-}) {
-    val u = 1.dp.toPx(); val w = size.width / 16; val pista = e.p.sel; val a = 8 * u; val h = size.height - 14 * u
-    for (i in 0 until 16) {
-        val v = if (e.automatizado(pista, i)) e.vivo(pista, i) else e.valor(pista, i); val y = a + h * (1 - v); val f = i / 15f
-        val c = if (f < .5f) androidx.compose.ui.graphics.lerp(C.fucsia, C.indigo, f * 2) else androidx.compose.ui.graphics.lerp(C.indigo, C.acida, f * 2 - 1)
-        val d = pista * PARAMS + i; val luz = if (e.esperando == d) C.rojo else if (e.asignando && d in e.controles.values) C.fucsia else c
-        drawRect(Brush.verticalGradient(listOf(luz.copy(alpha = .95f), luz.copy(alpha = .3f)), y, size.height), Offset(i * w + 2 * u, y), Size(w - 4 * u, size.height - y - 3 * u))
-        drawRoundRect(C.claro, Offset(i * w + 2 * u, y - 1.5f * u), Size(w - 4 * u, 3 * u), CornerRadius(1.5f * u))
+    }) {
+        val u = 1.dp.toPx(); val w = size.width / cuantas; val pista = e.p.sel; val a = 8 * u; val pie = if (rotulos == null) 14 * u else 26 * u; val h = size.height - pie; val base = if (rotulos == null) size.height - 3 * u else size.height - 17 * u
+        for (i in 0 until cuantas) {
+            val v = if (e.automatizado(pista, i)) e.vivo(pista, i) else e.valor(pista, i); val y = a + h * (1 - v); val f = i / (cuantas - 1f)
+            // En el órgano, las barras llevan los tres colores de siempre.
+            val c = if (rotulos != null) (if (i < 2) Color(0xFFB0673E) else if (i in listOf(2, 3, 5, 8)) C.claro else Color(0xFF8A83C9)) else if (f < .5f) androidx.compose.ui.graphics.lerp(C.fucsia, C.indigo, f * 2) else androidx.compose.ui.graphics.lerp(C.indigo, C.acida, f * 2 - 1)
+            val d = pista * PARAMS + i; val luz = if (e.esperando == d) C.rojo else if (e.asignando && d in e.controles.values) C.fucsia else c
+            drawRect(Brush.verticalGradient(listOf(luz.copy(alpha = .95f), luz.copy(alpha = .3f)), y, base + 1), Offset(i * w + 2 * u, y), Size(w - 4 * u, base - y))
+            drawRoundRect(if (rotulos != null) tipo.color else C.claro, Offset(i * w + 2 * u, y - 1.5f * u), Size(w - 4 * u, 3 * u), CornerRadius(1.5f * u))
+            if (rotulos != null) { val m = medidor.measure(rotulos[i], TextStyle(C.rotulo, 12.sp, fontFamily = letra)); drawText(m, topLeft = Offset(i * w + (w - m.size.width) / 2, size.height - m.size.height)) }
+        }
     }
 }

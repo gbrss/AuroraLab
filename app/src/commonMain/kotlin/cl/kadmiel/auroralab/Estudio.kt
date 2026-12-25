@@ -106,7 +106,13 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     fun decir(t: String, vararg a: Any?) { mensaje = tr(t, *a); mensajeN++ }
 
     // El motor sigue al proyecto
-    private fun poner(n: Proyecto) { val antes = p.pistas; p = n; sincronizar(); if (antes !== n.pistas) automatizados = n.pistas.mapNotNull { q -> q.automatizados.takeIf { it.isNotEmpty() }?.let { q.id to it } }.toMap() }
+    private fun poner(n: Proyecto) {
+        val antes = p.pistas; val q = antes.find { it.id == p.sel }
+        p = n; sincronizar()
+        if (q != null && (pista.id != q.id || pista.tipo != q.tipo)) editandoFormula = false
+        if (q != null && (pista.id != q.id || pista.formulas != q.formulas)) errorFormula = null
+        if (antes !== n.pistas) automatizados = n.pistas.mapNotNull { q -> q.automatizados.takeIf { it.isNotEmpty() }?.let { q.id to it } }.toMap()
+    }
 
     private fun sincronizar() { enviar(motor, p, enMotor); enMotor = p }
 
@@ -158,7 +164,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     fun param(pista: Int, par: Par, v: Float) {
         val x = v.coerceIn(0f, 1f)
         poner(conMovimiento(conValor(p, pista, par.i, x), pista, par.i, x, motor.posicion()))
-        pantalla = tr(par.nombre) + "  " + if (par.centrado) firmado(x) else (x * 100).roundToInt()
+        pantalla = (if (par.i >= primerEfecto(pista)) nombreDeEfecto(pista, par.i - primerEfecto(pista)) else tr(par.nombre)) + "  " + (lectura(pista, par.i, x) ?: if (par.centrado) firmado(x) else "${(x * 100).roundToInt()}")
     }
     // Con Grabar encendido, mover una perilla escribe su curva en el patrón que suena.
     private val movidas = HashMap<Int, Float>()
@@ -183,26 +189,48 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         q.copy(curvas = q.curvas + (i to (q.curvas[i].orEmpty().filterNot { it.paso >= k0 / 2f - .24f && it.paso <= k1 / 2f + .24f } + nuevos).sortedBy { it.paso }))
     }
     fun borrarCurva(i: Int) { marcar(); cambiar { it.copy(curvas = it.curvas - i) }; decir("Curva borrada") }
-    private fun nombreDeEfecto(pista: Int, j: Int): String { val x = EFECTOS.getOrNull(efecto(pista, j / 4) - 1) ?: return tr("Efecto"); return tr(x.nombre) + when (j % 4) { 1 -> ": " + tr(x.a); 2 -> ": " + tr(x.b); else -> "" } }
-    fun nombreParam(i: Int): String = if (i >= Ca.EFECTO) nombreDeEfecto(p.sel, i - Ca.EFECTO) else if (i >= CANAL) tr("Mezcla") + ": " + tr(Mezcla.canal[i - CANAL].nombre) else (if (pista.tipo == Tipo.PULSO) tr(GOLPES[i / 4]) + ": " else "") + tr(pista.tipo.params[i].nombre) + if (pista.tipo == Tipo.VELO && i < 16) " ${i + 1}" else ""
+    private fun nombreDeEfecto(pista: Int, j: Int): String { val x = EFECTOS.getOrNull(efecto(pista, j / POR_EFECTO) - 1) ?: return tr("Efecto"); return tr(x.nombre) + (x.perillas.getOrNull(j % POR_EFECTO - 1)?.let { ": " + tr(it.nombre) } ?: "") }
+    private fun deMaquina(t: Tipo, i: Int): String = when (t) { Tipo.PULSO -> tr(GOLPES[i / 4]) + ": "; Tipo.COBRE -> if (i < 16) tr("Operador {0}", i / 4 + 1) + ": " else ""; else -> "" } + tr(t.params[i].nombre) + if ((t == Tipo.VELO && i < 16) || (t == Tipo.GIRO && i < 9)) " ${i + 1}" else ""
+    fun nombreParam(i: Int): String = if (i >= Ca.EFECTO) nombreDeEfecto(p.sel, i - Ca.EFECTO) else if (i >= CANAL) tr("Mezcla") + ": " + tr(Mezcla.canal[i - CANAL].nombre) else deMaquina(pista.tipo, i)
+    /** Lo que se lee al mover una perilla por pasos. */
+    private fun lectura(pista: Int, i: Int, v: Float): String? {
+        val base = primerEfecto(pista)
+        if (i >= base) { val j = i - base; val q = EFECTOS.getOrNull(efecto(pista, j / POR_EFECTO) - 1)?.perillas?.getOrNull(j % POR_EFECTO - 1)?.lectura ?: return null; return tr(q[(v * (q.size - 1)).roundToInt()]) }
+        return if (pista == MASTER || i >= CANAL) null else p.pistas.find { it.id == pista }?.tipo?.lectura(i, v)
+    }
 
     // Efectos
     fun primerEfecto(pista: Int) = if (pista == MASTER) Ma.EFECTO else Ca.EFECTO
-    fun efecto(pista: Int, k: Int) = (valor(pista, primerEfecto(pista) + k * 4) * 10).roundToInt()
-    fun encendido(pista: Int, k: Int) = valor(pista, primerEfecto(pista) + k * 4 + 3) > .5f
-    fun ponerEfecto(pista: Int, k: Int, n: Int) { marcar(); val i = primerEfecto(pista) + k * 4; var q = conValor(p, pista, i, n / 10f); if (n > 0) for ((j, v) in listOf(.5f, .5f, 1f).withIndex()) q = conValor(q, pista, i + 1 + j, v); poner(q) }
-    fun encenderEfecto(pista: Int, k: Int) { marcar(); poner(conValor(p, pista, primerEfecto(pista) + k * 4 + 3, if (encendido(pista, k)) 0f else 1f)) }
+    fun efecto(pista: Int, k: Int) = (valor(pista, primerEfecto(pista) + k * POR_EFECTO) * 100).roundToInt()
+    fun encendido(pista: Int, k: Int) = valor(pista, primerEfecto(pista) + k * POR_EFECTO + 5) > .5f
+    fun ponerEfecto(pista: Int, k: Int, n: Int) {
+        marcar(); val i = primerEfecto(pista) + k * POR_EFECTO; var q = conValor(p, pista, i, n / 100f)
+        EFECTOS.getOrNull(n - 1)?.perillas?.forEachIndexed { j, x -> q = conValor(q, pista, i + 1 + j, x.inicial) }
+        poner(conValor(q, pista, i + 5, 1f))
+    }
+    fun encenderEfecto(pista: Int, k: Int) { marcar(); poner(conValor(p, pista, primerEfecto(pista) + k * POR_EFECTO + 5, if (encendido(pista, k)) 0f else 1f)) }
 
     private fun conValor(q: Proyecto, pista: Int, i: Int, v: Float) = if (pista == MASTER) q.copy(master = q.master.toMutableList().also { it[i] = v }) else q.cambiar(pista) { it.con(i, v) }
     private fun firmado(x: Float) = ((x - .5f) * 24).roundToInt().let { if (it > 0) "+$it" else if (it < 0) "−${-it}" else "0" }
     fun cambiarOnda(i: Int) { marcar(); val o = (onda(i) + 1) % 4; poner(p.cambiar(p.sel) { it.con(i, o / 3f) }) }
     fun onda(i: Int) = (pista.valores[i] * 3).roundToInt()
 
+    // Fórmulas de Píxel
+    var editandoFormula by mutableStateOf(false)
+    /** Cuál de las dos no se entiende, y desde qué letra. */
+    var errorFormula by mutableStateOf<Pair<Int, Int>?>(null); private set
+    /** Se guarda solo lo que el motor entiende. Mientras no se entienda, sigue sonando lo anterior. */
+    fun ponerFormulas(una: String, otra: String) {
+        val r = motor.formulas(p.sel, una, otra)
+        errorFormula = if (r < 0) null else r / 1000 to r % 1000
+        if (r < 0 && pista.formulas != una to otra) { marcar(); poner(p.cambiar(p.sel) { it.copy(formulas = una to otra) }) }
+    }
+
     // Presets
     fun presets(t: Tipo) = Fabrica.de(t) + propios.filter { it.tipo == t }
-    fun cargar(q: Preset) { marcar(); poner(p.cambiar(p.sel) { it.con(q.todos()).copy(preset = q.nombre) }); pantalla = null }
+    fun cargar(q: Preset) { marcar(); poner(p.cambiar(p.sel) { it.con(q.todos()).copy(preset = q.nombre, formulas = q.formulas) }); pantalla = null }
     fun presetVecino(d: Int) { val l = presets(pista.tipo); val i = l.indexOfFirst { it.nombre == pista.preset }; cargar(l[if (i < 0) 0 else (i + d + l.size) % l.size]) }
-    private fun actual() = Preset(pista.tipo, pista.preset, pista.tipo.params.associate { it.i to pista.valores[it.i] })
+    private fun actual() = Preset(pista.tipo, pista.preset, pista.tipo.params.associate { it.i to pista.valores[it.i] }, pista.formulas)
     fun guardarPreset(nombre: String) {
         val n = Archivos.limpiar(nombre); val t = pista.tipo
         if (n.isEmpty()) return decir("Escribe un nombre para el preset")
@@ -243,7 +271,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     private fun abrirProyecto(q: Proyecto) {
         parar(); marcar(); callar()
         enMotor?.pistas?.forEach { motor.tipo(it.id, 0) }; enMotor = null  // nada del proyecto anterior sigue sonando
-        editando = false; carril = null; partir = 0; verDesde = 0; desde = 0; pantalla = null
+        editando = false; editandoFormula = false; errorFormula = null; carril = null; partir = 0; verDesde = 0; desde = 0; pantalla = null
         poner(q); verCompases = listOf(16, 32, 64, 128).firstOrNull { it >= q.compases } ?: 128; ajustarVista(); guardar()
     }
     fun nuevo() {
@@ -456,8 +484,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         if (t == MASTER) return tr("Máster") + ", " + (if (i < 4) tr("Eco") + ": " else if (i < 8) tr("Espacio") + ": " else "") + (if (i >= Ma.EFECTO) nombreDeEfecto(t, i - Ma.EFECTO) else tr(Mezcla.master[i].nombre))
         val q = p.pistas.find { it.id == t } ?: return tr("Pista {0}", t + 1)
         if (i >= CANAL) return tr(q.nombre) + ", " + if (i >= Ca.EFECTO) nombreDeEfecto(t, i - Ca.EFECTO) else tr("Mezcla") + ": " + tr(Mezcla.canal[i - CANAL].nombre)
-        val golpe = if (q.tipo == Tipo.PULSO && i < 32) tr(GOLPES[i / 4]) + ": " else ""
-        return tr(q.nombre) + ", " + golpe + (q.tipo.params.getOrNull(i)?.let { tr(it.nombre) } ?: "$i")
+        return tr(q.nombre) + ", " + if (i < q.tipo.params.size) deMaquina(q.tipo, i) else "$i"
     }
 
     fun elegirApi(v: Int) { api = v; sistema.audio(v); guardar() }
@@ -528,6 +555,7 @@ fun enviar(motor: Motor, n: Proyecto, a: Proyecto?) {
         if (nueva) motor.tipo(s, x.tipo.num)
         if (nueva || y?.valores !== x.valores) for (i in 0 until PARAMS) if (i != Ca.MUDO && (nueva || y?.valores?.get(i) != x.valores[i])) motor.param(s, i, x.valores[i])
         fun callada(q: Pista, hay: Boolean) = q.mudo || (hay && !q.solo)
+        if (x.formulas != null && (nueva || y?.formulas != x.formulas)) motor.formulas(s, x.formulas.first, x.formulas.second)
         if (nueva || y == null || callada(x, solo) != callada(y, soloA)) motor.param(s, Ca.MUDO, if (callada(x, solo)) 1f else 0f)
         if (n.cancion) { if (nueva || todas || y?.clips !== x.clips || y.patrones !== x.patrones || (y.valores !== x.valores && x.automatizados.isNotEmpty())) motor.patron(s, max(1, compases), n.corrido(x), n.corridoPuntos(x)) }
         else if (nueva || todas || y?.patron !== x.patron) x.patron.let { q -> motor.patron(s, q.compases, q.visibles.flatMap { listOf(it.inicio, it.largo, it.altura.toFloat(), it.fuerza) }.toFloatArray(), buildList { q.puntos { t, p, v -> add(t); add(p.toFloat()); add(v) } }.toFloatArray()) }

@@ -13,6 +13,8 @@ class MotorFalso : MotorAparte {
     override fun tipo(pista: Int, tipo: Int) { tipos[pista] = tipo; params[pista].fill(-1f) }
     override fun param(pista: Int, p: Int, v: Float) { params[pista][p] = v; enviados++ }
     override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray) { this.compases[pista] = compases; this.notas[pista] = notas; this.puntos[pista] = puntos; enviados++ }
+    val formulas = arrayOfNulls<Pair<String, String>>(PISTAS)
+    override fun formulas(pista: Int, una: String, otra: String): Int { if ("!!" in una) return 1; formulas[pista] = una to otra; return -1 }
     override fun vivos(pista: Int, destino: FloatArray) {}
     override fun render(destino: FloatArray) { destino.fill(.5f) }
     override fun cerrar() {}
@@ -162,6 +164,42 @@ class EstudioTest {
         s.archivos["sesion.json"] = """{"formato":"auroralab-sesion","version":1,"parametros":{"corte":0.9},"preset":"Mio","actual":"B3","tempo":101,"api":2,"octava":48,"controles":{"74":"resonancia"},"patrones":{"B3":{"compases":2,"notas":[[1,50,2,0.5]]}},"propios":[{"nombre":"Mio","parametros":{"corte":0.9}}]}"""
         val m = MotorFalso(); val e = Estudio(m, s); revisar(e, m)
         assertEquals(101, e.p.tempo); assertEquals("B3", e.pista.actual); assertEquals(50, e.patron.notas.single().altura); assertEquals(.9f, m.params[0][0]); assertEquals(2, e.api); assertEquals(1, e.controles[74]); assertEquals("Mio", e.propios.single().nombre)
+    }
+    /** Una canción de la 0.3: 64 parámetros por pista y seis efectos de dos perillas. */
+    @Test fun cancionDeLaVersion03() {
+        val (e, m, s) = nuevo()
+        e.recibir("x", """{"formato":"auroralab-cancion","version":1,"nombre":"Vieja","pistas":[{"maquina":"acida","id":0,"canal":{"volumen":0.6,"efecto1_tipo":0.3,"efecto1_a":0.5,"efecto1_b":0.8,"efecto1_encendido":1,"efecto2_tipo":0.6,"efecto2_a":0.2,"efecto2_b":0.9,"efecto2_encendido":0}}],"master":{"volumen":0.7,"efecto1_tipo":0.1,"efecto1_a":0.25,"efecto1_b":0.75,"efecto1_encendido":1}}""".encodeToByteArray())
+        assertEquals("Vieja", e.p.nombre); revisar(e, m)
+        assertEquals(listOf(3, 6), listOf(e.efecto(0, 0), e.efecto(0, 1))); assertEquals(listOf(true, false), listOf(e.encendido(0, 0), e.encendido(0, 1)))
+        // En Bits, la segunda perilla era la mezcla.
+        assertEquals(.8f, e.valor(0, Ca.EFECTO + 4)); assertEquals(1f, e.valor(0, Ca.EFECTO + 3))
+        assertEquals(listOf(.2f, .9f, 0f, .25f), (1..4).map { e.valor(0, Ca.EFECTO + POR_EFECTO + it) })
+        assertEquals(1, e.efecto(MASTER, 0)); assertEquals(listOf(.25f, .75f), (1..2).map { e.valor(MASTER, Ma.EFECTO + it) }); assertEquals(0, e.efecto(MASTER, 1))
+        // Un controlador asignado al volumen del canal, a una perilla del efecto y a la máquina.
+        val a = assertNotNull(Archivos.ajustes("""{"version":1,"controles":{"20":0,"21":48,"22":${64 + 57},"23":${MASTER * 64 + 14}}}"""))
+        assertEquals(mapOf(20 to 0, 21 to CANAL, 22 to PARAMS + Ca.EFECTO + 1, 23 to MASTER * PARAMS + Ma.EFECTO + POR_EFECTO + 1), a.controles)
+        s.archivos.clear()
+    }
+    @Test fun todasLasMaquinasIdaYVuelta() {
+        val (e, m, s) = nuevo(); while (e.p.pistas.size > 1) e.quitarPista()
+        Tipo.entries.forEach { e.agregar(it); revisar(e, m) }
+        e.p.pistas.forEachIndexed { k, q -> e.elegirPista(q.id); e.cargar(e.presets(q.tipo).last()); e.ponerEfecto(q.id, 0, k + 1); e.ponerEfecto(q.id, 1, 24 - k); revisar(e, m) }
+        e.ponerFormulas("t&a", "t^b"); e.nombrar("Todas"); e.guardarCancion(); val antes = e.p; e.nuevo(); e.abrirCancion("Todas"); revisar(e, m)
+        assertEquals(antes.pistas.map { listOf(it.tipo, it.valores, it.preset, it.formulas) }, e.p.pistas.map { listOf(it.tipo, it.valores, it.preset, it.formulas) })
+        val pixel = e.p.pistas.first { it.tipo == Tipo.PIXEL }; assertEquals("t&a" to "t^b", m.formulas[pixel.id])
+        s.archivos.clear()
+    }
+    @Test fun formulasQueNoSeEntienden() {
+        val (e, m, _) = nuevo(); e.agregar(Tipo.PIXEL); val buena = e.pista.formulas
+        e.ponerFormulas("t!!", "t"); assertEquals(0 to 1, e.errorFormula); assertEquals(buena, e.pista.formulas)
+        e.ponerFormulas("t*2", "t"); assertEquals(null, e.errorFormula); assertEquals("t*2" to "t", m.formulas[e.p.sel]); e.deshacer(); assertEquals(buena, e.pista.formulas); assertEquals(buena, m.formulas[e.p.sel])
+        e.ponerFormulas("t!!", "t"); e.elegirPista(0); assertEquals(null, e.errorFormula); assertEquals(false, e.editandoFormula)
+    }
+    @Test fun veinticuatroEfectos() {
+        val (e, m, _) = nuevo(); assertEquals(24, EFECTOS.size); assertEquals(24, EFECTOS.map { it.nombre }.toSet().size)
+        for (n in 1..24) { e.ponerEfecto(0, 1, n); assertEquals(n, e.efecto(0, 1)); assertTrue(EFECTOS[n - 1].perillas.size in 1..4); EFECTOS[n - 1].perillas.forEachIndexed { j, x -> assertEquals(x.inicial, m.params[0][Ca.EFECTO + POR_EFECTO + 1 + j], x.nombre); assertTrue(x.nombre in e.nombreParam(Ca.EFECTO + POR_EFECTO + 1 + j)) }; revisar(e, m) }
+        e.ponerEfecto(0, 1, 0); assertEquals(0, e.efecto(0, 1))
+        for (t in Tipo.entries) assertTrue(t.params.map { it.i } == t.params.indices.toList() && t.params.size <= CANAL && t.params.map { it.clave }.toSet().size == t.params.size, t.nombre)
     }
     @Test fun cancionesGuardadas() {
         val (e, m, _) = nuevo(); e.nombrar("Mi tema"); e.guardarCancion(); e.nuevo(); assertEquals(0, e.p.compases); e.verCanciones(); assertEquals(listOf("Mi tema"), e.canciones)

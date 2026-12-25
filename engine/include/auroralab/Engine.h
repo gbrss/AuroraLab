@@ -7,10 +7,12 @@
 
 #include <array>
 #include <atomic>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace auroralab {
@@ -20,12 +22,13 @@ constexpr int kMaster = kMaxPistas;  // como pista: eco, espacio y volumen final
 constexpr int kMaxCompases = 999;    // un patrón usa hasta 8; una canción entera, lo que haga falta
 constexpr int kPasosPorCompas = 16;
 
-enum class Tipo : int { Ninguna, Acida, Pulso, Prisma, Velo, Total };
+enum class Tipo : int { Ninguna, Acida, Pulso, Prisma, Velo, Cobre, Giro, Fibra, Marea, Pixel, Total };
 
-// Cada pista tiene 64 parámetros: los primeros 48 son de su máquina y los
+// Cada pista tiene 128 parámetros: los primeros 96 son de su máquina y los
 // siguientes, de su canal en la mezcla. Todos van de 0 a 1.
-constexpr int kParams = 64;
-constexpr int kCanal = 48;
+constexpr int kParams = 128;
+constexpr int kCanal = 96;
+constexpr int kPorEfecto = 6;
 
 // Parámetros de Ácida. El orden es parte del formato de
 // los presets y del aprendizaje MIDI: solo se agregan al final.
@@ -50,15 +53,32 @@ enum class Prisma : int {
 // Velo: los primeros dieciséis son la fuerza de cada armónico.
 enum class Velo : int { Armonico1 = 0, Ataque = 16, Soltar, Vaiven, Anchura, Brillo, Aire, Volumen, Total };
 
-enum class Canal : int { Volumen = kCanal, Pan, Graves, Medios, Agudos, Eco, Espacio, Mudo, Efecto1, Efecto2 = Efecto1 + 4, Total = kParams };
+// Cobre: cuatro operadores con Relación, Nivel, Caída y Sostén (operador * 4 + parámetro).
+enum class Cobre : int { Operador1 = 0, Conexion = 16, Realimentacion, Ataque, Soltar, Vaiven, Anchura, Volumen, Total };
 
-// Cada espacio de efecto usa cuatro parámetros: tipo (en décimos), dos perillas y encendido.
-enum class Efecto : int { Ninguno, Compresor, Distorsion, Bits, Autofiltro, Coro, Tremolo, Total };
+// Giro: primero las nueve barras.
+enum class Giro : int { Barra1 = 0, Percusion = 9, PercusionCaida, Clic, Vibrato, Velocidad, Fondo, Saturacion, Volumen, Total };
+
+enum class Fibra : int { Pua, Posicion, Duracion, Brillo, Rigidez, Cuerpo, Arco, Desafinar, Soltar, Vaiven, Anchura, Volumen, Total };
+
+enum class Marea : int { Densidad, Mezcla, Anchura, Sub, Ruido, Corte, Resonancia, Envolvente, Ataque, Caida, Sosten, Soltar, VaivenRitmo, VaivenFondo, Deslizar, Volumen, Total };
+
+enum class Pixel : int { A, B, C, Mezcla, Resolucion, Muestreo, Barrido, BarridoTiempo, Arpegio, ArpegioRitmo, Ataque, Caida, Sosten, Soltar, Volumen, Total };
+
+enum class Canal : int { Volumen = kCanal, Pan, Graves, Medios, Agudos, Eco, Espacio, Mudo, Efecto1, Efecto2 = Efecto1 + kPorEfecto, Total = kParams };
+
+// Cada espacio de efecto usa seis parámetros: tipo (en centésimos), cuatro perillas y encendido.
+// El orden es parte del formato: solo se agregan al final.
+enum class Efecto : int {
+    Ninguno, Compresor, Distorsion, Bits, Autofiltro, Coro, Tremolo,
+    Flanger, Fases, Retardo, Sala, Limitador, Ecualizador, Octavador, Vibrato, Paneo, Filtro,
+    Cabina, Vinilo, Peine, Anillo, Anchura, Puerta, Transitorios, Pliegue, Total
+};
 
 enum class Master : int {
     EcoTiempo, EcoRepeticion, EcoApagado, EcoMezcla,
     EspacioTamano, EspacioDistancia, EspacioApagado, EspacioMezcla,
-    Volumen, Efecto1, Efecto2 = Efecto1 + 4, Total = Efecto2 + 4
+    Volumen, Efecto1, Efecto2 = Efecto1 + kPorEfecto, Total = Efecto2 + kPorEfecto
 };
 
 float valorInicial(Tipo tipo, int param);
@@ -117,7 +137,8 @@ private:
     std::atomic<size_t> w_{0}, r_{0};
 };
 
-class VozAcida;
+class Maquina;
+struct Recurso;
 
 class Motor {
 public:
@@ -138,6 +159,9 @@ public:
     float leerParam(int pista, int param) const;
     float leerVivo(int pista, int param) const;  // con la automatización aplicada
     void ponerPatron(int pista, const Patron& p);
+    // Las dos fórmulas de Píxel. Devuelve -1 si se entienden, o el lugar del error
+    // (más 1000 si está en la segunda); en ese caso sigue sonando lo anterior.
+    int ponerFormulas(int pista, const std::string& una, const std::string& otra);
     void ponerTempo(float bpm);
     void ponerShuffle(float cantidad, bool semicorcheas);
     void ponerMetronomo(bool activo, float volumen);
@@ -170,8 +194,9 @@ public:
 private:
     enum class Op : uint8_t { Param, Patron, Tempo, Shuffle, Metronomo, Tocar, Detener, Silencio,
                               NotaOn, NotaOff, Control, Flexion, PistaMidi, Aprender, Asignar,
-                              Tipo, Zona, Cancion };
-    struct Orden { Op op{}; int32_t a = 0, b = 0; double v = 0, w = 0; Patron* p = nullptr; };
+                              Tipo, Zona, Cancion, Recurso };
+    struct Orden { Op op{}; int32_t a = 0, b = 0; double v = 0, w = 0; Patron* p = nullptr; Maquina* m = nullptr; auroralab::Recurso* r = nullptr; };
+    struct Basura { Patron* p = nullptr; Maquina* m = nullptr; auroralab::Recurso* r = nullptr; };
     struct Pista;
     struct Salida;
 
@@ -184,6 +209,8 @@ private:
     void cortarNotas() noexcept;
     void perseguir(Pista& p) noexcept;
     void vaciarBasura();
+    void tirar(const Basura& b) noexcept;
+    static void borrar(const Basura& b);
 
     double fs_ = 48000;
     std::array<std::unique_ptr<Pista>, kMaxPistas> pistas_;
@@ -192,7 +219,7 @@ private:
     std::mutex entrada_;  // solo entre productores; el hilo de audio nunca lo toca
     Cola<Orden, 2048> ordenes_;
     Cola<Evento, 512> eventos_;
-    Cola<Patron*, 512> basura_;
+    Cola<Basura, 512> basura_;
 
     // Estado del hilo de audio.
     bool sonando_ = false;

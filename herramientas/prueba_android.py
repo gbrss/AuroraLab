@@ -160,6 +160,18 @@ buscar("^\\s*Distorsión")
 revisar("pone el efecto", hay("Distorsión de Ácida"))
 foto("5-efectos")
 
+# Las máquinas nuevas: agregar cada una, tocar una nota y mirar que siga viva.
+for maquina in ("Cobre", "Giro", "Fibra", "Marea", "Píxel"):
+    revisar("abre el rack", riel("Rack") and hay("Agregar " + maquina))
+    revisar("agrega " + maquina, buscar(f"^\\s*Agregar {maquina}") and hay("Editar"))
+    sh(f"input swipe {int(400 * E)} {int(370 * E)} {int(400 * E)} {int(370 * E)} 600")
+    foto("5-" + maquina[:3])
+if buscar("^\\s*Fórmula 1, editar"):
+    revisar("ofrece fórmulas", buscar("^\\s*Usar t&t>>3"))
+    foto("5-formulas")
+    buscar("^\\s*Listo")
+riel("Ácida")
+
 # Exportar a WAV y a MIDI, y mirar los archivos.
 sh("rm -f /sdcard/Download/*.wav /sdcard/Download/*.mid /sdcard/Download/*.aurora")
 for formato, firma, minimo in (("WAV", "RIFF", 5_000_000), ("MIDI", "MThd", 1_000)):

@@ -7,8 +7,13 @@
 #include <cmath>
 #include <cstring>
 
+#include "Cobre.h"
 #include "Efectos.h"
+#include "Fibra.h"
+#include "Giro.h"
 #include "Insertos.h"
+#include "Marea.h"
+#include "Pixel.h"
 #include "Prisma.h"
 #include "Pulso.h"
 #include "Velo.h"
@@ -20,7 +25,12 @@ namespace {
 constexpr float kAcida0[] = {0.34f, 0.68f, 0.56f, 0.42f, 0.7f, 0.4f, 0.5f, 0.3f, 0.f, 0.35f, 0.f, 0.75f};
 constexpr float kPrisma0[] = {0.f, 1 / 3.f, 0.35f, 0.45f, 0.52f, 0.25f, 0.4f, 0.02f, 0.45f, 0.6f, 0.35f, 0.3f, 0.f, 0.75f};
 constexpr float kVelo0[] = {0.95f, 0.45f, 0.32f, 0.55f, 0.2f, 0.38f, 0.12f, 0.28f, 0.1f, 0.2f, 0.06f, 0.14f, 0.05f, 0.1f, 0.05f, 0.07f, 0.3f, 0.55f, 0.35f, 0.6f, 0.5f, 0.15f, 0.75f};
-constexpr float kMaster0[] = {4 / 7.f, 0.4f, 0.4f, 0.7f, 0.45f, 0.15f, 0.4f, 0.7f, 0.8f, 0, 0.5f, 0.5f, 1, 0, 0.5f, 0.5f, 1};
+constexpr float kCobre0[] = {2 / 15.f, 0.8f, 0.6f, 0.35f, 4 / 15.f, 0.4f, 0.45f, 0.15f, 2 / 15.f, 0.5f, 0.55f, 0.25f, 1, 0.3f, 0.25f, 0, 3 / 7.f, 0.15f, 0.02f, 0.4f, 0.1f, 0.5f, 0.75f};
+constexpr float kGiro0[] = {0.9f, 0.7f, 1, 0.55f, 0, 0, 0, 0, 0.35f, 0.45f, 0.35f, 0.35f, 0.1f, 0.15f, 0.65f, 0.35f, 0.75f};
+constexpr float kFibra0[] = {0.55f, 0.6f, 0.7f, 0.72f, 0.1f, 0.4f, 0, 0.2f, 0.25f, 0, 0.5f, 0.75f};
+constexpr float kMarea0[] = {0.45f, 0.7f, 0.75f, 0.25f, 0, 0.62f, 0.15f, 0.25f, 0.03f, 0.5f, 0.75f, 0.35f, 0.3f, 0, 0, 0.75f};
+constexpr float kPixel0[] = {0.5f, 0.25f, 0.5f, 0, 1, 1, 0.5f, 0.3f, 0, 0.6f, 0, 0.4f, 0.7f, 0.15f, 0.75f};
+constexpr float kMaster0[] = {4 / 7.f, 0.4f, 0.4f, 0.7f, 0.45f, 0.15f, 0.4f, 0.7f, 0.8f};
 constexpr int kMaxSonando = 64;
 constexpr int kTramo = 64;
 struct Pendiente { int altura; double faltan; };
@@ -31,19 +41,44 @@ float limitar(float x) {  // limpio hasta 0,8 y suave desde ahí
 }
 }  // namespace
 
+static float inicialEfecto(int p) { if (p >= 2 * kPorEfecto) return 0; const int k = p % kPorEfecto; return k == 0 ? 0.f : k == kPorEfecto - 1 ? 1.f : 0.5f; }
+
 float valorInicial(Tipo t, int p) {
     switch (p) {
         case int(Canal::Volumen): return 0.75f;
         case int(Canal::Pan): case int(Canal::Graves): case int(Canal::Medios): case int(Canal::Agudos): return 0.5f;
-        default: if (p >= int(Canal::Efecto1)) { const int k = (p - int(Canal::Efecto1)) % 4; return k == 0 ? 0.f : k == 3 ? 1.f : 0.5f; } if (p >= kCanal || p < 0) return 0;
+        default: if (p >= int(Canal::Efecto1)) return inicialEfecto(p - int(Canal::Efecto1)); if (p >= kCanal || p < 0) return 0;
     }
     if (t == Tipo::Acida && p < int(Acida::Total)) return kAcida0[p];
     if (t == Tipo::Prisma && p < int(Prisma::Total)) return kPrisma0[p];
     if (t == Tipo::Velo && p < int(Velo::Total)) return kVelo0[p];
+    if (t == Tipo::Cobre && p < int(Cobre::Total)) return kCobre0[p];
+    if (t == Tipo::Giro && p < int(Giro::Total)) return kGiro0[p];
+    if (t == Tipo::Fibra && p < int(Fibra::Total)) return kFibra0[p];
+    if (t == Tipo::Marea && p < int(Marea::Total)) return kMarea0[p];
+    if (t == Tipo::Pixel && p < int(Pixel::Total)) return kPixel0[p];
     if (t == Tipo::Pulso && p < 32) return p % 4 == int(Pulso::Nivel) ? 0.75f : 0.5f;
     return 0;
 }
-float valorInicialMaster(int p) { return p >= 0 && p < int(Master::Total) ? kMaster0[p] : 0; }
+float valorInicialMaster(int p) { return p < 0 || p >= int(Master::Total) ? 0 : p < int(Master::Efecto1) ? kMaster0[p] : inicialEfecto(p - int(Master::Efecto1)); }
+
+static Maquina* crear(Tipo t, double fs) {
+    Maquina* m = nullptr;
+    switch (t) {
+        case Tipo::Acida: m = new VozAcida(); break;
+        case Tipo::Pulso: m = new CajaPulso(); break;
+        case Tipo::Prisma: m = new SintePrisma(); break;
+        case Tipo::Velo: m = new ColchonVelo(); break;
+        case Tipo::Cobre: m = new SinteCobre(); break;
+        case Tipo::Giro: m = new OrganoGiro(); break;
+        case Tipo::Fibra: m = new CuerdasFibra(); break;
+        case Tipo::Marea: m = new SinteMarea(); break;
+        case Tipo::Pixel: m = new SintePixel(); break;
+        default: return nullptr;
+    }
+    m->preparar(fs);
+    return m;
+}
 
 int golpeDe(int n) {
     // Notas 27 a 87 de la batería General MIDI, llevadas a los ocho golpes.
@@ -52,17 +87,13 @@ int golpeDe(int n) {
 }
 
 struct Motor::Pista {
-    VozAcida acida;
-    CajaPulso pulso;
-    SintePrisma prisma;
-    ColchonVelo velo;
-    Maquina* m = &acida;
-    Tipo tipo = Tipo::Acida;
+    Maquina* m = nullptr;  // se crea fuera del hilo de audio y se cambia aquí
+    Tipo tipo = Tipo::Ninguna;
     Patron* patron = nullptr;
     std::array<Pendiente, kMaxSonando> sonando{};
     int nSonando = 0;
     std::array<std::atomic<float>, size_t(kParams)> valores{}, vivos{};  // lo elegido y lo que suena
-    uint64_t movidos = 0;  // parámetros que ahora maneja la automatización
+    std::bitset<size_t(kParams)> movidos;  // parámetros que ahora maneja la automatización
     std::array<Inserto, 2> fx;
     std::atomic<float> nivel{0};
     float env = 0;
@@ -76,12 +107,11 @@ struct Motor::Pista {
         mL = g * std::cos(a) * float(std::sqrt(2.0)); mR = g * std::sin(a) * float(std::sqrt(2.0));
         mEco = val(Canal::Eco) * val(Canal::Eco); mEsp = val(Canal::Espacio) * val(Canal::Espacio);
     }
-    void poner(Tipo t) {
-        tipo = t; nSonando = 0;
-        m = t == Tipo::Acida ? static_cast<Maquina*>(&acida) : t == Tipo::Pulso ? static_cast<Maquina*>(&pulso) : t == Tipo::Prisma ? static_cast<Maquina*>(&prisma) : t == Tipo::Velo ? static_cast<Maquina*>(&velo) : nullptr;
+    void poner(Tipo t, Maquina* nueva) {
+        tipo = t; nSonando = 0; m = nueva;
         for (int i = 0; i < kParams; ++i) { valores[size_t(i)].store(valorInicial(t, i), std::memory_order_relaxed); vivos[size_t(i)].store(valorInicial(t, i), std::memory_order_relaxed); }
-        movidos = 0;
-        for (int i = 0; i < 8; ++i) fx[size_t(i / 4)].poner(i % 4, valorInicial(t, int(Canal::Efecto1) + i));
+        movidos.reset();
+        for (int i = 0; i < 2 * kPorEfecto; ++i) fx[size_t(i / kPorEfecto)].poner(i % kPorEfecto, valorInicial(t, int(Canal::Efecto1) + i));
         for (auto& f : fx) f.limpiar();
         if (m) { for (int i = 0; i < kCanal; ++i) m->param(i, valorInicial(t, i)); m->callar(); }
         for (int i = 0; i < 3; ++i) eq.poner(i, 0.5f);
@@ -91,15 +121,16 @@ struct Motor::Pista {
     void sonar(int p, float v) {
         vivos[size_t(p)].store(v, std::memory_order_relaxed);
         if (p < kCanal) { if (m) m->param(p, v); return; }
-        if (p >= int(Canal::Efecto1)) { const int k = p - int(Canal::Efecto1); fx[size_t(k / 4)].poner(k % 4, v); return; }
+        if (p >= int(Canal::Efecto1)) { const int k = p - int(Canal::Efecto1); if (k < 2 * kPorEfecto) fx[size_t(k / kPorEfecto)].poner(k % kPorEfecto, v); return; }
         if (p >= int(Canal::Graves) && p <= int(Canal::Agudos)) eq.poner(p - int(Canal::Graves), v);
         canal();
     }
-    void soltarPuntos(uint64_t cuales) {
-        for (int i = 0; i < kParams; ++i) if ((movidos & cuales) >> i & 1) sonar(i, valores[size_t(i)].load(std::memory_order_relaxed));
-        movidos &= ~cuales;
+    void soltarPuntos(const std::bitset<size_t(kParams)>& menos = {}) {
+        if (movidos.none()) return;
+        for (int i = 0; i < kParams; ++i) if (movidos[size_t(i)] && !menos[size_t(i)]) sonar(i, valores[size_t(i)].load(std::memory_order_relaxed));
+        movidos &= menos;
     }
-    ~Pista() { delete patron; }
+    ~Pista() { delete m; delete patron; }
 };
 
 struct Motor::Salida {
@@ -112,44 +143,58 @@ struct Motor::Salida {
         eco.tiempo(val(Master::EcoTiempo), bpm);
         eco.repite = val(Master::EcoRepeticion); eco.apagado = val(Master::EcoApagado); eco.mezcla = val(Master::EcoMezcla);
         espacio.poner(val(Master::EspacioTamano), val(Master::EspacioDistancia), val(Master::EspacioApagado)); espacio.mezcla = val(Master::EspacioMezcla);
-        for (int i = 0; i < 8; ++i) fx[size_t(i / 4)].poner(i % 4, valores[size_t(int(Master::Efecto1) + i)].load(std::memory_order_relaxed));
+        for (int i = 0; i < 2 * kPorEfecto; ++i) fx[size_t(i / kPorEfecto)].poner(i % kPorEfecto, valores[size_t(int(Master::Efecto1) + i)].load(std::memory_order_relaxed));
     }
 };
 
 Motor::Motor() : salida_(std::make_unique<Salida>()) {
     controles_.fill(-1);
-    for (int i = 0; i < int(Master::Total); ++i) salida_->valores[size_t(i)].store(kMaster0[i]);
-    for (auto& p : pistas_) { p = std::make_unique<Pista>(); p->poner(Tipo::Acida); }
+    for (int i = 0; i < int(Master::Total); ++i) salida_->valores[size_t(i)].store(valorInicialMaster(i));
+    for (auto& p : pistas_) { p = std::make_unique<Pista>(); p->poner(Tipo::Acida, crear(Tipo::Acida, fs_)); }
     prepararSalida(48000);
 }
 
 Motor::~Motor() {
     Orden o;
-    while (ordenes_.sacar(o)) delete o.p;
+    while (ordenes_.sacar(o)) borrar({o.p, o.m, o.r});
     vaciarBasura();
 }
 
 void Motor::prepararSalida(double fs) {
+    std::lock_guard<std::mutex> l(entrada_);
+    // Lo pendiente se aplica ahora: las máquinas de la cola vienen con la frecuencia anterior.
+    Orden o;
+    while (ordenes_.sacar(o)) aplicar(o);
     fs_ = std::clamp(fs, 8000.0, 192000.0);
-    for (auto& p : pistas_) { p->acida.preparar(fs_); p->pulso.preparar(fs_); p->prisma.preparar(fs_); p->velo.preparar(fs_); for (auto& f : p->fx) f.preparar(fs_); p->eq.preparar(fs_); p->nSonando = 0; }
+    for (auto& p : pistas_) { if (p->m) p->m->preparar(fs_); for (auto& f : p->fx) f.preparar(fs_); p->eq.preparar(fs_); p->nSonando = 0; }
     salida_->aplicar(double(bpm_));
     salida_->eco.preparar(fs_); salida_->espacio.preparar(fs_); for (auto& f : salida_->fx) f.preparar(fs_);
     salida_->aplicar(double(bpm_));
 }
 
-void Motor::vaciarBasura() { Patron* p; while (basura_.sacar(p)) delete p; }
+void Motor::borrar(const Basura& b) { delete b.p; delete b.m; delete b.r; }
+void Motor::vaciarBasura() { Basura b; while (basura_.sacar(b)) borrar(b); }
+void Motor::tirar(const Basura& b) noexcept { if ((b.p || b.m || b.r) && !basura_.poner(b)) perdidos_.fetch_add(1, std::memory_order_relaxed); }
 
 void Motor::enviar(const Orden& o) {
     std::lock_guard<std::mutex> l(entrada_);
     vaciarBasura();
-    if (!ordenes_.poner(o)) { delete o.p; perdidos_.fetch_add(1, std::memory_order_relaxed); }
+    if (!ordenes_.poner(o)) { borrar({o.p, o.m, o.r}); perdidos_.fetch_add(1, std::memory_order_relaxed); }
 }
 
 static bool pistaValida(int p) { return p >= 0 && p < kMaxPistas; }
 
 static bool paramValido(int pista, int param) { return param >= 0 && ((pistaValida(pista) && param < kParams) || (pista == kMaster && param < int(Master::Total))); }
 
-void Motor::ponerTipo(int pista, Tipo t) { if (pistaValida(pista) && int(t) >= 0 && t < Tipo::Total) enviar({Op::Tipo, pista, int(t)}); }
+void Motor::ponerTipo(int pista, Tipo t) { if (pistaValida(pista) && int(t) >= 0 && t < Tipo::Total) { Orden o{Op::Tipo, pista, int(t)}; o.m = crear(t, fs_); enviar(o); } }
+int Motor::ponerFormulas(int pista, const std::string& una, const std::string& otra) {
+    if (!pistaValida(pista)) return 0;
+    auto f = std::make_unique<ParFormulas>(); int e = 0;
+    if (!f->una.compilar(una, &e)) return e;
+    if (!f->otra.compilar(otra, &e)) return 1000 + e;
+    Orden o{Op::Recurso, pista}; o.r = f.release(); enviar(o);
+    return -1;
+}
 void Motor::ponerParam(int pista, int param, float valor) {
     if (paramValido(pista, param) && std::isfinite(valor)) enviar({Op::Param, pista, param, std::clamp(valor, 0.f, 1.f)});
 }
@@ -252,7 +297,7 @@ void Motor::perseguir(Pista& p) noexcept {
     std::array<float, size_t(kParams)> u;
     u.fill(-1);
     for (const Punto& q : p.patron->puntos) { if (double(q.inicio) > x) break; u[size_t(q.param)] = q.valor; }
-    for (int i = 0; i < kParams; ++i) if (u[size_t(i)] >= 0) { p.sonar(i, u[size_t(i)]); p.movidos |= uint64_t(1) << i; }
+    for (int i = 0; i < kParams; ++i) if (u[size_t(i)] >= 0) { p.sonar(i, u[size_t(i)]); p.movidos.set(size_t(i)); }
 }
 
 void Motor::cortarNotas() noexcept {
@@ -263,12 +308,13 @@ void Motor::aplicar(const Orden& o) noexcept {
     const auto maquina = [&](int i) { return pistas_[size_t(i < 0 ? pistaMidi_ : i)]->m; };
     switch (o.op) {
         case Op::Param: fijar(o.a, o.b, float(o.v)); break;
-        case Op::Tipo: pistas_[size_t(o.a)]->poner(Tipo(o.b)); break;
+        case Op::Tipo: { Pista& p = *pistas_[size_t(o.a)]; tirar({nullptr, p.m, nullptr}); p.poner(Tipo(o.b), o.m); break; }
+        case Op::Recurso: { Maquina* m = pistas_[size_t(o.a)]->m; tirar({nullptr, nullptr, m ? m->recibir(o.r) : o.r}); break; }
         case Op::Patron: {
             Pista& p = *pistas_[size_t(o.a)];
-            if (p.patron && !basura_.poner(p.patron)) perdidos_.fetch_add(1, std::memory_order_relaxed);
+            tirar({p.patron, nullptr, nullptr});
             p.patron = o.p;
-            if (p.movidos) { uint64_t sigue = 0; for (const Punto& q : p.patron->puntos) sigue |= uint64_t(1) << q.param; p.soltarPuntos(~sigue); }
+            if (p.movidos.any()) { std::bitset<size_t(kParams)> sigue; for (const Punto& q : p.patron->puntos) sigue.set(size_t(q.param)); p.soltarPuntos(sigue); }
             if (sonando_) perseguir(p);
             break;
         }
@@ -276,13 +322,13 @@ void Motor::aplicar(const Orden& o) noexcept {
         case Op::Shuffle: shuffle_ = float(o.v); shuffle16_ = o.a != 0; break;
         case Op::Metronomo: metronomo_ = o.a != 0; volMetro_ = float(o.v); break;
         case Op::Zona: zonaA_ = o.v; zonaB_ = o.w; repetir_ = o.a != 0; break;
-        case Op::Cancion: cancion_ = o.a != 0; cortarNotas(); for (auto& p : pistas_) p->soltarPuntos(~uint64_t(0)); break;
-        case Op::Tocar: cortarNotas(); sonando_ = true; pos_ = o.v; for (auto& p : pistas_) { p->soltarPuntos(~uint64_t(0)); perseguir(*p); } break;
+        case Op::Cancion: cancion_ = o.a != 0; cortarNotas(); for (auto& p : pistas_) p->soltarPuntos(); break;
+        case Op::Tocar: cortarNotas(); sonando_ = true; pos_ = o.v; for (auto& p : pistas_) { p->soltarPuntos(); perseguir(*p); } break;
         case Op::Detener:
             if (sonando_) avisar(TipoEvento::FinToma, 0, 0);
             sonando_ = false; pos_ = 0; envClic_ = 0;
             cortarNotas();
-            for (auto& p : pistas_) p->soltarPuntos(~uint64_t(0));
+            for (auto& p : pistas_) p->soltarPuntos();
             break;
         case Op::Silencio: for (auto& p : pistas_) { if (p->m) p->m->soltarTodo(); p->nSonando = 0; } break;
         case Op::NotaOn: if (auto* m = maquina(o.a)) m->on(o.b, float(o.v)); avisar(TipoEvento::NotaOn, o.b, float(o.v)); break;
@@ -346,7 +392,7 @@ void Motor::tramo(float* out, int n) noexcept {
             const auto mover = [&](double suma) {
                 const auto& pp2 = p.patron->puntos;
                 auto it = std::lower_bound(pp2.begin(), pp2.end(), base - suma, [](const Punto& a, double v) { return double(a.inicio) < v; });
-                for (; it != pp2.end() && double(it->inicio) + suma < fin; ++it) { p.sonar(it->param, it->valor); p.movidos |= uint64_t(1) << it->param; }
+                for (; it != pp2.end() && double(it->inicio) + suma < fin; ++it) { p.sonar(it->param, it->valor); p.movidos.set(size_t(it->param)); }
             };
             if (!p.patron->puntos.empty()) { mover(0); if (!cancion_ && fin > total) mover(total); }
             std::sort(s.begin(), s.begin() + ns, [](const Suceso& a, const Suceso& b) { return a.cuadro < b.cuadro; });
@@ -357,6 +403,7 @@ void Motor::tramo(float* out, int n) noexcept {
             p.nivel.store(p.env, std::memory_order_relaxed);
             continue;
         }
+        for (auto& f : p.fx) f.compas(double(bpm_), sonando_ ? pos_ : -1);
         const bool eq = !p.eq.plano(), f1 = p.fx[0].usa(), f2 = p.fx[1].usa();
         int k = 0;
         float pico = 0;
@@ -389,6 +436,7 @@ void Motor::tramo(float* out, int n) noexcept {
         p.nivel.store(p.env, std::memory_order_relaxed);
     }
 
+    for (auto& f : salida_->fx) f.compas(double(bpm_), sonando_ ? pos_ : -1);
     uint32_t w = ondaPos_.load(std::memory_order_relaxed);
     float pico = 0;
     const float volumen = salida_->val(Master::Volumen);
@@ -431,7 +479,7 @@ void Motor::render(float* salida, int cuadros) noexcept {
             if (faltan < 0.5) {
                 cortarNotas();
                 if (repetir_) { pos_ = zonaA_; for (auto& p : pistas_) perseguir(*p); faltan = kTramo; }
-                else { avisar(TipoEvento::FinToma, 0, 0); avisar(TipoEvento::FinCancion, 0, 0); sonando_ = false; pos_ = 0; envClic_ = 0; faltan = kTramo; for (auto& p : pistas_) p->soltarPuntos(~uint64_t(0)); }
+                else { avisar(TipoEvento::FinToma, 0, 0); avisar(TipoEvento::FinCancion, 0, 0); sonando_ = false; pos_ = 0; envClic_ = 0; faltan = kTramo; for (auto& p : pistas_) p->soltarPuntos(); }
             }
             n = std::clamp(int(faltan + 0.5), 1, n);
         }

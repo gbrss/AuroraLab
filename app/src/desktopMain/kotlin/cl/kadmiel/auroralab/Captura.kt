@@ -32,6 +32,7 @@ private object MotorMudo : Motor {
     override fun sonando() = true
     override fun nivel() = .5f
     override fun niveles(destino: FloatArray) { for (i in destino.indices) destino[i] = .18f + .3f * ((i * 7 + 3) % 5) / 5f }
+    override fun formulas(pista: Int, una: String, otra: String) = -1
     override fun vivos(pista: Int, destino: FloatArray) { destino.fill(.6f) }
     override fun carga() = .06f
     override fun onda(destino: FloatArray) { for (i in destino.indices) destino[i] = .4f * sin(i * .045f) + .16f * sin(i * .13f + 1) + .07f * sin(i * .41f) }
@@ -50,7 +51,7 @@ private object SistemaMudo : Sistema {
     override fun importar() {}
     override fun audio(api: Int) {}
     override fun estadoAudio() = "AAudio|24|1|48000|0"
-    override val version = "0.3.1"
+    override val version = "0.4.0"
     override val paquete = "android"
     override fun consultar(listo: (String?) -> Unit) = listo("""{"version":"0.4.0","resumen":${File(System.getProperty("resumen") ?: "../docs/resumen.json").readText()},"archivos":{"android":{"url":"https://github.com/gbrss/AuroraLab/releases/download/v0.4.0/AuroraLab-Android.apk","sha256":"${"0".repeat(64)}","bytes":11000000}}}""")
     override fun actualizar(n: Publicada, sigue: (Float) -> Boolean, fin: (String) -> Unit) { sigue(.62f) }
@@ -76,6 +77,8 @@ fun main(args: Array<String>) {
     foto("pulso") { elegirPista(1); tocar() }
     foto("prisma") { elegirPista(2); tocar() }
     foto("velo") { elegirPista(3); tocar() }
+    for (t in listOf(Tipo.COBRE, Tipo.GIRO, Tipo.FIBRA, Tipo.MAREA, Tipo.PIXEL)) foto(t.clave) { agregar(t); mensaje = ""; tocar() }
+    foto("formulas") { agregar(Tipo.PIXEL); editandoFormula = true }
     foto("efectos") { vista = Vista.EFECTOS; tocar() }
     foto("automatizacion") { tocar(); carril = Ac.CORTE; trazar(Ac.CORTE, 0f, .15f, 9f, .85f); trazar(Ac.CORTE, 9f, .85f, 15f, .3f); editar(true) }
     foto("actualizar") { vista = Vista.ACTUALIZAR; buscarVersion() }
@@ -88,14 +91,14 @@ fun main(args: Array<String>) {
     foto("cancion") { modoCancion(true); ponerZona(4, 8); vista = Vista.CANCION; tocar() }
     args.getOrNull(1)?.let { m -> File(m).takeIf { it.exists() }?.let { f -> foto("importada") { recibir(f.name, f.readBytes()); mensajeN = 0; tocar() } } }
     MotorMudo.donde = 6.4
-    foto("rack") { vista = Vista.AGREGAR }
+    foto("rack") { listOf(Tipo.COBRE, Tipo.GIRO, Tipo.FIBRA).forEach { agregar(it) }; mensajeN = 0; vista = Vista.AGREGAR }
     foto("presets") { guardarPreset("Mi bajo"); mensajeN = 0; vista = Vista.PRESETS }
     foto("midi") { conexion(listOf("Controlador de prueba"), false); mensajeN = 0; vista = Vista.MIDI }
     foto("menu") { vista = Vista.MENU }
     foto("abrir") { verCanciones() }
     // Una hoja por idioma, para revisar que los textos quepan. No van al README.
     args.getOrNull(2)?.let { d ->
-        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "pulso" to { elegirPista(1) }))
+        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "pulso" to { elegirPista(1) }))
             foto("../$d/$c-$n", 1098, 494) { elegirIdioma(c); f() }
     }
 }

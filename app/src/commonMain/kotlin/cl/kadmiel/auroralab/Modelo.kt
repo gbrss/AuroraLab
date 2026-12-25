@@ -1,11 +1,15 @@
 package cl.kadmiel.auroralab
 
+import kotlin.math.roundToInt
+
 const val PISTAS = 14
 /** La salida final se maneja como una pista más. */
 const val MASTER = PISTAS
-const val PARAMS = 64
+const val PARAMS = 128
 /** Desde aquí los parámetros son del canal de mezcla y no de la máquina. */
-const val CANAL = 48
+const val CANAL = 96
+/** Tipo, cuatro perillas y encendido. */
+const val POR_EFECTO = 6
 
 /** Lo que la interfaz necesita del motor. */
 interface Motor {
@@ -14,6 +18,8 @@ interface Motor {
     fun param(pista: Int, p: Int, v: Float)
     /** Cuatro números por nota (inicio, largo, altura y fuerza) y tres por punto (inicio, parámetro y valor). */
     fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray)
+    /** Las dos fórmulas de Píxel. Devuelve -1 si se entienden, o el lugar del error (más 1000 en la segunda). */
+    fun formulas(pista: Int, una: String, otra: String): Int
     fun tempo(v: Float)
     fun shuffle(v: Float, semicorcheas: Boolean)
     fun metronomo(activo: Boolean, volumen: Float)
@@ -89,8 +95,21 @@ fun golpeDe(n: Int) = if (n in 27..87) TABLA_GM[n - 27] - '0' else n and 7
 object Ac { const val CORTE = 0; const val RESO = 1; const val ENV = 2; const val CAIDA = 3; const val ACENTO = 4; const val SAT = 5; const val AFINAR = 6; const val RITMO = 7; const val FONDO = 8; const val DESLIZAR = 9; const val ONDA = 10; const val VOLUMEN = 11 }
 object Pr { const val ONDA1 = 0; const val ONDA2 = 1; const val DESAFINAR = 2; const val MEZCLA = 3; const val CORTE = 4; const val RESO = 5; const val ENV = 6; const val ATAQUE = 7; const val CAIDA = 8; const val SOSTEN = 9; const val SOLTAR = 10; const val RITMO = 11; const val FONDO = 12; const val VOLUMEN = 13 }
 object Ve { const val ATAQUE = 16; const val SOLTAR = 17; const val VAIVEN = 18; const val ANCHURA = 19; const val BRILLO = 20; const val AIRE = 21; const val VOLUMEN = 22 }
-object Ca { const val VOLUMEN = 48; const val LADO = 49; const val GRAVES = 50; const val MEDIOS = 51; const val AGUDOS = 52; const val ECO = 53; const val ESPACIO = 54; const val MUDO = 55; const val EFECTO = 56 }
+object Co { const val CONEXION = 16; const val RETORNO = 17; const val ATAQUE = 18; const val SOLTAR = 19; const val VAIVEN = 20; const val ANCHURA = 21; const val VOLUMEN = 22 }
+object Gi { const val PERCUSION = 9; const val CAIDA = 10; const val CLIC = 11; const val VIBRATO = 12; const val VELOCIDAD = 13; const val FONDO = 14; const val SAT = 15; const val VOLUMEN = 16 }
+object Fi { const val PUA = 0; const val POSICION = 1; const val DURACION = 2; const val BRILLO = 3; const val RIGIDEZ = 4; const val CUERPO = 5; const val ARCO = 6; const val DESAFINAR = 7; const val SOLTAR = 8; const val VAIVEN = 9; const val ANCHURA = 10; const val VOLUMEN = 11 }
+object Mr { const val DENSIDAD = 0; const val LADOS = 1; const val ANCHURA = 2; const val SUB = 3; const val RUIDO = 4; const val CORTE = 5; const val RESO = 6; const val ENV = 7; const val ATAQUE = 8; const val CAIDA = 9; const val SOSTEN = 10; const val SOLTAR = 11; const val RITMO = 12; const val FONDO = 13; const val DESLIZAR = 14; const val VOLUMEN = 15 }
+object Px { const val A = 0; const val B = 1; const val C = 2; const val MEZCLA = 3; const val RESOLUCION = 4; const val MUESTREO = 5; const val BARRIDO = 6; const val BARRIDO_TIEMPO = 7; const val ARPEGIO = 8; const val ARPEGIO_RITMO = 9; const val ATAQUE = 10; const val CAIDA = 11; const val SOSTEN = 12; const val SOLTAR = 13; const val VOLUMEN = 14 }
+object Ca { const val VOLUMEN = 96; const val LADO = 97; const val GRAVES = 98; const val MEDIOS = 99; const val AGUDOS = 100; const val ECO = 101; const val ESPACIO = 102; const val MUDO = 103; const val EFECTO = 104 }
 object Ma { const val VOLUMEN = 8; const val EFECTO = 9 }
+
+/** Relación de frecuencia de cada operador de Cobre. Igual que en el motor. */
+val RELACIONES = listOf("0.25", "0.5", "1", "1.41", "2", "2.5", "3", "3.5", "4", "5", "6", "7", "8", "9", "11", "14")
+/** Quién modula a cada operador y quiénes se oyen, para dibujar la conexión. Igual que en el motor. */
+class Conexion(val entra: List<Int>, val suena: Int)
+val CONEXIONES = listOf(Conexion(listOf(2, 4, 8, 0), 1), Conexion(listOf(2, 12, 0, 0), 1), Conexion(listOf(6, 0, 8, 0), 1), Conexion(listOf(2, 0, 8, 0), 5), Conexion(listOf(8, 8, 8, 0), 7), Conexion(listOf(0, 4, 8, 0), 3), Conexion(listOf(0, 0, 8, 0), 7), Conexion(listOf(0, 0, 0, 0), 15))
+val BARRAS = listOf("16", "5.3", "8", "4", "2.7", "2", "1.6", "1.3", "1")
+private val ARPEGIOS = listOf("Apagado", "Octava", "Quinta", "Mayor", "Menor", "Mayor 7", "Menor 7", "Suspendido")
 
 enum class Tipo(val num: Int, val clave: String, val nombre: String, val bajada: String, val octava: Int, val params: List<Par>) {
     ACIDA(1, "acida", "Ácida", "Bajo ácido", 36, pares(
@@ -104,17 +123,64 @@ enum class Tipo(val num: Int, val clave: String, val nombre: String, val bajada:
         Triple("resonancia", "Resonancia", .25f), Triple("envolvente", "Envolvente", .4f), Triple("ataque", "Ataque", .02f), Triple("caida", "Caída", .45f), Triple("sosten", "Sostén", .6f),
         Triple("soltar", "Soltar", .35f), Triple("vaiven_ritmo", "Ritmo", .3f), Triple("vaiven_fondo", "Fondo", 0f), Triple("volumen", "Volumen", .75f))),
     VELO(4, "velo", "Velo", "Pad armónico", 60, listOf(.95f, .45f, .32f, .55f, .2f, .38f, .12f, .28f, .1f, .2f, .06f, .14f, .05f, .1f, .05f, .07f).mapIndexed { i, v -> Par(i, "armonico${i + 1}", "Armónico", v) } +
-        pares(Triple("ataque", "Ataque", .3f), Triple("soltar", "Soltar", .55f), Triple("vaiven", "Vaivén", .35f), Triple("anchura", "Anchura", .6f), Triple("brillo", "Brillo", .5f), Triple("aire", "Aire", .15f), Triple("volumen", "Volumen", .75f), desde = 16))
+        pares(Triple("ataque", "Ataque", .3f), Triple("soltar", "Soltar", .55f), Triple("vaiven", "Vaivén", .35f), Triple("anchura", "Anchura", .6f), Triple("brillo", "Brillo", .5f), Triple("aire", "Aire", .15f), Triple("volumen", "Volumen", .75f), desde = 16)),
+    COBRE(5, "cobre", "Cobre", "Síntesis FM", 60, listOf(listOf(2 / 15f, .8f, .6f, .35f), listOf(4 / 15f, .4f, .45f, .15f), listOf(2 / 15f, .5f, .55f, .25f), listOf(1f, .3f, .25f, 0f)).flatMapIndexed { o, v ->
+        listOf("relacion" to "Relación", "nivel" to "Nivel", "caida" to "Caída", "sosten" to "Sostén").mapIndexed { i, (c, n) -> Par(o * 4 + i, "op${o + 1}_$c", n, v[i]) } } +
+        pares(Triple("conexion", "Conexión", 3 / 7f), Triple("retorno", "Retorno", .15f), Triple("ataque", "Ataque", .02f), Triple("soltar", "Soltar", .4f), Triple("vaiven", "Vaivén", .1f), Triple("anchura", "Anchura", .5f), Triple("volumen", "Volumen", .75f), desde = 16)),
+    GIRO(6, "giro", "Giro", "Órgano de ruedas", 60, listOf(.9f, .7f, 1f, .55f, 0f, 0f, 0f, 0f, .35f).mapIndexed { i, v -> Par(i, "barra${i + 1}", "Barra", v) } +
+        pares(Triple("percusion", "Percusión", .45f), Triple("percusion_caida", "Caída", .35f), Triple("clic", "Clic", .35f), Triple("vibrato", "Vibrato", .1f), Triple("velocidad", "Velocidad", .15f), Triple("fondo", "Fondo", .65f), Triple("saturacion", "Saturación", .35f), Triple("volumen", "Volumen", .75f), desde = 9)),
+    FIBRA(7, "fibra", "Fibra", "Cuerdas físicas", 48, pares(
+        Triple("pua", "Púa", .55f), Triple("posicion", "Posición", .6f), Triple("duracion", "Duración", .7f), Triple("brillo", "Brillo", .72f), Triple("rigidez", "Rigidez", .1f), Triple("cuerpo", "Cuerpo", .4f),
+        Triple("arco", "Arco", 0f), Triple("desafinar", "Desafinar", .2f), Triple("soltar", "Soltar", .25f), Triple("vaiven", "Vaivén", 0f), Triple("anchura", "Anchura", .5f), Triple("volumen", "Volumen", .75f))),
+    MAREA(8, "marea", "Marea", "Siete sierras", 60, pares(
+        Triple("densidad", "Densidad", .45f), Triple("lados", "Lados", .7f), Triple("anchura", "Anchura", .75f), Triple("sub", "Sub", .25f), Triple("ruido", "Ruido", 0f), Triple("corte", "Corte", .62f), Triple("resonancia", "Resonancia", .15f), Triple("envolvente", "Envolvente", .25f),
+        Triple("ataque", "Ataque", .03f), Triple("caida", "Caída", .5f), Triple("sosten", "Sostén", .75f), Triple("soltar", "Soltar", .35f), Triple("vaiven_ritmo", "Ritmo", .3f), Triple("vaiven_fondo", "Fondo", 0f), Triple("deslizar", "Deslizar", 0f), Triple("volumen", "Volumen", .75f))),
+    PIXEL(9, "pixel", "Píxel", "Fórmulas de 8 bits", 60, pares(
+        Triple("a", "a", .5f), Triple("b", "b", .25f), Triple("c", "c", .5f), Triple("mezcla", "Mezcla", 0f), Triple("resolucion", "Resolución", 1f), Triple("muestreo", "Muestreo", 1f), Triple("barrido", "Barrido", .5f), Triple("barrido_tiempo", "Tiempo", .3f),
+        Triple("arpegio", "Arpegio", 0f), Triple("arpegio_ritmo", "Ritmo", .6f), Triple("ataque", "Ataque", 0f), Triple("caida", "Caída", .4f), Triple("sosten", "Sostén", .7f), Triple("soltar", "Soltar", .15f), Triple("volumen", "Volumen", .75f), centrados = setOf("barrido")));
+
+    /** Lo que se lee en la pantalla al mover una perilla que avanza por pasos, o null si es continua. */
+    fun lectura(i: Int, v: Float): String? = when {
+        this == COBRE && i < 16 && i % 4 == 0 -> "×" + RELACIONES[(v * 15).roundToInt()]
+        this == COBRE && i == Co.CONEXION -> "${(v * 7).roundToInt() + 1}"
+        this == PIXEL && i == Px.ARPEGIO -> tr(ARPEGIOS[(v * 7).roundToInt()])
+        this == PIXEL && i < 3 -> "${(v * 255).roundToInt()}"
+        else -> null
+    }
 }
 
-class Efecto(val nombre: String, val a: String, val b: String, val bajada: String, val dibujo: String)
-/** El orden es el del motor, desde 1. */
+class Perilla4(val nombre: String, val inicial: Float, val lectura: List<String>? = null)
+class Efecto(val nombre: String, val bajada: String, val dibujo: String, vararg val perillas: Perilla4)
+private infix fun String.a(v: Float) = Perilla4(this, v)
+private val TIEMPOS = listOf("1/32", "1/16", "1/8T", "1/8", "1/8.", "1/4", "1/4.", "1/2")
+/** El orden es el del motor, desde 1. Solo se agregan al final. */
 val EFECTOS = listOf(
-    Efecto("Compresor", "Umbral", "Cantidad", "Más golpe y cuerpo", "M3 17L12 8l9-3"), Efecto("Distorsión", "Cantidad", "Tono", "Sonido sucio", "M2 15h4V5h5v10h5V5h6"),
-    Efecto("Bits", "Pérdida", "Mezcla", "Sonido digital roto", "M2 16v-4h4V8h5V4h4v5h5v6h2"), Efecto("Autofiltro", "Ritmo", "Barrido", "Filtro que se mueve", "M2 8h9c5 0 4 10 9 10M17 4l4 2-4 3"),
-    Efecto("Coro", "Ritmo", "Fondo", "Ensancha el sonido", "M2 9c4-7 7-7 10 0s6 7 10 0M2 16c4-7 7-7 10 0s6 7 10 0"), Efecto("Trémolo", "Ritmo", "Fondo", "Sube y baja el volumen", "M3 11v2M7 8v8M12 4v16M17 8v8M21 11v2"))
+    Efecto("Compresor", "Más golpe y cuerpo", "M3 17L12 8l9-3", "Umbral" a .5f, "Cantidad" a .5f, "Ataque" a .5f, "Soltar" a .5f),
+    Efecto("Distorsión", "Sonido sucio", "M2 15h4V5h5v10h5V5h6", "Cantidad" a .5f, "Tono" a .5f, Perilla4("Curva", 0f, listOf("Tubo", "Dura", "Fuzz", "Octava")), "Mezcla" a 1f),
+    Efecto("Bits", "Sonido digital roto", "M2 16v-4h4V8h5V4h4v5h5v6h2", "Pérdida" a .45f, "Bits" a .5f, "Tono" a 1f, "Mezcla" a 1f),
+    Efecto("Autofiltro", "Filtro que se mueve", "M2 8h9c5 0 4 10 9 10M17 4l4 2-4 3", "Ritmo" a .4f, "Barrido" a .5f, "Resonancia" a .72f, "Corte" a .82f),
+    Efecto("Coro", "Ensancha el sonido", "M2 9c4-7 7-7 10 0s6 7 10 0M2 16c4-7 7-7 10 0s6 7 10 0", "Ritmo" a .4f, "Fondo" a .5f, "Anchura" a .5f, "Mezcla" a .5f),
+    Efecto("Trémolo", "Sube y baja el volumen", "M3 11v2M7 8v8M12 4v16M17 8v8M21 11v2", "Ritmo" a .5f, "Fondo" a .6f, "Forma" a 0f, "Anchura" a .25f),
+    Efecto("Flanger", "Avión que pasa", "M2 18C8 18 8 6 14 6s6 12 8 12M2 12c5 0 6-6 10-6", "Ritmo" a .25f, "Fondo" a .55f, "Repetición" a .8f, "Mezcla" a .6f),
+    Efecto("Fases", "Ondas que se cruzan", "M2 12c3-8 7-8 10 0s7 8 10 0M2 12c3 8 7 8 10 0s7-8 10 0", "Ritmo" a .3f, "Fondo" a .6f, "Repetición" a .45f, "Mezcla" a .7f),
+    Efecto("Retardo", "Eco a tiempo, de lado a lado", "M4 4v16M10 7v10M15 9v6M20 11v2", Perilla4("Tiempo", 4 / 7f, TIEMPOS), "Repetición" a .45f, "Tono" a .6f, "Mezcla" a .4f),
+    Efecto("Sala", "Reverberación de una pieza", "M3 20V9l9-6 9 6v11zM9 20v-6h6v6", "Tamaño" a .45f, "Cola" a .5f, "Apagado" a .4f, "Mezcla" a .4f),
+    Efecto("Limitador", "Fuerte sin pasarse", "M3 7h18M3 17l4-7h10l4 7", "Ganancia" a .4f, "Techo" a .8f, "Soltar" a .4f),
+    Efecto("Ecualizador", "Realza o quita una zona", "M2 16c6 0 6-10 10-10s4 10 10 10", "Frecuencia" a .55f, "Ganancia" a .7f, "Ancho" a .5f, "Agudos" a .5f),
+    Efecto("Octavador", "Suma octavas", "M8 4v12a3 3 0 1 1-2-2.800M17 8v12a3 3 0 1 1-2-2.800", "Abajo" a .6f, "Dos abajo" a 0f, "Arriba" a 0f, "Directo" a .8f),
+    Efecto("Vibrato", "Tiembla la afinación", "M2 12c1.500-5 3-5 4.500 0s3 5 4.500 0 3-5 4.500 0 3 5 4.500 0", "Ritmo" a .65f, "Fondo" a .4f, "Anchura" a 0f),
+    Efecto("Paneo", "Va de un lado al otro", "M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4", "Ritmo" a .35f, "Fondo" a .8f, "Forma" a 0f, "Centro" a .5f),
+    Efecto("Filtro", "Cuatro filtros en uno", "M3 7h9c4 0 4 11 9 11", "Corte" a .6f, "Resonancia" a .4f, Perilla4("Tipo", 0f, listOf("Pasabajos", "Pasabanda", "Pasaaltos", "Muesca")), "Saturación" a 0f),
+    Efecto("Cabina", "Amplificador de guitarra", "M4 3h16v18H4zM12 13m-4.500 0a4.500 4.500 0 1 0 9 0a4.500 4.500 0 1 0-9 0", "Tamaño" a .5f, "Brillo" a .5f, "Empuje" a .5f, "Mezcla" a 1f),
+    Efecto("Vinilo", "Disco viejo", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4", "Polvo" a .5f, "Soplo" a .35f, "Vaivén" a .4f, "Edad" a .5f),
+    Efecto("Peine", "Resuena en una nota", "M3 6h18M5 6v12M9 6v12M13 6v12M17 6v12M21 6v12", "Nota" a .4f, "Repetición" a .8f, "Apagado" a .25f, "Mezcla" a .5f),
+    Efecto("Anillo", "Metálico y robótico", "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M8 12c2-5 6 5 8 0", "Frecuencia" a .5f, "Barrido" a 0f, "Ritmo" a .4f, "Mezcla" a .6f),
+    Efecto("Anchura", "Abre o cierra el estéreo", "M12 5v14M8 8l-5 4 5 4M16 8l5 4-5 4", "Ancho" a .65f, "Espejo" a .3f, "Graves al centro" a .4f),
+    Efecto("Puerta", "Corta al ritmo", "M3 18V6h4v12h4V6h2v12h4V6h4v12", Perilla4("Dibujo", 0f, List(8) { "${it + 1}" }), Perilla4("Ritmo", 2 / 3f, listOf("1/8", "1/16", "1/32", "1/64")), "Suavidad" a .25f, "Fondo" a 1f),
+    Efecto("Transitorios", "Golpe y cuerpo por separado", "M3 19L7 4l3 11 4-4 7 6", "Golpe" a .75f, "Cuerpo" a .5f, "Nivel" a .5f),
+    Efecto("Pliegue", "Dobla la onda", "M2 12l4-7 3 9 3-5 3 5 3-9 4 7", "Cantidad" a .45f, "Simetría" a .5f, "Tono" a .75f, "Mezcla" a .8f))
 
-private fun espacios(desde: Int) = (0..1).flatMap { k -> listOf(Triple("tipo", "Efecto", 0f), Triple("a", "Efecto", .5f), Triple("b", "Efecto", .5f), Triple("encendido", "Efecto", 1f)).mapIndexed { i, (c, n, v) -> Par(desde + k * 4 + i, "efecto${k + 1}_$c", n, v) } }
+private fun espacios(desde: Int) = (0..1).flatMap { k -> listOf("clase" to 0f, "a" to .5f, "b" to .5f, "c" to .5f, "d" to .5f, "encendido" to 1f).mapIndexed { i, (c, v) -> Par(desde + k * POR_EFECTO + i, "efecto${k + 1}_$c", "Efecto", v) } }
 
 object Mezcla {
     val canal = pares(Triple("volumen", "Volumen", .75f), Triple("lado", "Lado", .5f), Triple("graves", "Graves", .5f), Triple("medios", "Medios", .5f), Triple("agudos", "Agudos", .5f),
@@ -153,7 +219,9 @@ data class Clip(val id: Int, val inicio: Int, val largo: Int, val patron: String
 
 data class Pista(
     val id: Int, val tipo: Tipo, val nombre: String = tipo.nombre, val valores: List<Float> = iniciales(tipo), val preset: String = Fabrica.de(tipo)[0].nombre,
-    val patrones: Map<String, Patron> = emptyMap(), val actual: String = "A1", val octava: Int = tipo.octava, val clips: List<Clip> = emptyList(), val solo: Boolean = false
+    val patrones: Map<String, Patron> = emptyMap(), val actual: String = "A1", val octava: Int = tipo.octava, val clips: List<Clip> = emptyList(), val solo: Boolean = false,
+    /** Solo en Píxel: lo que suena. */
+    val formulas: Pair<String, String>? = Fabrica.de(tipo)[0].formulas
 ) {
     val mudo get() = valores[Ca.MUDO] > .5f
     val patron get() = patrones[actual] ?: Patron()
@@ -215,60 +283,9 @@ data class Proyecto(
     }
 }
 
-data class Preset(val tipo: Tipo, val nombre: String, val valores: Map<Int, Float>) {
+data class Preset(val tipo: Tipo, val nombre: String, val valores: Map<Int, Float>, val formulas: Pair<String, String>? = null) {
     fun valor(p: Par) = valores[p.i] ?: p.inicial
     fun todos() = tipo.params.associate { it.i to valor(it) }
-}
-
-object Fabrica {
-    private fun a(n: String, vararg v: Pair<Int, Float>) = Preset(Tipo.ACIDA, n, v.toMap())
-    private fun s(n: String, vararg v: Pair<Int, Float>) = Preset(Tipo.PRISMA, n, v.toMap())
-    /** Tono, golpe, caída y nivel de cada golpe, de 0 a 100. */
-    private fun p(n: String, vararg g: List<Int>) = Preset(Tipo.PULSO, n, g.flatMapIndexed { i, l -> l.mapIndexed { j, v -> i * 4 + j to v / 100f } }.toMap())
-
-    private val acida = listOf(
-        a("Neblina"),
-        a("Goma", Ac.CORTE to .2f, Ac.RESO to .42f, Ac.ENV to .72f, Ac.CAIDA to .28f, Ac.SAT to .15f),
-        a("Filo", Ac.CORTE to .46f, Ac.RESO to .88f, Ac.ENV to .5f, Ac.CAIDA to .6f, Ac.SAT to .7f),
-        a("Subsuelo", Ac.CORTE to .22f, Ac.RESO to .1f, Ac.ENV to .18f, Ac.CAIDA to .3f, Ac.ONDA to 1f, Ac.SAT to .3f, Ac.VOLUMEN to .85f),
-        a("Garúa", Ac.CORTE to .4f, Ac.RESO to .6f, Ac.ENV to .3f, Ac.RITMO to .22f, Ac.FONDO to .45f, Ac.ONDA to 1 / 3f),
-        a("Ceniza", Ac.CORTE to .3f, Ac.RESO to .8f, Ac.ENV to .66f, Ac.CAIDA to .2f, Ac.SAT to .95f, Ac.ACENTO to .9f, Ac.VOLUMEN to .65f),
-        a("Junco", Ac.CORTE to .55f, Ac.RESO to .25f, Ac.ENV to .25f, Ac.CAIDA to .5f, Ac.ONDA to 2 / 3f, Ac.DESLIZAR to .6f, Ac.SAT to .2f),
-        a("Turbina", Ac.CORTE to .34f, Ac.RESO to .75f, Ac.ENV to .4f, Ac.RITMO to .62f, Ac.FONDO to .6f, Ac.SAT to .5f),
-        a("Cuerda", Ac.CORTE to .38f, Ac.RESO to .12f, Ac.ENV to .34f, Ac.CAIDA to .4f, Ac.ACENTO to .3f, Ac.SAT to .22f, Ac.DESLIZAR to .1f, Ac.VOLUMEN to .8f)
-    )
-    private val pulso = listOf(
-        p("Galpón"),
-        p("Cemento", listOf(40, 70, 60, 85), listOf(38, 70, 62, 78), listOf(45, 60, 60, 70), listOf(40, 60, 40, 70), listOf(45, 60, 40, 68), listOf(45, 60, 55, 65), listOf(38, 60, 55, 75), listOf(40, 50, 40, 60)),
-        p("Papel", listOf(60, 35, 28, 78), listOf(66, 75, 25, 68), listOf(62, 40, 25, 66), listOf(65, 70, 20, 66), listOf(66, 70, 25, 64), listOf(62, 60, 32, 60), listOf(64, 40, 30, 70), listOf(62, 60, 20, 55)),
-        p("Trueno", listOf(30, 55, 92, 85), listOf(30, 60, 85, 76), listOf(32, 60, 88, 70), listOf(30, 60, 80, 70), listOf(34, 40, 55, 66), listOf(32, 40, 85, 62), listOf(30, 70, 88, 78), listOf(28, 50, 80, 58)),
-        p("Juguete", listOf(76, 85, 35, 78), listOf(80, 40, 30, 68), listOf(80, 60, 30, 66), listOf(82, 40, 45, 68), listOf(80, 20, 35, 66), listOf(78, 20, 45, 62), listOf(80, 80, 40, 72), listOf(80, 80, 45, 62))
-    )
-    private val prisma = listOf(
-        s("Rocío"),
-        s("Cristal", Pr.ONDA1 to 2 / 3f, Pr.ONDA2 to 1f, Pr.DESAFINAR to .2f, Pr.CORTE to .55f, Pr.RESO to .3f, Pr.ENV to .55f, Pr.ATAQUE to 0f, Pr.CAIDA to .4f, Pr.SOSTEN to .05f, Pr.SOLTAR to .45f, Pr.VOLUMEN to .85f),
-        s("Tecla", Pr.ONDA1 to 2 / 3f, Pr.ONDA2 to 0f, Pr.MEZCLA to .3f, Pr.DESAFINAR to .15f, Pr.CORTE to .46f, Pr.RESO to .1f, Pr.ENV to .5f, Pr.ATAQUE to 0f, Pr.CAIDA to .58f, Pr.SOSTEN to .22f, Pr.SOLTAR to .3f, Pr.VOLUMEN to .82f),
-        s("Tubos", Pr.ONDA1 to 1f, Pr.ONDA2 to 2 / 3f, Pr.MEZCLA to .5f, Pr.DESAFINAR to .12f, Pr.CORTE to .75f, Pr.RESO to .05f, Pr.ENV to 0f, Pr.ATAQUE to .06f, Pr.SOSTEN to 1f, Pr.SOLTAR to .15f, Pr.VOLUMEN to .7f),
-        s("Púa", Pr.ONDA1 to 0f, Pr.ONDA2 to 1 / 3f, Pr.MEZCLA to .35f, Pr.DESAFINAR to .22f, Pr.CORTE to .42f, Pr.RESO to .22f, Pr.ENV to .62f, Pr.ATAQUE to 0f, Pr.CAIDA to .36f, Pr.SOSTEN to .1f, Pr.SOLTAR to .28f, Pr.VOLUMEN to .82f),
-        s("Cuerdas", Pr.ONDA1 to 0f, Pr.ONDA2 to 0f, Pr.MEZCLA to .5f, Pr.DESAFINAR to .55f, Pr.CORTE to .56f, Pr.RESO to .08f, Pr.ENV to .12f, Pr.ATAQUE to .32f, Pr.SOSTEN to .9f, Pr.SOLTAR to .5f, Pr.VOLUMEN to .7f),
-        s("Nube", Pr.ONDA1 to 2 / 3f, Pr.ONDA2 to 0f, Pr.MEZCLA to .4f, Pr.DESAFINAR to .6f, Pr.CORTE to .4f, Pr.RESO to .15f, Pr.ENV to .15f, Pr.ATAQUE to .5f, Pr.SOSTEN to .9f, Pr.SOLTAR to .7f, Pr.RITMO to .12f, Pr.FONDO to .22f, Pr.VOLUMEN to .8f),
-        s("Bronce", Pr.ONDA1 to 0f, Pr.ONDA2 to 0f, Pr.DESAFINAR to .3f, Pr.CORTE to .4f, Pr.RESO to .15f, Pr.ENV to .55f, Pr.ATAQUE to .16f, Pr.CAIDA to .55f, Pr.SOSTEN to .7f, Pr.SOLTAR to .22f, Pr.VOLUMEN to .75f),
-        s("Caña", Pr.ONDA1 to 1 / 3f, Pr.ONDA2 to 2 / 3f, Pr.MEZCLA to .5f, Pr.DESAFINAR to .08f, Pr.CORTE to .5f, Pr.RESO to .2f, Pr.ENV to .2f, Pr.ATAQUE to .12f, Pr.SOSTEN to .85f, Pr.SOLTAR to .18f, Pr.VOLUMEN to .72f),
-        s("Punta", Pr.ONDA1 to 0f, Pr.ONDA2 to 1 / 3f, Pr.MEZCLA to .5f, Pr.DESAFINAR to .4f, Pr.CORTE to .66f, Pr.RESO to .4f, Pr.ENV to .3f, Pr.ATAQUE to .02f, Pr.SOSTEN to .8f, Pr.SOLTAR to .25f, Pr.VOLUMEN to .72f)
-    )
-    /** Dieciséis armónicos y después ataque, soltar, vaivén, anchura, brillo y aire, de 0 a 100. */
-    private fun v(n: String, armonicos: List<Int>, vararg r: Int) = Preset(Tipo.VELO, n, armonicos.mapIndexed { i, x -> i to x / 100f }.toMap() + r.mapIndexed { i, x -> Ve.ATAQUE + i to x / 100f })
-    private val velo = listOf(
-        Preset(Tipo.VELO, "Austral", emptyMap()),
-        v("Glaciar", listOf(90, 10, 60, 5, 45, 4, 34, 3, 26, 2, 20, 2, 15, 1, 11, 1), 55, 75, 45, 80, 62, 25),
-        v("Lenga", listOf(95, 70, 25, 40, 10, 12, 5, 14, 3, 4, 2, 3, 1, 1, 1, 1), 22, 45, 20, 45, 38, 6),
-        v("Órgano viejo", listOf(85, 80, 60, 70, 8, 45, 5, 55, 4, 6, 3, 30, 2, 2, 2, 36), 4, 18, 55, 35, 60, 4),
-        v("Niebla", listOf(70, 30, 12, 8, 4, 3, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0), 62, 85, 60, 90, 30, 62),
-        v("Vitral", listOf(80, 35, 50, 30, 42, 26, 36, 22, 30, 18, 25, 15, 21, 12, 17, 10), 30, 60, 30, 70, 72, 10),
-        v("Quena", listOf(95, 18, 34, 8, 12, 4, 5, 2, 2, 1, 1, 0, 0, 0, 0, 0), 14, 22, 50, 15, 48, 55)
-    )
-    fun de(t: Tipo) = when (t) { Tipo.ACIDA -> acida; Tipo.PULSO -> pulso; Tipo.PRISMA -> prisma; Tipo.VELO -> velo }
-    fun preset(t: Tipo, nombre: String) = de(t).first { it.nombre == nombre }
 }
 
 /** La canción de muestra con la que se abre la app por primera vez. */
@@ -287,7 +304,7 @@ fun muestra(id: () -> Int): Proyecto {
         Pista(2, Tipo.PRISMA, patrones = mapOf(
             "A1" to p("3,67,1,.8 6,70,1,.8 9,63,1,.7 12,65,1,.8 14,67,1,.9"),
             "A2" to p("0,60,1,.8 2,63,1,.7 4,67,1,.8 6,70,1,.9 8,67,1,.7 10,63,1,.7 12,65,1,.8 14,63,1,.7")),
-            clips = c(6..7 to "A1", 8..9 to "A2", 12..13 to "A1")).con(mapOf(Ca.ECO to .45f, Ca.ESPACIO to .4f, Ca.EFECTO to .5f)),
+            clips = c(6..7 to "A1", 8..9 to "A2", 12..13 to "A1")).con(mapOf(Ca.ECO to .45f, Ca.ESPACIO to .4f, Ca.EFECTO to .05f)),
         Pista(3, Tipo.VELO, patrones = mapOf(
             "A1" to p("0,60,8,.8 0,63,8,.8 0,67,8,.8 8,63,8,.8 8,67,8,.8 8,70,8,.8"),
             "A2" to p("0,60,8,.8 0,63,8,.8 0,68,8,.8 8,62,8,.8 8,65,8,.8 8,70,8,.8")),

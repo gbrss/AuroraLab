@@ -272,7 +272,7 @@ private fun Fuerzas(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(Round
 @Composable
 private fun ElegirCarril(e: Estudio, modifier: Modifier) {
     val q = e.pista
-    val lista = listOf<Int?>(null) + q.tipo.params.filter { !it.clave.startsWith("onda") }.map { it.i } + (CANAL until Ca.MUDO) + (0..1).filter { e.efecto(q.id, it) > 0 }.flatMap { listOf(Ca.EFECTO + it * 4 + 1, Ca.EFECTO + it * 4 + 2) }
+    val lista = listOf<Int?>(null) + q.tipo.params.filter { !it.clave.startsWith("onda") }.map { it.i } + (CANAL until Ca.MUDO) + (0..1).filter { e.efecto(q.id, it) > 0 }.flatMap { k -> EFECTOS[e.efecto(q.id, k) - 1].perillas.indices.map { j -> Ca.EFECTO + k * POR_EFECTO + 1 + j } }
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(5), modifier, verticalArrangement = Arrangement.spacedBy(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         items(lista.size) { k ->
             val i = lista[k]; val con = i != null && e.patron.curvas.containsKey(i)

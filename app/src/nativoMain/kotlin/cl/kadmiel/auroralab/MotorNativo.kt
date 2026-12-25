@@ -10,6 +10,7 @@ internal object Jni {
     external fun tipo(h: Long, pista: Int, tipo: Int)
     external fun param(h: Long, pista: Int, p: Int, v: Float)
     external fun patron(h: Long, pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray)
+    external fun formulas(h: Long, pista: Int, una: String, otra: String): Int
     external fun tempo(h: Long, v: Float)
     external fun shuffle(h: Long, v: Float, semicorcheas: Boolean)
     external fun metronomo(h: Long, activo: Boolean, volumen: Float)
@@ -43,6 +44,7 @@ class MotorNativo internal constructor(private val h: Long) : MotorAparte {
     override fun tipo(pista: Int, tipo: Int) = Jni.tipo(h, pista, tipo)
     override fun param(pista: Int, p: Int, v: Float) = Jni.param(h, pista, p, v)
     override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray) = Jni.patron(h, pista, compases, notas, puntos)
+    override fun formulas(pista: Int, una: String, otra: String) = Jni.formulas(h, pista, una, otra)
     override fun tempo(v: Float) = Jni.tempo(h, v)
     override fun shuffle(v: Float, semicorcheas: Boolean) = Jni.shuffle(h, v, semicorcheas)
     override fun metronomo(activo: Boolean, volumen: Float) = Jni.metronomo(h, activo, volumen)

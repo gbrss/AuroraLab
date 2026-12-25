@@ -37,6 +37,10 @@ JNI(void, patron)(JNIEnv* e, jobject, jlong h, jint t, jint compases, jfloatArra
     for (size_t i = 0; i + 2 < d.size(); i += 3) p.puntos.push_back({d[i], int(d[i + 1]), d[i + 2]});
     en(h).ponerPatron(t, p);
 }
+JNI(jint, formulas)(JNIEnv* e, jobject, jlong h, jint t, jstring una, jstring otra) {
+    const auto texto = [&](jstring s) { const char* c = e->GetStringUTFChars(s, nullptr); std::string r = c ? c : ""; if (c) e->ReleaseStringUTFChars(s, c); return r; };
+    return en(h).ponerFormulas(t, texto(una), texto(otra));
+}
 JNI(void, tempo)(JNIEnv*, jobject, jlong h, jfloat v) { en(h).ponerTempo(v); }
 JNI(void, shuffle)(JNIEnv*, jobject, jlong h, jfloat v, jboolean s) { en(h).ponerShuffle(v, s); }
 JNI(void, metronomo)(JNIEnv*, jobject, jlong h, jboolean a, jfloat v) { en(h).ponerMetronomo(a, v); }

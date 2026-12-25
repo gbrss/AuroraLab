@@ -106,6 +106,11 @@ private fun Marco(e: Estudio, animar: Boolean) {
                         Tipo.PULSO -> Pulso(e)
                         Tipo.PRISMA -> Prisma(e) { tiempo }
                         Tipo.VELO -> Velo(e)
+                        Tipo.COBRE -> Cobre(e)
+                        Tipo.GIRO -> Giro(e)
+                        Tipo.FIBRA -> Fibra(e) { tiempo }
+                        Tipo.MAREA -> Marea(e)
+                        Tipo.PIXEL -> Pixel(e)
                     }
                     Vista.PRESETS -> Presets(e)
                     Vista.AGREGAR -> Agregar(e)
@@ -224,9 +229,9 @@ fun Placa(colores: List<Color>, contenido: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.fillMaxSize().padding(17.dp, 6.dp), Arrangement.spacedBy(6.dp), content = contenido)
 }
 
-/** Título, pantalla de presets y silencio. Lo comparten las tres máquinas. */
+/** Título, pantalla de presets y silencio. Lo comparten todas las máquinas. */
 @Composable
-private fun Encabezado(e: Estudio) = Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+internal fun Encabezado(e: Estudio) = Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     val q = e.pista
     Titulo(q.nombre, if (q.nombre == q.tipo.nombre) q.tipo.bajada else q.tipo.nombre, Modifier.width(128.dp))
     Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(C.fondo), verticalAlignment = Alignment.CenterVertically) {
@@ -358,7 +363,7 @@ fun Casilla(t: String, elegida: Boolean, llena: Boolean, etiqueta: String, modif
     }
 
 @Composable
-private fun FilaPatrones(e: Estudio, modifier: Modifier) = Row(modifier, Arrangement.spacedBy(5.dp)) {
+internal fun FilaPatrones(e: Estudio, modifier: Modifier) = Row(modifier, Arrangement.spacedBy(5.dp)) {
     val alto = Modifier.fillMaxHeight(); val q = e.pista; val banco = q.actual[0]; val color = q.tipo.color
     Box(alto.width(54.dp).clip(RoundedCornerShape(8.dp)).background(C.fondo).tocable(tr("Banco {0}, elegir otro", banco)) { e.eligiendoPatron = !e.eligiendoPatron }, Alignment.Center) { Texto("$banco", 21.sp, peso = FontWeight.Bold) }
     if (e.eligiendoPatron) for (b in 'A'..'H') Casilla("$b", b == banco, (1..8).any { q.lleno("$b$it") }, tr("Banco {0}", b), alto.weight(1f), color) { e.elegirPatron("$b${q.actual[1]}"); e.eligiendoPatron = false }
@@ -379,16 +384,19 @@ private fun Agregar(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B09
     LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(e.p.pistas, key = { it.id }) { q ->
             val on = q.id == e.p.sel
-            Row(Modifier.height(48.dp).clip(RoundedCornerShape(10.dp)).background(Brush.horizontalGradient(q.tipo.placa)).then(if (on) Modifier.border(2.dp, C.calipso, RoundedCornerShape(10.dp)) else Modifier).tocable(tr("Elegir {0}", tr(q.nombre))) { e.elegirPista(q.id); e.vista = Vista.AGREGAR }.padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Row(Modifier.height(44.dp).clip(RoundedCornerShape(10.dp)).background(Brush.horizontalGradient(q.tipo.placa)).then(if (on) Modifier.border(2.dp, C.calipso, RoundedCornerShape(10.dp)) else Modifier).tocable(tr("Elegir {0}", tr(q.nombre))) { e.elegirPista(q.id); e.vista = Vista.AGREGAR }.padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Icono(q.tipo.dibujo, q.tipo.color, Modifier.size(20.dp), 2.4f); Texto(q.nombre, 16.sp, C.claro, FontWeight.SemiBold)
             }
         }
     }
     Texto("Agregar otra", 15.sp, C.claro, FontWeight.Bold)
-    Row(Modifier.fillMaxWidth().height(92.dp), Arrangement.spacedBy(8.dp)) {
-        Tipo.entries.forEach { t ->
-            Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(t.placa)).tocable(tr("Agregar {0}", t.nombre)) { e.agregar(t) }.padding(horizontal = 13.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Icono(t.dibujo, t.color, Modifier.size(34.dp), 1.9f); Column { Texto(t.nombre, 21.sp, C.claro, FontWeight.Bold, Ancho.ANCHA); Texto(t.bajada, 14.sp, C.lila) }
+    // Tres filas de tres, para que las nueve se vean de una vez.
+    Tipo.entries.chunked((Tipo.entries.size + 2) / 3).forEach { fila ->
+        Row(Modifier.fillMaxWidth().height(50.dp), Arrangement.spacedBy(6.dp)) {
+            fila.forEach { t ->
+                Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(11.dp)).background(Brush.linearGradient(t.placa)).tocable(tr("Agregar {0}", t.nombre)) { e.agregar(t) }.padding(horizontal = 12.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
+                    Icono(t.dibujo, t.color, Modifier.size(27.dp), 2f); Column { Texto(t.nombre, 17.sp, C.claro, FontWeight.Bold, Ancho.ANCHA); Texto(t.bajada, 13.sp, C.lila) }
+                }
             }
         }
     }
@@ -624,7 +632,7 @@ private fun Velo(e: Estudio) = Placa(Tipo.VELO.placa) {
     @Composable fun K(p: Int) = Perilla(e, i, a[p], color = C.fucsia)
     Encabezado(e)
     Row(Modifier.fillMaxWidth().height(152.dp), Arrangement.spacedBy(6.dp)) {
-        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp)).background(Color(0x6B040309)).padding(8.dp, 5.dp, 8.dp, 8.dp), Arrangement.spacedBy(4.dp)) { Texto("Armónicos", 12.sp, C.lila, FontWeight.SemiBold); Armonicos(e, Modifier.fillMaxWidth().weight(1f)) }
+        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp)).background(Color(0x6B040309)).padding(8.dp, 5.dp, 8.dp, 8.dp), Arrangement.spacedBy(4.dp)) { Texto("Armónicos", 12.sp, C.lila, FontWeight.SemiBold); Barras(e, 16, Modifier.fillMaxWidth().weight(1f)) }
         Seccion("Movimiento", Modifier.width(128.dp).fillMaxHeight()) { Row { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { K(Ve.ATAQUE); K(Ve.SOLTAR) }; Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { K(Ve.VAIVEN); K(Ve.ANCHURA) } } }
         Seccion("Color", Modifier.width(66.dp).fillMaxHeight()) { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { K(Ve.BRILLO); K(Ve.AIRE) } }
         Seccion("Salida", Modifier.width(66.dp).fillMaxHeight()) { Perilla(e, i, a[Ve.VOLUMEN], 54.dp, 62.dp, C.calipso) }
@@ -640,24 +648,24 @@ private fun Efectos(e: Estudio) {
         val x = eligiendo
         Cabecera(e, "Efectos", "Dos por máquina", if (x == null) "Toca la luz para apagar o encender" else tr("Elige un efecto para {0}", if (x.first == MASTER) tr("Máster") else tr(e.p.pistas.find { it.id == x.first }?.nombre ?: ""))) { if (x != null) Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { eligiendo = null } }
         if (x != null) {
-            LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            LazyVerticalGrid(GridCells.Fixed(5), Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(EFECTOS.size + 1) { k ->
                     val f = EFECTOS.getOrNull(k); val on = e.efecto(x.first, x.second) == (if (f == null) 0 else k + 1)
-                    Column(Modifier.height(164.dp).clip(RoundedCornerShape(12.dp)).background(if (on) C.activo else Color(0x73040309)).tocable(f?.nombre ?: "Ninguno") { e.ponerEfecto(x.first, x.second, if (f == null) 0 else k + 1); eligiendo = null }.padding(14.dp), Arrangement.spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                        Icono(f?.dibujo ?: "M6 6l12 12M18 6L6 18", if (f == null) C.lila else C.calipso, Modifier.size(38.dp), 1.9f); Texto(f?.nombre ?: "Ninguno", 18.sp, C.claro, FontWeight.Bold); Texto(f?.bajada ?: "Dejar el espacio libre", 14.sp, C.lila, alinear = TextAlign.Center, lineas = 2)
+                    Column(Modifier.height(108.dp).clip(RoundedCornerShape(12.dp)).background(if (on) C.activo else Color(0x73040309)).tocable(f?.nombre ?: "Ninguno") { e.ponerEfecto(x.first, x.second, if (f == null) 0 else k + 1); eligiendo = null }.padding(8.dp), Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                        Icono(f?.dibujo ?: "M6 6l12 12M18 6L6 18", if (f == null) C.lila else C.calipso, Modifier.size(28.dp), 2f); Texto(f?.nombre ?: "Ninguno", 15.sp, C.claro, FontWeight.Bold); Texto(f?.bajada ?: "Dejar el espacio libre", 12.sp, C.lila, alinear = TextAlign.Center, lineas = 2)
                     }
                 }
             }
         } else Row(Modifier.fillMaxWidth().weight(1f).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
             (e.p.pistas.map { it.id } + MASTER).forEach { t ->
                 val q = e.p.pistas.find { it.id == t }; val color = q?.tipo?.color ?: C.calipso; val nombre = q?.nombre ?: "Máster"
-                Column(Modifier.width(146.dp).fillMaxHeight(), Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.width(222.dp).fillMaxHeight(), Arrangement.spacedBy(6.dp)) {
                     for (k in 0..1) {
                         val f = EFECTOS.getOrNull(e.efecto(t, k) - 1); val on = f != null && e.encendido(t, k); val pares = if (t == MASTER) Mezcla.master else Mezcla.canal; val base = if (t == MASTER) Ma.EFECTO else Ca.EFECTO - CANAL
                         Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0x6B040309)).padding(8.dp, 3.dp, 8.dp, 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Row(Modifier.fillMaxWidth().height(34.dp).tocable(if (f == null) tr("Agregar efecto a {0}", tr(nombre)) else tr("{0} de {1}, encender o apagar", tr(f.nombre), tr(nombre))) { if (f == null) eligiendo = t to k else e.encenderEfecto(t, k) }, verticalAlignment = Alignment.CenterVertically) { Texto(nombre, 14.sp, C.claro, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Box(Modifier.size(12.dp).background(if (on) color else C.activo, RoundedCornerShape(6.dp))) }
                             Boton(f?.nombre ?: "Agregar", Modifier.fillMaxWidth().height(42.dp), on, color, 15.sp, etiqueta = tr("Elegir efecto para {0}", tr(nombre))) { eligiendo = t to k }
-                            if (f != null) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { Perilla(e, t, pares[base + k * 4 + 1], 56.dp, 65.dp, if (on) color else C.apagado, f.a, nombre); Perilla(e, t, pares[base + k * 4 + 2], 56.dp, 65.dp, if (on) color else C.apagado, f.b, nombre) }
+                            if (f != null) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { f.perillas.forEachIndexed { j, x -> Perilla(e, t, pares[base + k * POR_EFECTO + 1 + j], 46.dp, 51.dp, if (on) color else C.apagado, x.nombre, nombre) } }
                         }
                     }
                 }

@@ -46,8 +46,8 @@ android {
         applicationId = "cl.kadmiel.auroralab"
         minSdk = 26
         targetSdk = 35
-        versionCode = if (versionDePrueba != null) 1 else 4
-        versionName = versionDePrueba ?: "0.3.1"
+        versionCode = if (versionDePrueba != null) 1 else 5
+        versionName = versionDePrueba ?: "0.4.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         externalNativeBuild {
             cmake { arguments += listOf("-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON") }

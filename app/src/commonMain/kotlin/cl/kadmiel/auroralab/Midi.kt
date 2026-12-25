@@ -136,7 +136,7 @@ object Midi {
             val nombre = tr(ins.nombre); val v = (cuentas[nombre] ?: 0) + 1; cuentas[nombre] = v
             Pista(n, ins.tipo, if (v > 1) "$nombre $v" else nombre, preset = ins.preset, patrones = patrones, actual = clips.firstOrNull()?.patron ?: "A1",
                 octava = if (ins.tipo == Tipo.PULSO) 36 else (notas.map { it.altura }.sorted()[notas.size / 2] - 10).coerceIn(12, 84) / 12 * 12, clips = clips
-            ).con(Fabrica.preset(ins.tipo, ins.preset).todos() + mapOf(
+            ).copy(formulas = Fabrica.preset(ins.tipo, ins.preset).formulas).con(Fabrica.preset(ins.tipo, ins.preset).todos() + mapOf(
                 Ca.VOLUMEN to (.75f * p.volumen / 100f * ganancia).coerceIn(0f, 1f), Ca.LADO to if (p.lado == 64) .5f else p.lado / 127f, Ca.ESPACIO to ins.espacio))
         }
         if (danado) avisos += tr("El archivo está incompleto: entró lo que se pudo leer")
@@ -190,7 +190,7 @@ object Midi {
             }
             trozo(ArrayList<Byte>().apply {
                 nombre(q.nombre)?.let { b(0, 0xFF, 3); v(it.size); addAll(it.toList()) }
-                b(0, 0xC0 or canal, when (q.tipo) { Tipo.ACIDA -> 38; Tipo.PULSO -> 0; Tipo.PRISMA -> 81; Tipo.VELO -> 89 })
+                b(0, 0xC0 or canal, when (q.tipo) { Tipo.ACIDA -> 38; Tipo.PULSO -> 0; Tipo.PRISMA -> 81; Tipo.VELO -> 89; Tipo.COBRE -> 4; Tipo.GIRO -> 16; Tipo.FIBRA -> 24; Tipo.MAREA -> 90; Tipo.PIXEL -> 80 })
                 b(0, 0xB0 or canal, 7, (q.valores[Ca.VOLUMEN] / .75f * 100).roundToInt().coerceIn(0, 127), 0, 0xB0 or canal, 10, (q.valores[Ca.LADO] * 127 + .01f).roundToInt().coerceIn(0, 127))
                 var antes = 0
                 ev.sortedWith(compareBy({ it.first }, { it.second })).forEach { (t, _, m) -> v(t - antes); b(*m); antes = t }
@@ -210,21 +210,34 @@ object Midi {
             return if (acordes * 20 < notas.size) Instrumento(Tipo.ACIDA, "Bajo", "Cuerda", 0f) else Instrumento(Tipo.PRISMA, "Bajo", "Púa", 0f)
         }
         return when (g) {
+            4, 5 -> Instrumento(Tipo.COBRE, "Teclas", "Vereda")
+            6 -> Instrumento(Tipo.FIBRA, "Teclas", "Clavecín")
+            7 -> Instrumento(Tipo.COBRE, "Teclas", "Clavija")
             in 0..7 -> Instrumento(Tipo.PRISMA, "Teclas", "Tecla")
-            in 8..15 -> Instrumento(Tipo.PRISMA, "Campanas", "Cristal", .45f)
-            in 16..23 -> Instrumento(Tipo.PRISMA, "Órgano", "Tubos")
-            in 24..31 -> Instrumento(Tipo.PRISMA, "Guitarra", "Púa")
-            45, 46 -> Instrumento(Tipo.PRISMA, "Arpa", "Cristal", .45f)
+            in 11..13 -> Instrumento(Tipo.COBRE, "Campanas", "Alerce")
+            in 8..15 -> Instrumento(Tipo.COBRE, "Campanas", "Campanario", .45f)
+            19 -> Instrumento(Tipo.GIRO, "Órgano", "Capilla", .5f)
+            in 16..23 -> Instrumento(Tipo.GIRO, "Órgano", if (g == 18) "Válvula" else "Domingo")
+            24 -> Instrumento(Tipo.FIBRA, "Guitarra", "Nailon")
+            28 -> Instrumento(Tipo.FIBRA, "Guitarra", "Apagada")
+            in 24..31 -> Instrumento(Tipo.FIBRA, "Guitarra", "Acero")
+            in 40..43 -> Instrumento(Tipo.FIBRA, "Cuerdas", "Violín", .45f)
+            45 -> Instrumento(Tipo.FIBRA, "Cuerdas", "Apagada", .45f)
+            46 -> Instrumento(Tipo.FIBRA, "Arpa", "Arpa", .45f)
             47 -> Instrumento(Tipo.PRISMA, "Timbal", "Púa", .45f)
             in 40..51 -> Instrumento(Tipo.PRISMA, "Cuerdas", "Cuerdas", .45f)
             in 52..54 -> Instrumento(Tipo.VELO, "Voces", "Quena", .5f)
-            in 55..63 -> Instrumento(Tipo.PRISMA, "Bronces", "Bronce")
+            in 55..60 -> Instrumento(Tipo.COBRE, "Bronces", "Latón")
+            in 61..63 -> Instrumento(Tipo.PRISMA, "Bronces", "Bronce")
             in 64..71 -> Instrumento(Tipo.PRISMA, "Cañas", "Caña")
-            in 72..79 -> Instrumento(Tipo.PRISMA, "Flauta", "Caña", .4f)
-            in 80..87 -> Instrumento(Tipo.PRISMA, "Solista", "Punta")
+            in 72..79 -> Instrumento(Tipo.COBRE, "Flauta", "Quilla", .4f)
+            80 -> Instrumento(Tipo.PIXEL, "Solista", "Consola")
+            in 81..87 -> Instrumento(Tipo.MAREA, "Solista", "Faro")
+            90, 95 -> Instrumento(Tipo.MAREA, "Colchón", "Bruma", .4f)
             in 88..103 -> Instrumento(Tipo.VELO, "Colchón", "Austral", .5f)
-            in 104..111 -> Instrumento(Tipo.PRISMA, "Púas", "Púa")
-            else -> Instrumento(Tipo.PRISMA, "Efecto", "Cristal", .4f)
+            104 -> Instrumento(Tipo.FIBRA, "Púas", "Hojalata")
+            in 105..111 -> Instrumento(Tipo.FIBRA, "Púas", "Charango")
+            else -> Instrumento(Tipo.COBRE, "Efecto", "Escarcha", .4f)
         }
     }
 }
