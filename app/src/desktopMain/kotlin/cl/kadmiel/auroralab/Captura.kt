@@ -12,7 +12,7 @@ import kotlin.math.sin
 private object MotorMudo : Motor {
     override fun tipo(pista: Int, tipo: Int) {}
     override fun param(pista: Int, p: Int, v: Float) {}
-    override fun patron(pista: Int, compases: Int, notas: FloatArray) {}
+    override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray) {}
     override fun tempo(v: Float) {}
     override fun shuffle(v: Float, semicorcheas: Boolean) {}
     override fun metronomo(activo: Boolean, volumen: Float) {}
@@ -32,6 +32,7 @@ private object MotorMudo : Motor {
     override fun sonando() = true
     override fun nivel() = .5f
     override fun niveles(destino: FloatArray) { for (i in destino.indices) destino[i] = .18f + .3f * ((i * 7 + 3) % 5) / 5f }
+    override fun vivos(pista: Int, destino: FloatArray) { destino.fill(.6f) }
     override fun carga() = .06f
     override fun onda(destino: FloatArray) { for (i in destino.indices) destino[i] = .4f * sin(i * .045f) + .16f * sin(i * .13f + 1) + .07f * sin(i * .41f) }
 }
@@ -41,25 +42,29 @@ private object SistemaMudo : Sistema {
     override fun escribir(nombre: String, texto: String) = true
     override fun borrar(nombre: String) {}
     override fun listar(carpeta: String) = listOf("Viento sur.auroralab", "Noche en Parral.auroralab", "Prueba con teclado.auroralab")
-    override fun exportar(nombre: String, texto: String) {}
-    override fun compartir(nombre: String, texto: String) {}
+    override fun entregar(nombre: String, compartir: Boolean, escribir: ((ByteArray, Int) -> Unit) -> Boolean) {}
+    override fun motorAparte(frecuencia: Int): MotorAparte = error("sin motor")
+    override val salidas = listOf("Auto", "AAudio", "OpenSL")
+    override val comparte = true
+    override val idioma = "es"
     override fun importar() {}
     override fun audio(api: Int) {}
     override fun estadoAudio() = "AAudio|24|1|48000|0"
-    override val version = "0.2.0"
+    override val version = "0.3.0"
 }
 
 fun main(args: Array<String>) {
     val dir = File(args.firstOrNull() ?: ".").apply { mkdirs() }
+    var cargadas = false
     fun foto(nombre: String, ancho: Int = 1830, alto: Int = 824, preparar: Estudio.() -> Unit) {
         val e = Estudio(MotorMudo, SistemaMudo).apply(preparar)
         ImageComposeScene(ancho, alto, Density(2f)) { App(e, animar = false) }.let { s ->
             // Las tipografías se cargan en segundo plano: se dibuja hasta que estén.
             var t = 0L
-            repeat(40) { s.render(t); t += 16_000_000; Thread.sleep(25) }
+            repeat(if (cargadas) 3 else 40) { s.render(t); t += 16_000_000; Thread.sleep(25) }; cargadas = true
             e.latido(); if (nombre == "cancion" || nombre == "importada") e.verDesde = 0
             s.render(t)
-            File(dir, "$nombre.png").writeBytes(s.render(t + 16_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            File(dir, "$nombre.png").apply { parentFile.mkdirs() }.writeBytes(s.render(t + 16_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
             s.close()
         }
         println("$nombre listo")
@@ -67,6 +72,10 @@ fun main(args: Array<String>) {
     foto("acida") { tocar() }
     foto("pulso") { elegirPista(1); tocar() }
     foto("prisma") { elegirPista(2); tocar() }
+    foto("velo") { elegirPista(3); tocar() }
+    foto("efectos") { vista = Vista.EFECTOS; tocar() }
+    foto("automatizacion") { tocar(); carril = Ac.CORTE; trazar(Ac.CORTE, 0f, .15f, 9f, .85f); trazar(Ac.CORTE, 9f, .85f, 15f, .3f); editar(true) }
+    foto("exportar") { vista = Vista.EXPORTAR }
     foto("editor") { tocar(); editar(true) }
     foto("editor-pulso") { elegirPista(1); tocar(); editar(true) }
     foto("mezcla") { vista = Vista.MEZCLA; tocar() }
@@ -80,4 +89,9 @@ fun main(args: Array<String>) {
     foto("midi") { conexion(listOf("Controlador de prueba"), false); mensajeN = 0; vista = Vista.MIDI }
     foto("menu") { vista = Vista.MENU }
     foto("abrir") { verCanciones() }
+    // Una hoja por idioma, para revisar que los textos quepan. No van al README.
+    args.getOrNull(2)?.let { d ->
+        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "pulso" to { elegirPista(1) }))
+            foto("../$d/$c-$n", 1098, 494) { elegirIdioma(c); f() }
+    }
 }

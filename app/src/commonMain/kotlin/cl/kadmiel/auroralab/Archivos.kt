@@ -47,21 +47,30 @@ object Archivos {
         return Preset(t, limpiar(o.tex("nombre") ?: "").ifEmpty { "Importado" }, valores(t.params, v))
     }
 
-    private fun patrones(m: Map<String, Patron>) = buildJsonObject {
-        m.filterValues { it.notas.isNotEmpty() || it.compases > 1 }.forEach { (k, p) ->
+    /** Los nombres de los parámetros del canal llevan prefijo: "volumen" existe también en las máquinas. */
+    private fun claves(t: Tipo) = t.params.associate { it.clave to it.i } + Mezcla.canal.associate { "canal." + it.clave to it.i }
+
+    private fun patrones(t: Tipo, m: Map<String, Patron>) = buildJsonObject {
+        val nombres = claves(t).entries.associate { (k, v) -> v to k }
+        m.filterValues { !it.vacio || it.compases > 1 }.forEach { (k, p) ->
             put(k, buildJsonObject {
                 put("compases", p.compases)
                 put("notas", buildJsonArray { p.notas.forEach { n -> add(buildJsonArray { add(JsonPrimitive(n.inicio)); add(JsonPrimitive(n.altura)); add(JsonPrimitive(n.largo)); add(JsonPrimitive(n.fuerza)) }) } })
+                if (p.curvas.isNotEmpty()) put("curvas", buildJsonObject { p.curvas.forEach { (i, l) -> nombres[i]?.let { n -> put(n, buildJsonArray { l.forEach { q -> add(buildJsonArray { add(JsonPrimitive(q.paso)); add(JsonPrimitive(q.valor)) }) } }) } } })
             })
         }
     }
-    private fun patrones(o: JsonObject?, id: () -> Int): Map<String, Patron> = o.orEmpty().mapNotNull { (k, v) ->
+    private fun patrones(t: Tipo, o: JsonObject?, id: () -> Int): Map<String, Patron> = o.orEmpty().mapNotNull { (k, v) ->
         if (!CLAVE.matches(k)) return@mapNotNull null
         val p = v as? JsonObject ?: return@mapNotNull null
         k to Patron((p.ent("compases") ?: 1).coerceIn(1, 8), p.lista("notas").mapNotNull { n ->
             val a = n.numeros()?.takeIf { it.size >= 4 } ?: return@mapNotNull null
             Nota(id(), a[0].coerceIn(0f, 127.9f), a[1].toInt().coerceIn(0, 127), a[2].coerceIn(.02f, 4096f), a[3].coerceIn(0f, 1f))
-        })
+        }, p.obj("curvas").orEmpty().mapNotNull { (n, l) ->
+            val i = claves(t)[n] ?: return@mapNotNull null
+            val q = (l as? JsonArray).orEmpty().mapNotNull { x -> x.numeros()?.takeIf { it.size >= 2 }?.let { Punto(it[0].coerceIn(0f, 127.9f), it[1].coerceIn(0f, 1f)) } }.sortedBy { it.paso }
+            if (q.isEmpty()) null else i to q
+        }.toMap())
     }.toMap()
 
     fun cancion(p: Proyecto): String = buildJsonObject {
@@ -72,7 +81,7 @@ object Archivos {
         put("pistas", buildJsonArray { p.pistas.forEach { t -> add(buildJsonObject {
             put("id", t.id); put("maquina", t.tipo.clave); put("nombre", t.nombre); put("preset", t.preset); put("actual", t.actual); put("octava", t.octava); put("solo", t.solo)
             put("parametros", valores(t.tipo.params) { t.valores[it.i] }); put("canal", valores(Mezcla.canal) { t.valores[it.i] })
-            put("patrones", patrones(t.patrones))
+            put("patrones", patrones(t.tipo, t.patrones))
             put("clips", buildJsonArray { t.clips.forEach { c -> add(buildJsonArray { add(JsonPrimitive(c.inicio)); add(JsonPrimitive(c.largo)); add(JsonPrimitive(c.patron)) }) } })
         }) } })
     }.toString()
@@ -87,7 +96,7 @@ object Archivos {
             val tipo = tipo(t.tex("maquina")) ?: return@mapNotNull null
             val n = (t.ent("id") ?: -1).takeIf { it in 0 until PISTAS && usados.add(it) } ?: (0 until PISTAS).firstOrNull { usados.add(it) } ?: return@mapNotNull null
             Pista(n, tipo, limpiar(t.tex("nombre") ?: "").ifEmpty { tipo.nombre }, preset = limpiar(t.tex("preset") ?: "Neblina"),
-                patrones = patrones(t.obj("patrones"), id), actual = t.tex("actual")?.takeIf(CLAVE::matches) ?: "A1", octava = (t.ent("octava") ?: tipo.octava).coerceIn(12, 84) / 12 * 12,
+                patrones = patrones(tipo, t.obj("patrones"), id), actual = t.tex("actual")?.takeIf(CLAVE::matches) ?: "A1", octava = (t.ent("octava") ?: tipo.octava).coerceIn(12, 84) / 12 * 12,
                 clips = t.lista("clips").mapNotNull { c ->
                     val a = (c as? JsonArray)?.takeIf { it.size == 3 } ?: return@mapNotNull null
                     val i = (a[0] as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null; val l = (a[1] as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
@@ -108,21 +117,21 @@ object Archivos {
         val m = muestra(id)
         return m.copy(tempo = (o.ent("tempo") ?: 124).coerceIn(40, 240), shuffle = (o.num("shuffle") ?: 0f).coerceIn(0f, 1f), shuffle16 = o.sino("shuffle16") ?: true).cambiar(0) { p ->
             p.copy(preset = limpiar(o.tex("preset") ?: p.preset), actual = o.tex("actual")?.takeIf(CLAVE::matches) ?: "A1", octava = (o.ent("octava") ?: 36).coerceIn(12, 84) / 12 * 12,
-                patrones = patrones(o.obj("patrones"), id)).con(valores(Tipo.ACIDA.params, o.obj("parametros")))
+                patrones = patrones(Tipo.ACIDA, o.obj("patrones"), id)).con(valores(Tipo.ACIDA.params, o.obj("parametros")))
         }
     }
 
-    data class Ajustes(val api: Int = 0, val volMetro: Float = .5f, val controles: Map<Int, Int> = emptyMap(), val propios: List<Preset> = emptyList())
+    data class Ajustes(val idioma: String = "", val api: Int = 0, val volMetro: Float = .5f, val controles: Map<Int, Int> = emptyMap(), val propios: List<Preset> = emptyList())
 
     fun ajustes(a: Ajustes): String = buildJsonObject {
-        put("version", 1); put("api", a.api); put("volMetro", a.volMetro)
+        put("version", 1); put("idioma", a.idioma); put("api", a.api); put("volMetro", a.volMetro)
         put("controles", buildJsonObject { a.controles.forEach { (cc, d) -> put(cc.toString(), d) } })
         put("propios", buildJsonArray { a.propios.forEach { p -> add(buildJsonObject { put("maquina", p.tipo.clave); put("nombre", p.nombre); put("parametros", valores(p.tipo.params) { p.valor(it) }) }) } })
     }.toString()
 
     fun ajustes(texto: String): Ajustes? {
         val o = raiz(texto) ?: return null
-        return Ajustes((o.ent("api") ?: 0).coerceIn(0, 2), (o.num("volMetro") ?: .5f).coerceIn(0f, 1f),
+        return Ajustes(o.tex("idioma") ?: "", (o.ent("api") ?: 0).coerceIn(0, 2), (o.num("volMetro") ?: .5f).coerceIn(0f, 1f),
             o.obj("controles").orEmpty().mapNotNull { (cc, d) ->
                 val c = cc.toIntOrNull()?.takeIf { it in 0..119 } ?: return@mapNotNull null
                 val v = d as? JsonPrimitive

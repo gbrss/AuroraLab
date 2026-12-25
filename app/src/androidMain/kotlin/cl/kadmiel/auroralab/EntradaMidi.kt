@@ -11,7 +11,7 @@ import android.os.Looper
 import android.util.Log
 
 /** Abre solo cualquier controlador que se conecte, por USB o Bluetooth ya emparejado. */
-class EntradaMidi(contexto: Context, private val alCambiar: (nombres: List<String>, seFue: Boolean) -> Unit) {
+class EntradaMidi(contexto: Context, private val motor: MotorNativo, private val alCambiar: (nombres: List<String>, seFue: Boolean) -> Unit) {
     private val gestor = contexto.getSystemService(Context.MIDI_SERVICE) as? MidiManager
     private val hilo = Handler(Looper.getMainLooper())
     private val abiertos = LinkedHashMap<Int, MidiDevice>()
@@ -20,7 +20,7 @@ class EntradaMidi(contexto: Context, private val alCambiar: (nombres: List<Strin
 
     private val receptor = object : MidiReceiver() {
         override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
-            synchronized(Nativo) { Nativo.midi(msg, offset, count) }
+            motor.midi(msg, offset, count)
         }
     }
     private val aviso = object : MidiManager.DeviceCallback() {
@@ -62,6 +62,6 @@ class EntradaMidi(contexto: Context, private val alCambiar: (nombres: List<Strin
 
     private fun avisar(seFue: Boolean) = alCambiar(abiertos.values.map { d ->
         val p = d.info.properties
-        p.getString(MidiDeviceInfo.PROPERTY_NAME) ?: p.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: "Controlador MIDI"
+        p.getString(MidiDeviceInfo.PROPERTY_NAME) ?: p.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: tr("Controlador MIDI")
     }, seFue)
 }

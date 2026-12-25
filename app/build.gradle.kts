@@ -1,3 +1,4 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -20,12 +21,14 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
         }
         commonTest.dependencies { implementation(kotlin("test")) }
+        androidMain.get().kotlin.srcDir("src/nativoMain/kotlin")
         androidMain.dependencies {
             implementation("androidx.activity:activity-compose:1.10.1")
             implementation("androidx.core:core-ktx:1.16.0")
             implementation("com.google.oboe:oboe:1.9.3")
         }
         val desktopMain by getting {
+            kotlin.srcDir("src/nativoMain/kotlin")
             dependencies { implementation(compose.desktop.currentOs) }
         }
     }
@@ -40,8 +43,8 @@ android {
         applicationId = "cl.kadmiel.auroralab"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         externalNativeBuild {
             cmake { arguments += listOf("-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON") }
@@ -70,7 +73,24 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 
-compose.desktop { application { mainClass = "cl.kadmiel.auroralab.CapturaKt" } }
+compose.desktop {
+    application {
+        mainClass = "cl.kadmiel.auroralab.EscritorioKt"
+        jvmArgs += listOf("-Xmx512m", "-Dauroralab.version=${android.defaultConfig.versionName}")
+        nativeDistributions {
+            targetFormats(TargetFormat.Msi, TargetFormat.Deb)
+            packageName = "AuroraLab"
+            packageVersion = android.defaultConfig.versionName
+            description = "Estudio de música libre"
+            copyright = "Copyright 2026 Kadmiel Software. GPL-3.0"
+            vendor = "Kadmiel Software"
+            licenseFile = rootProject.file("LICENSE")
+            modules("java.desktop", "jdk.unsupported")
+            windows { iconFile = file("src/desktopMain/icono/auroralab.ico"); menu = true; shortcut = true; menuGroup = "AuroraLab"; perUserInstall = true; upgradeUuid = "7c0f3e0e-5a0b-4c86-9a5e-6d2f0c9b1a77" }
+            linux { iconFile = file("src/desktopMain/icono/auroralab.png"); packageName = "auroralab"; menuGroup = "AudioVideo"; appCategory = "sound"; debMaintainer = "gbrss@users.noreply.github.com" }
+        }
+    }
+}
 
 tasks.register<JavaExec>("capturas") {
     description = "Dibuja la interfaz en docs/ sin teléfono."
@@ -78,5 +98,5 @@ tasks.register<JavaExec>("capturas") {
     dependsOn(d.compileTaskProvider, "desktopProcessResources")
     classpath = files(d.output.allOutputs, d.runtimeDependencyFiles)
     mainClass.set("cl.kadmiel.auroralab.CapturaKt")
-    args(rootProject.file("docs").path, rootProject.file("herramientas/prueba.mid").path)
+    args(rootProject.file("docs").path, rootProject.file("herramientas/prueba.mid").path, "build/idiomas")
 }

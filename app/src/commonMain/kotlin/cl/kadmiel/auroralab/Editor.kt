@@ -62,16 +62,16 @@ fun ColumnScope.Editor(e: Estudio) {
         val alto = Modifier.fillMaxHeight()
         if (e.eligiendoPatron) {
             val b = e.pista.actual[0]; val q = e.pista
-            for (x in 'A'..'H') Casilla("$x", x == b, (1..8).any { q.lleno("$x$it") }, "Banco $x", alto.weight(1f), color) { e.elegirPatron("$x${q.actual[1]}") }
+            for (x in 'A'..'H') Casilla("$x", x == b, (1..8).any { q.lleno("$x$it") }, tr("Banco {0}", x), alto.weight(1f), color) { e.elegirPatron("$x${q.actual[1]}") }
             Spacer(Modifier.width(6.dp))
-            for (i in 1..8) Casilla("$i", "$b$i" == q.actual, q.lleno("$b$i"), "Patrón $b$i", alto.weight(1f), color) { e.elegirPatron("$b$i"); e.eligiendoPatron = false }
+            for (i in 1..8) Casilla("$i", "$b$i" == q.actual, q.lleno("$b$i"), tr("Patrón {0}", "$b$i"), alto.weight(1f), color) { e.elegirPatron("$b$i"); e.eligiendoPatron = false }
         } else {
             Box(alto.width(78.dp), Alignment.CenterStart) { Texto(e.pista.nombre, 18.sp, C.claro, FontWeight.Bold) }
-            Boton(e.pista.actual, alto.width(58.dp), true, color, 21.sp, etiqueta = "Patrón ${e.pista.actual}, elegir otro") { e.eligiendoPatron = true }
+            Boton(e.pista.actual, alto.width(58.dp), true, color, 21.sp, etiqueta = tr("Patrón {0}, elegir otro", e.pista.actual)) { e.eligiendoPatron = true }
             Row(alto.clip(RoundedCornerShape(8.dp))) {
-                listOf(.5f to "1/32", 1f to "1/16", 2f to "1/8", 4f to "1/4").forEach { (v, t) -> Boton(t, alto.width(46.dp), e.largoNota == v, etiqueta = "Notas de $t", forma = RoundedCornerShape(0.dp)) { e.largoNota = v } }
+                listOf(.5f to "1/32", 1f to "1/16", 2f to "1/8", 4f to "1/4").forEach { (v, t) -> Boton(t, alto.width(46.dp), e.largoNota == v, etiqueta = tr("Notas de {0}", t), forma = RoundedCornerShape(0.dp)) { e.largoNota = v } }
             }
-            Boton(if (e.patron.compases > 1) "${e.patron.compases} compases" else "1 compás", alto.width(98.dp), etiqueta = "Largo del patrón: ${e.patron.compases}, cambiar") { e.alargarPatron() }
+            Boton(if (e.patron.compases > 1) tr("{0} compases", e.patron.compases) else "1 compás", alto.width(98.dp), etiqueta = tr("Largo del patrón: {0}, cambiar", e.patron.compases)) { e.alargarPatron() }
             if (!e.esPulso) {
                 Boton("Oct−", alto.width(48.dp), etiqueta = "Bajar octava") { e.baseEditor = max(12, e.baseEditor - 12) }
                 Boton("Oct+", alto.width(48.dp), etiqueta = "Subir octava") { e.baseEditor = min(97, e.baseEditor + 12) }
@@ -95,10 +95,18 @@ fun ColumnScope.Editor(e: Estudio) {
         }
         Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(5.dp)) {
             if (e.patron.compases > 1) Row(Modifier.fillMaxWidth().height(28.dp)) { Spacer(Modifier.width(63.dp)); Mapa(e, Modifier.weight(1f).fillMaxHeight()) }
-            Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(5.dp)) { Notas(e, Modifier.width(58.dp).fillMaxHeight()); Rejilla(e, Modifier.weight(1f).fillMaxHeight()) }
-            Row(Modifier.fillMaxWidth().height(46.dp), Arrangement.spacedBy(5.dp)) {
-                Box(Modifier.width(58.dp).fillMaxHeight(), Alignment.Center) { Texto("Fuerza", 13.sp, peso = FontWeight.SemiBold) }
-                Fuerzas(e, Modifier.weight(1f).fillMaxHeight())
+            if (e.eligiendoCarril) ElegirCarril(e, Modifier.fillMaxWidth().weight(1f))
+            else Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(5.dp)) { Notas(e, Modifier.width(58.dp).fillMaxHeight()); Rejilla(e, Modifier.weight(1f).fillMaxHeight()) }
+            val c = e.carril
+            Row(Modifier.fillMaxWidth().height(if (c == null) 46.dp else 104.dp), Arrangement.spacedBy(5.dp)) {
+                Column(Modifier.width(58.dp).fillMaxHeight(), Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(7.dp)).background(if (e.eligiendoCarril) C.calipso else C.tecla).tocable("Elegir qué se edita aquí: fuerza o una perilla") { e.eligiendoCarril = !e.eligiendoCarril }.padding(horizontal = 3.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+                        val k = if (e.eligiendoCarril) C.fondo else C.calipso
+                        Texto(if (c == null) "Fuerza" else e.nombreParam(c), 12.sp, k, FontWeight.SemiBold, Ancho.ANGOSTA, androidx.compose.ui.text.style.TextAlign.Center, 2); Icono("M7 10l5 5 5-5", k, Modifier.size(12.dp), 3f)
+                    }
+                    if (c != null && e.patron.curvas.containsKey(c)) Boton("Quitar", Modifier.fillMaxWidth().height(34.dp), tam = 12.sp, etiqueta = "Quitar la curva") { e.borrarCurva(c) }
+                }
+                if (c == null) Fuerzas(e, Modifier.weight(1f).fillMaxHeight()) else Curva(e, c, Modifier.weight(1f).fillMaxHeight())
             }
         }
     }
@@ -114,7 +122,7 @@ private fun Herramienta(t: String, d: String, modifier: Modifier, encendida: Boo
 
 /** Todo el patrón en miniatura; se arrastra para moverse por él. */
 @Composable
-private fun Mapa(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(RoundedCornerShape(6.dp)).background(C.fondo).semantics { contentDescription = "Patrón completo, arrastra para moverte" }.pointerInput(Unit) {
+private fun Mapa(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(RoundedCornerShape(6.dp)).background(C.fondo).semantics { contentDescription = tr("Patrón completo, arrastra para moverte") }.pointerInput(Unit) {
     fun ir(x: Float) { val b = e.patron.compases; val z = min(e.zoom, b); e.desde = floor(x / size.width * b - (z - 1) / 2f).toInt().coerceIn(0, b - z) * 16 }
     awaitEachGesture { val d = awaitFirstDown(); d.consume(); ir(d.position.x); while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break; ir(c.position.x); c.consume() } }
 }) {
@@ -128,7 +136,7 @@ private fun Mapa(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(RoundedC
 
 /** Columna de notas: tocar suena, arrastrar sube o baja la vista. */
 @Composable
-private fun Notas(e: Estudio, modifier: Modifier) = Column(modifier.semantics { contentDescription = "Notas: toca para oír, arrastra para subir o bajar" }.pointerInput(e.p.sel) {
+private fun Notas(e: Estudio, modifier: Modifier) = Column(modifier.semantics { contentDescription = tr("Notas: toca para oír, arrastra para subir o bajar") }.pointerInput(e.p.sel) {
     awaitEachGesture {
         val d = awaitFirstDown(); d.consume(); val pista = e.p.sel; val h = size.height / e.filas.toFloat(); val base = e.baseEditor
         val n = e.notaDe((d.position.y / h).toInt().coerceIn(0, e.filas - 1)); var suena = true; e.motor.notaOn(pista, n, .8f)
@@ -155,7 +163,7 @@ private enum class Gesto { NUEVA, MOVER, LARGO, LAZO }
 @Composable
 private fun Rejilla(e: Estudio, modifier: Modifier) {
     var lazo by remember { mutableStateOf<Rect?>(null) }
-    Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF231E50)).semantics { contentDescription = "Rejilla de notas" }.pointerInput(e.p.sel) {
+    Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF231E50)).semantics { contentDescription = tr("Rejilla de notas") }.pointerInput(e.p.sel) {
         var ultima = -1; var cuando = -1000L
         awaitEachGesture {
             val d = awaitFirstDown(); d.consume(); val pista = e.p.sel
@@ -244,7 +252,7 @@ private fun Rejilla(e: Estudio, modifier: Modifier) {
 }
 
 @Composable
-private fun Fuerzas(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(C.fondo).semantics { contentDescription = "Fuerza de cada nota" }.pointerInput(Unit) {
+private fun Fuerzas(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(C.fondo).semantics { contentDescription = tr("Fuerza de cada nota") }.pointerInput(Unit) {
     fun poner(p: Offset) {
         val x = e.inicioVista() + p.x / size.width * e.ver(); val v = (1 - p.y / size.height).coerceIn(.05f, 1f); val vis = e.patron.visibles
         val cerca = vis.minOfOrNull { abs(it.inicio + .25f - x) } ?: return
@@ -258,4 +266,41 @@ private fun Fuerzas(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(Round
     val px = size.width / e.ver(); val desde = e.inicioVista(); val u = 1.dp.toPx()
     drawLine(Color(0x66FFFFFF), Offset(0f, size.height * .12f), Offset(size.width, size.height * .12f), u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * u, 5 * u)))
     for (n in e.patron.visibles) if (n.inicio >= desde && n.inicio < desde + e.ver()) drawRoundRect(if (n.elegida) Color.White else e.pista.tipo.color, Offset((n.inicio - desde) * px + 3 * u, size.height * (1 - n.fuerza)), Size(9 * u, size.height * n.fuerza), CornerRadius(4 * u))
+}
+
+/** Todo lo que se puede automatizar en esta máquina. Lo que ya tiene curva va marcado. */
+@Composable
+private fun ElegirCarril(e: Estudio, modifier: Modifier) {
+    val q = e.pista
+    val lista = listOf<Int?>(null) + q.tipo.params.filter { !it.clave.startsWith("onda") }.map { it.i } + (CANAL until Ca.MUDO) + (0..1).filter { e.efecto(q.id, it) > 0 }.flatMap { listOf(Ca.EFECTO + it * 4 + 1, Ca.EFECTO + it * 4 + 2) }
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(5), modifier, verticalArrangement = Arrangement.spacedBy(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        items(lista.size) { k ->
+            val i = lista[k]; val con = i != null && e.patron.curvas.containsKey(i)
+            Boton(if (i == null) "Fuerza" else e.nombreParam(i), Modifier.fillMaxWidth().height(44.dp), i == e.carril, if (con) Color(0xFFFFB45C) else C.calipso, tenue = false, etiqueta = (if (i == null) tr("Fuerza") else e.nombreParam(i)) + if (con) ", " + tr("con curva") else "") { e.carril = i; e.eligiendoCarril = false }
+        }
+    }
+}
+
+/** La curva de una perilla en el patrón: se dibuja con el dedo. */
+@Composable
+private fun Curva(e: Estudio, i: Int, modifier: Modifier) = Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(C.fondo).semantics { contentDescription = tr("Curva de automatización, dibújala con el dedo") }.pointerInput(i, e.p.sel) {
+    fun x(p: Offset) = e.inicioVista() + p.x / size.width * e.ver()
+    fun v(p: Offset) = (1 - (p.y - 5.dp.toPx()) / (size.height - 10.dp.toPx())).coerceIn(0f, 1f)
+    awaitEachGesture {
+        val d = awaitFirstDown(); d.consume(); e.marcar(); var a = d.position; e.trazar(i, x(a), v(a), x(a), v(a))
+        while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break; e.trazar(i, x(a), v(a), x(c.position), v(c.position)); a = c.position; c.consume() }
+    }
+}) {
+    val px = size.width / e.ver(); val desde = e.inicioVista(); val u = 1.dp.toPx(); val color = e.pista.tipo.color; val h = size.height - 10 * u
+    for (s in 0..e.ver()) if (s % 4 == 0) drawLine(if (s % 16 == 0) Color(0x59CFCBF1) else Color(0x24CFCBF1), Offset(s * px, 0f), Offset(s * px, size.height), u)
+    val base = 5 * u + h * (1 - e.valor(e.p.sel, i))
+    drawLine(Color(0x99CFCBF1), Offset(0f, base), Offset(size.width, base), u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4 * u, 5 * u)))
+    if (e.patron.curvas.containsKey(i)) {
+        val l = ArrayList<Offset>(); e.patron.puntos { t, p, v -> if (p == i) l += Offset((t - desde) * px, 5 * u + h * (1 - v)) }
+        val linea = androidx.compose.ui.graphics.Path(); l.forEachIndexed { k, o -> if (k == 0) linea.moveTo(o.x, o.y) else { if (o.x - l[k - 1].x > px * .26f) linea.lineTo(o.x, l[k - 1].y); linea.lineTo(o.x, o.y) } }
+        if (l.isNotEmpty()) linea.lineTo((e.patron.pasos - desde) * px, l.last().y)
+        val area = androidx.compose.ui.graphics.Path().apply { addPath(linea); lineTo((e.patron.pasos - desde) * px, size.height); lineTo(l.firstOrNull()?.x ?: 0f, size.height); close() }
+        drawPath(area, color.copy(alpha = .28f)); drawPath(linea, color, style = Stroke(2.5f * u, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    }
+    if (e.posicion >= 0 && !e.p.cancion) { val q = ((e.posicion % e.patron.pasos).toFloat() - desde) * px; if (q in 0f..size.width) { drawLine(C.claro, Offset(q, 0f), Offset(q, size.height), 2 * u); if (e.automatizado(e.p.sel, i)) drawCircle(C.claro, 5 * u, Offset(q, 5 * u + h * (1 - e.vivo(e.p.sel, i)))) } }
 }

@@ -50,11 +50,11 @@ private val NOMBRES = 92.dp
 @Composable
 fun Cancion(e: Estudio) = Placa(listOf(Color(0xFF1B3A63), Color(0xFF0A1024))) {
     val total = e.p.compases
-    Cabecera(e, "Canción", "Línea de tiempo", if (total == 0) "Toca la línea para poner el patrón elegido" else if (e.p.repetir) e.p.zona?.let { "Se repite del ${it.first + 1} al ${it.second}, de $total" } ?: "Se repite entera, $total compases" else "$total compases, ${duracion(total, e.p.tempo)}") {
+    Cabecera(e, "Canción", "Línea de tiempo", if (total == 0) "Toca la línea para poner el patrón elegido" else if (e.p.repetir) e.p.zona?.let { tr("Se repite del {0} al {1}, de {2}", it.first + 1, it.second, total) } ?: tr("Se repite entera, {0} compases", total) else tr("{0} compases, {1}", total, duracion(total, e.p.tempo))) {
         val m = Modifier.fillMaxHeight()
         Boton("Duplicar", m.width(76.dp), tenue = e.clipsElegidos == 0) { e.duplicarClips() }
         Boton("Borrar", m.width(64.dp), tenue = e.clipsElegidos == 0) { e.borrarClips() }
-        Boton("Ver ${e.verCompases}", m.width(70.dp), etiqueta = "Se ven ${e.verCompases} compases, cambiar") { e.verCompases = if (e.verCompases >= 128) 8 else e.verCompases * 2; e.verDesde = e.verDesde / e.verCompases * e.verCompases }
+        Boton(tr("Ver {0}", e.verCompases), m.width(70.dp), etiqueta = tr("Se ven {0} compases, cambiar", e.verCompases)) { e.verCompases = if (e.verCompases >= 128) 8 else e.verCompases * 2; e.verDesde = e.verDesde / e.verCompases * e.verCompases }
     }
     val sube = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -62,8 +62,8 @@ fun Cancion(e: Estudio) = Placa(listOf(Color(0xFF1B3A63), Color(0xFF0A1024))) {
         Row(Modifier.fillMaxSize().verticalScroll(sube, enabled = false), Arrangement.spacedBy(5.dp)) {
             Column(Modifier.width(NOMBRES)) {
                 e.p.pistas.forEach { q ->
-                    Column(Modifier.fillMaxWidth().height(fila).padding(bottom = 3.dp).clip(RoundedCornerShape(8.dp)).background(Brush.horizontalGradient(listOf(q.tipo.color.copy(alpha = .55f), q.tipo.color.copy(alpha = .22f)))).tocable("Ir a ${q.nombre}") { e.elegirPista(q.id) }.padding(horizontal = 8.dp), Arrangement.Center) {
-                        Texto(q.nombre, 14.sp, C.claro, FontWeight.SemiBold, Ancho.ANGOSTA); Texto("Pone ${q.actual}", 12.sp, C.lila)
+                    Column(Modifier.fillMaxWidth().height(fila).padding(bottom = 3.dp).clip(RoundedCornerShape(8.dp)).background(Brush.horizontalGradient(listOf(q.tipo.color.copy(alpha = .55f), q.tipo.color.copy(alpha = .22f)))).tocable(tr("Ir a {0}", tr(q.nombre))) { e.elegirPista(q.id) }.padding(horizontal = 8.dp), Arrangement.Center) {
+                        Texto(q.nombre, 14.sp, C.claro, FontWeight.SemiBold, Ancho.ANGOSTA); Texto(tr("Pone {0}", q.actual), 12.sp, C.lila)
                     }
                 }
             }
@@ -81,7 +81,7 @@ private fun duracion(compases: Int, tempo: Int): String { val s = compases * 240
 @Composable
 private fun Trozos(e: Estudio, modifier: Modifier, subir: (Float) -> Unit) {
     val medidor = rememberTextMeasurer(); val l = LocalLetras.current
-    Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF17133A)).semantics { contentDescription = "Línea de tiempo: toca un espacio para poner un patrón, arrastra un trozo para moverlo y tócalo dos veces para abrirlo" }.pointerInput(Unit) {
+    Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF17133A)).semantics { contentDescription = tr("Línea de tiempo: toca un espacio para poner un patrón, arrastra un trozo para moverlo y tócalo dos veces para abrirlo") }.pointerInput(Unit) {
         var ultimo = -1; var cuando = -1000L
         awaitEachGesture {
             val d = awaitFirstDown(); d.consume()
@@ -163,7 +163,7 @@ private fun Trozos(e: Estudio, modifier: Modifier, subir: (Float) -> Unit) {
 @Composable
 private fun Regla(e: Estudio, modifier: Modifier) {
     val medidor = rememberTextMeasurer(); val l = LocalLetras.current
-    Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(C.fondo).semantics { contentDescription = "Regla: toca para elegir dónde empieza, arrastra para marcar la zona que se repite" }.pointerInput(Unit) {
+    Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(C.fondo).semantics { contentDescription = tr("Regla: toca para elegir dónde empieza, arrastra para marcar la zona que se repite") }.pointerInput(Unit) {
         awaitEachGesture {
             val d = awaitFirstDown(); d.consume(); val px = size.width / e.verCompases.toFloat(); val ver = e.verDesde
             fun en(x: Float) = (ver + x / px).coerceIn(0f, MAX.toFloat())

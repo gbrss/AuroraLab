@@ -12,8 +12,8 @@ interface Motor {
     /** 0 deja la pista vacía. Los parámetros vuelven a sus valores iniciales. */
     fun tipo(pista: Int, tipo: Int)
     fun param(pista: Int, p: Int, v: Float)
-    /** Cuatro números por nota: inicio, largo, altura y fuerza. */
-    fun patron(pista: Int, compases: Int, notas: FloatArray)
+    /** Cuatro números por nota (inicio, largo, altura y fuerza) y tres por punto (inicio, parámetro y valor). */
+    fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray)
     fun tempo(v: Float)
     fun shuffle(v: Float, semicorcheas: Boolean)
     fun metronomo(activo: Boolean, volumen: Float)
@@ -34,8 +34,17 @@ interface Motor {
     fun sonando(): Boolean
     fun nivel(): Float
     fun niveles(destino: FloatArray)
+    /** Los parámetros de una pista como suenan ahora, con la automatización. */
+    fun vivos(pista: Int, destino: FloatArray)
     fun carga(): Float
     fun onda(destino: FloatArray)
+}
+
+/** Un motor sin salida de audio, para escribir archivos. */
+interface MotorAparte : Motor {
+    /** Estéreo intercalado. */
+    fun render(destino: FloatArray)
+    fun cerrar()
 }
 
 /** Lo que cambia entre Android, Windows y Linux. */
@@ -44,10 +53,15 @@ interface Sistema {
     fun escribir(nombre: String, texto: String): Boolean
     fun borrar(nombre: String)
     fun listar(carpeta: String): List<String>
-    fun exportar(nombre: String, texto: String)
-    fun compartir(nombre: String, texto: String)
+    /** Ejecuta [escribir] en otro hilo y, si devuelve true, guarda o comparte lo que escribió. */
+    fun entregar(nombre: String, compartir: Boolean, escribir: (salida: (ByteArray, Int) -> Unit) -> Boolean)
+    fun motorAparte(frecuencia: Int): MotorAparte
     fun importar()
-    /** 0 automático, 1 AAudio, 2 OpenSL ES. */
+    /** Nombres de las salidas de audio que se pueden elegir; vacío si no hay qué elegir. */
+    val salidas: List<String>
+    val idioma: String
+    /** Si el sistema tiene un menú para compartir. */
+    val comparte: Boolean
     fun audio(api: Int)
     fun estadoAudio(): String
     val version: String
@@ -68,8 +82,9 @@ fun golpeDe(n: Int) = if (n in 27..87) TABLA_GM[n - 27] - '0' else n and 7
 
 object Ac { const val CORTE = 0; const val RESO = 1; const val ENV = 2; const val CAIDA = 3; const val ACENTO = 4; const val SAT = 5; const val AFINAR = 6; const val RITMO = 7; const val FONDO = 8; const val DESLIZAR = 9; const val ONDA = 10; const val VOLUMEN = 11 }
 object Pr { const val ONDA1 = 0; const val ONDA2 = 1; const val DESAFINAR = 2; const val MEZCLA = 3; const val CORTE = 4; const val RESO = 5; const val ENV = 6; const val ATAQUE = 7; const val CAIDA = 8; const val SOSTEN = 9; const val SOLTAR = 10; const val RITMO = 11; const val FONDO = 12; const val VOLUMEN = 13 }
-object Ca { const val VOLUMEN = 48; const val LADO = 49; const val GRAVES = 50; const val MEDIOS = 51; const val AGUDOS = 52; const val ECO = 53; const val ESPACIO = 54; const val MUDO = 55 }
-object Ma { const val VOLUMEN = 8 }
+object Ve { const val ATAQUE = 16; const val SOLTAR = 17; const val VAIVEN = 18; const val ANCHURA = 19; const val BRILLO = 20; const val AIRE = 21; const val VOLUMEN = 22 }
+object Ca { const val VOLUMEN = 48; const val LADO = 49; const val GRAVES = 50; const val MEDIOS = 51; const val AGUDOS = 52; const val ECO = 53; const val ESPACIO = 54; const val MUDO = 55; const val EFECTO = 56 }
+object Ma { const val VOLUMEN = 8; const val EFECTO = 9 }
 
 enum class Tipo(val num: Int, val clave: String, val nombre: String, val bajada: String, val octava: Int, val params: List<Par>) {
     ACIDA(1, "acida", "Ácida", "Bajo ácido", 36, pares(
@@ -81,20 +96,49 @@ enum class Tipo(val num: Int, val clave: String, val nombre: String, val bajada:
     PRISMA(3, "prisma", "Prisma", "Sintetizador", 60, pares(
         Triple("onda1", "Onda 1", 0f), Triple("onda2", "Onda 2", 1 / 3f), Triple("desafinar", "Desafinar", .35f), Triple("mezcla", "Mezcla", .45f), Triple("corte", "Corte", .52f),
         Triple("resonancia", "Resonancia", .25f), Triple("envolvente", "Envolvente", .4f), Triple("ataque", "Ataque", .02f), Triple("caida", "Caída", .45f), Triple("sosten", "Sostén", .6f),
-        Triple("soltar", "Soltar", .35f), Triple("vaiven_ritmo", "Ritmo", .3f), Triple("vaiven_fondo", "Fondo", 0f), Triple("volumen", "Volumen", .75f)))
+        Triple("soltar", "Soltar", .35f), Triple("vaiven_ritmo", "Ritmo", .3f), Triple("vaiven_fondo", "Fondo", 0f), Triple("volumen", "Volumen", .75f))),
+    VELO(4, "velo", "Velo", "Pad armónico", 60, listOf(.95f, .45f, .32f, .55f, .2f, .38f, .12f, .28f, .1f, .2f, .06f, .14f, .05f, .1f, .05f, .07f).mapIndexed { i, v -> Par(i, "armonico${i + 1}", "Armónico", v) } +
+        pares(Triple("ataque", "Ataque", .3f), Triple("soltar", "Soltar", .55f), Triple("vaiven", "Vaivén", .35f), Triple("anchura", "Anchura", .6f), Triple("brillo", "Brillo", .5f), Triple("aire", "Aire", .15f), Triple("volumen", "Volumen", .75f), desde = 16))
 }
+
+class Efecto(val nombre: String, val a: String, val b: String, val bajada: String, val dibujo: String)
+/** El orden es el del motor, desde 1. */
+val EFECTOS = listOf(
+    Efecto("Compresor", "Umbral", "Cantidad", "Más golpe y cuerpo", "M3 17L12 8l9-3"), Efecto("Distorsión", "Cantidad", "Tono", "Sonido sucio", "M2 15h4V5h5v10h5V5h6"),
+    Efecto("Bits", "Pérdida", "Mezcla", "Sonido digital roto", "M2 16v-4h4V8h5V4h4v5h5v6h2"), Efecto("Autofiltro", "Ritmo", "Barrido", "Filtro que se mueve", "M2 8h9c5 0 4 10 9 10M17 4l4 2-4 3"),
+    Efecto("Coro", "Ritmo", "Fondo", "Ensancha el sonido", "M2 9c4-7 7-7 10 0s6 7 10 0M2 16c4-7 7-7 10 0s6 7 10 0"), Efecto("Trémolo", "Ritmo", "Fondo", "Sube y baja el volumen", "M3 11v2M7 8v8M12 4v16M17 8v8M21 11v2"))
+
+private fun espacios(desde: Int) = (0..1).flatMap { k -> listOf(Triple("tipo", "Efecto", 0f), Triple("a", "Efecto", .5f), Triple("b", "Efecto", .5f), Triple("encendido", "Efecto", 1f)).mapIndexed { i, (c, n, v) -> Par(desde + k * 4 + i, "efecto${k + 1}_$c", n, v) } }
 
 object Mezcla {
     val canal = pares(Triple("volumen", "Volumen", .75f), Triple("lado", "Lado", .5f), Triple("graves", "Graves", .5f), Triple("medios", "Medios", .5f), Triple("agudos", "Agudos", .5f),
-        Triple("eco", "Eco", 0f), Triple("espacio", "Espacio", 0f), Triple("mudo", "Mudo", 0f), centrados = setOf("lado", "graves", "medios", "agudos"), desde = CANAL)
+        Triple("eco", "Eco", 0f), Triple("espacio", "Espacio", 0f), Triple("mudo", "Mudo", 0f), centrados = setOf("lado", "graves", "medios", "agudos"), desde = CANAL) + espacios(Ca.EFECTO)
     val master = pares(Triple("eco_tiempo", "Tiempo", 4 / 7f), Triple("eco_repeticion", "Repetición", .4f), Triple("eco_apagado", "Apagado", .4f), Triple("eco_mezcla", "Mezcla", .7f),
-        Triple("espacio_tamano", "Tamaño", .45f), Triple("espacio_distancia", "Distancia", .15f), Triple("espacio_apagado", "Apagado", .4f), Triple("espacio_mezcla", "Mezcla", .7f), Triple("volumen", "Volumen", .8f))
+        Triple("espacio_tamano", "Tamaño", .45f), Triple("espacio_distancia", "Distancia", .15f), Triple("espacio_apagado", "Apagado", .4f), Triple("espacio_mezcla", "Mezcla", .7f), Triple("volumen", "Volumen", .8f)) + espacios(Ma.EFECTO)
 }
 
 data class Nota(val id: Int, val inicio: Float, val altura: Int, val largo: Float, val fuerza: Float, val elegida: Boolean = false)
 
-data class Patron(val compases: Int = 1, val notas: List<Nota> = emptyList()) {
+/** Un punto de automatización: desde ese paso, ese valor. */
+data class Punto(val paso: Float, val valor: Float)
+
+data class Patron(val compases: Int = 1, val notas: List<Nota> = emptyList(), val curvas: Map<Int, List<Punto>> = emptyMap()) {
     val pasos get() = compases * 16
+    val vacio get() = notas.isEmpty() && curvas.isEmpty()
+    /** Une con rectas los puntos cercanos y sostiene el valor entre los lejanos. */
+    fun puntos(emitir: (paso: Float, p: Int, v: Float) -> Unit) = curvas.forEach { (i, l0) ->
+        val l = l0.filter { it.paso < pasos }
+        if (l.isEmpty()) return@forEach
+        var antes = -1f
+        fun va(t: Float, v: Float) { if (v != antes) { emitir(t, i, v); antes = v } }
+        va(0f, l[0].valor)
+        l.forEachIndexed { k, a ->
+            va(a.paso, a.valor)
+            val b = l.getOrNull(k + 1) ?: return@forEachIndexed
+            val d = b.paso - a.paso
+            if (d <= 2.01f) { var t = .125f; while (t < d) { va(a.paso + t, a.valor + (b.valor - a.valor) * t / d); t += .125f } }
+        }
+    }
     val visibles get() = notas.filter { it.inicio < pasos }
 }
 
@@ -107,7 +151,8 @@ data class Pista(
 ) {
     val mudo get() = valores[Ca.MUDO] > .5f
     val patron get() = patrones[actual] ?: Patron()
-    fun lleno(k: String) = patrones[k]?.notas?.isNotEmpty() == true
+    fun lleno(k: String) = patrones[k]?.vacio == false
+    val automatizados get() = patrones.values.flatMapTo(HashSet()) { it.curvas.keys }
     fun con(p: Int, v: Float) = copy(valores = valores.toMutableList().also { it[p] = v })
     fun con(m: Map<Int, Float>) = copy(valores = valores.toMutableList().also { l -> m.forEach { (p, v) -> l[p] = v } })
 
@@ -141,6 +186,26 @@ data class Proyecto(
             }
         }
         return l.toFloatArray()
+    }
+
+    /** La automatización de toda la canción. Al terminar un trozo, cada perilla vuelve a lo elegido. */
+    fun corridoPuntos(p: Pista): FloatArray {
+        if (p.patrones.values.all { it.curvas.isEmpty() }) return FloatArray(0)
+        val l = ArrayList<Float>()
+        for (c in p.clips.sortedBy { it.inicio }) {
+            val pt = p.patrones[c.patron]?.takeIf { it.curvas.isNotEmpty() } ?: continue
+            var d = c.inicio
+            while (d < c.fin) { pt.puntos { t, i, v -> if (d * 16 + t < c.fin * 16) { l += d * 16 + t; l += i.toFloat(); l += v } }; d += pt.compases }
+            pt.curvas.keys.forEach { l += c.fin * 16f; l += it.toFloat(); l += p.valores[it] }
+        }
+        return l.toFloatArray()
+    }
+
+    /** Lo que se escribe en un archivo: la canción o, si se pide, el patrón que está puesto. */
+    fun paraArchivo(patron: Boolean): Proyecto {
+        if (!patron && compases > 0) return copy(cancion = true)
+        val n = pistas.maxOf { it.patron.compases }.let { if (it < 4) 4 else it }
+        return copy(cancion = true, zona = null, repetir = false, pistas = pistas.map { it.copy(clips = listOf(Clip(0, 0, n, it.actual))) })
     }
 }
 
@@ -185,7 +250,18 @@ object Fabrica {
         s("Caña", Pr.ONDA1 to 1 / 3f, Pr.ONDA2 to 2 / 3f, Pr.MEZCLA to .5f, Pr.DESAFINAR to .08f, Pr.CORTE to .5f, Pr.RESO to .2f, Pr.ENV to .2f, Pr.ATAQUE to .12f, Pr.SOSTEN to .85f, Pr.SOLTAR to .18f, Pr.VOLUMEN to .72f),
         s("Punta", Pr.ONDA1 to 0f, Pr.ONDA2 to 1 / 3f, Pr.MEZCLA to .5f, Pr.DESAFINAR to .4f, Pr.CORTE to .66f, Pr.RESO to .4f, Pr.ENV to .3f, Pr.ATAQUE to .02f, Pr.SOSTEN to .8f, Pr.SOLTAR to .25f, Pr.VOLUMEN to .72f)
     )
-    fun de(t: Tipo) = when (t) { Tipo.ACIDA -> acida; Tipo.PULSO -> pulso; Tipo.PRISMA -> prisma }
+    /** Dieciséis armónicos y después ataque, soltar, vaivén, anchura, brillo y aire, de 0 a 100. */
+    private fun v(n: String, armonicos: List<Int>, vararg r: Int) = Preset(Tipo.VELO, n, armonicos.mapIndexed { i, x -> i to x / 100f }.toMap() + r.mapIndexed { i, x -> Ve.ATAQUE + i to x / 100f })
+    private val velo = listOf(
+        Preset(Tipo.VELO, "Austral", emptyMap()),
+        v("Glaciar", listOf(90, 10, 60, 5, 45, 4, 34, 3, 26, 2, 20, 2, 15, 1, 11, 1), 55, 75, 45, 80, 62, 25),
+        v("Lenga", listOf(95, 70, 25, 40, 10, 12, 5, 14, 3, 4, 2, 3, 1, 1, 1, 1), 22, 45, 20, 45, 38, 6),
+        v("Órgano viejo", listOf(85, 80, 60, 70, 8, 45, 5, 55, 4, 6, 3, 30, 2, 2, 2, 36), 4, 18, 55, 35, 60, 4),
+        v("Niebla", listOf(70, 30, 12, 8, 4, 3, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0), 62, 85, 60, 90, 30, 62),
+        v("Vitral", listOf(80, 35, 50, 30, 42, 26, 36, 22, 30, 18, 25, 15, 21, 12, 17, 10), 30, 60, 30, 70, 72, 10),
+        v("Quena", listOf(95, 18, 34, 8, 12, 4, 5, 2, 2, 1, 1, 0, 0, 0, 0, 0), 14, 22, 50, 15, 48, 55)
+    )
+    fun de(t: Tipo) = when (t) { Tipo.ACIDA -> acida; Tipo.PULSO -> pulso; Tipo.PRISMA -> prisma; Tipo.VELO -> velo }
     fun preset(t: Tipo, nombre: String) = de(t).first { it.nombre == nombre }
 }
 
@@ -203,8 +279,12 @@ fun muestra(id: () -> Int): Proyecto {
             "A2" to p("0,0,1,1 4,0,1,.9 8,0,1,1 12,0,1,.9 4,1,1,.9 12,1,1,1 15,1,1,.5 2,5,1,.7 6,5,1,.7 10,5,1,.7 14,5,1,.7 13,6,1,.7 14,6,1,.8 3,7,1,.5", true)),
             clips = c(2..6 to "A1", 7..7 to "A2", 8..11 to "A1", 12..13 to "A2")).con(Ca.ESPACIO, .22f),
         Pista(2, Tipo.PRISMA, patrones = mapOf(
-            "A1" to p("0,60,7,.7 0,63,7,.7 0,67,7,.7 8,63,7,.7 8,67,7,.7 8,70,7,.7"),
+            "A1" to p("3,67,1,.8 6,70,1,.8 9,63,1,.7 12,65,1,.8 14,67,1,.9"),
             "A2" to p("0,60,1,.8 2,63,1,.7 4,67,1,.8 6,70,1,.9 8,67,1,.7 10,63,1,.7 12,65,1,.8 14,63,1,.7")),
-            clips = c(0..5 to "A1", 6..7 to "A2", 8..11 to "A1", 12..13 to "A2")).con(mapOf(Ca.ECO to .45f, Ca.ESPACIO to .5f))
+            clips = c(6..7 to "A1", 8..9 to "A2", 12..13 to "A1")).con(mapOf(Ca.ECO to .45f, Ca.ESPACIO to .4f, Ca.EFECTO to .5f)),
+        Pista(3, Tipo.VELO, patrones = mapOf(
+            "A1" to p("0,60,8,.8 0,63,8,.8 0,67,8,.8 8,63,8,.8 8,67,8,.8 8,70,8,.8"),
+            "A2" to p("0,60,8,.8 0,63,8,.8 0,68,8,.8 8,62,8,.8 8,65,8,.8 8,70,8,.8")),
+            clips = c(0..3 to "A1", 8..9 to "A1", 10..11 to "A2", 12..13 to "A1")).con(mapOf(Ca.ESPACIO to .5f, Ca.VOLUMEN to .62f))
     ))
 }

@@ -6,13 +6,16 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class MotorFalso : Motor {
-    val tipos = IntArray(PISTAS); val params = Array(PISTAS + 1) { FloatArray(PARAMS) }; val compases = IntArray(PISTAS); val notas = Array(PISTAS) { FloatArray(0) }
+class MotorFalso : MotorAparte {
+    val tipos = IntArray(PISTAS); val params = Array(PISTAS + 1) { FloatArray(PARAMS) }; val compases = IntArray(PISTAS); val notas = Array(PISTAS) { FloatArray(0) }; val puntos = Array(PISTAS) { FloatArray(0) }; var pos = 0.0
     var esCancion = false; var zona = Triple(0.0, 0.0, false); var desde = -1.0; var enviados = 0; var tempo = 0f; var midi = -1
     val cola = ArrayDeque<DoubleArray>()
     override fun tipo(pista: Int, tipo: Int) { tipos[pista] = tipo; params[pista].fill(-1f) }
     override fun param(pista: Int, p: Int, v: Float) { params[pista][p] = v; enviados++ }
-    override fun patron(pista: Int, compases: Int, notas: FloatArray) { this.compases[pista] = compases; this.notas[pista] = notas; enviados++ }
+    override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray) { this.compases[pista] = compases; this.notas[pista] = notas; this.puntos[pista] = puntos; enviados++ }
+    override fun vivos(pista: Int, destino: FloatArray) {}
+    override fun render(destino: FloatArray) { destino.fill(.5f) }
+    override fun cerrar() {}
     override fun tempo(v: Float) { tempo = v }
     override fun shuffle(v: Float, semicorcheas: Boolean) {}
     override fun metronomo(activo: Boolean, volumen: Float) {}
@@ -27,7 +30,7 @@ class MotorFalso : Motor {
     override fun aprender(pista: Int, p: Int) {}
     override fun asignar(cc: Int, pista: Int, p: Int) {}
     override fun eventos(destino: DoubleArray): Int { var n = 0; while (cola.isNotEmpty()) cola.removeFirst().copyInto(destino, 5 * n++); return n }
-    override fun posicion() = 0.0
+    override fun posicion() = pos
     override fun sonando() = false
     override fun nivel() = 0f
     override fun niveles(destino: FloatArray) {}
@@ -41,8 +44,12 @@ class SistemaFalso : Sistema {
     override fun escribir(nombre: String, texto: String): Boolean { archivos[nombre] = texto; return true }
     override fun borrar(nombre: String) { archivos.remove(nombre) }
     override fun listar(carpeta: String) = archivos.keys.filter { it.startsWith("$carpeta/") }.map { it.substringAfter('/') }
-    override fun exportar(nombre: String, texto: String) { exportado = nombre to texto }
-    override fun compartir(nombre: String, texto: String) { exportado = nombre to texto }
+    var bytes = ByteArray(0)
+    override fun entregar(nombre: String, compartir: Boolean, escribir: ((ByteArray, Int) -> Unit) -> Boolean) { val l = ArrayList<Byte>(); if (escribir { b, n -> for (i in 0 until n) l += b[i] }) { bytes = l.toByteArray(); exportado = nombre to bytes.decodeToString() } }
+    override fun motorAparte(frecuencia: Int): MotorAparte = MotorFalso()
+    override val salidas = emptyList<String>()
+    override val comparte = false
+    override val idioma = "es"
     override fun importar() {}
     override fun audio(api: Int) {}
     override fun estadoAudio() = ""
@@ -64,6 +71,7 @@ class EstudioTest {
             assertEquals(if (q.mudo || (solo && !q.solo)) 1f else 0f, m.params[s][Ca.MUDO], "mudo $s")
             if (e.p.cancion) { assertEquals(e.p.corrido(q).toList(), m.notas[s].toList()); assertEquals(maxOf(1, e.p.compases), m.compases[s]) }
             else { assertEquals(q.patron.compases, m.compases[s]); assertEquals(q.patron.visibles.size * 4, m.notas[s].size) }
+            if (e.p.cancion) assertEquals(e.p.corridoPuntos(q).toList(), m.puntos[s].toList())
         }
         e.p.master.forEachIndexed { i, v -> assertEquals(v, m.params[MASTER][i]) }
         assertEquals(e.p.sel, m.midi); assertEquals(e.p.cancion, m.esCancion); assertEquals(e.p.tempo.toFloat(), m.tempo)
@@ -72,17 +80,42 @@ class EstudioTest {
     @Test fun elMotorSigueAlProyecto() {
         val (e, m, _) = nuevo(); revisar(e, m)
         val antes = m.enviados; e.param(0, corte, .9f); assertEquals(antes + 1, m.enviados); revisar(e, m)
-        e.agregar(Tipo.PRISMA); revisar(e, m); assertEquals("Prisma 2", e.pista.nombre)
+        e.agregar(Tipo.PRISMA); revisar(e, m); assertEquals("Prisma 2", e.pista.nombre); e.ponerEfecto(1, 0, 3); e.encenderEfecto(1, 0); e.ponerEfecto(MASTER, 1, 6); revisar(e, m)
         e.mudo(1); revisar(e, m); e.solo(0); revisar(e, m); e.param(MASTER, Mezcla.master[0], .1f); revisar(e, m)
         e.modoCancion(true); revisar(e, m); assertEquals(Triple(0.0, 14 * 16.0, false), m.zona)
         e.ponerZona(4, 8); assertEquals(Triple(64.0, 128.0, true), m.zona); e.tocar(); assertEquals(64.0, m.desde); e.parar()
-        e.ponerClip(3, 20); revisar(e, m); e.notas { it + e.nueva(0f, 60, 1f, 1f) }; revisar(e, m)
+        e.ponerClip(4, 20); revisar(e, m); e.notas { it + e.nueva(0f, 60, 1f, 1f) }; revisar(e, m)
         e.elegirPista(0); e.quitarPista(); revisar(e, m); e.modoCancion(false); revisar(e, m)
-        repeat(12) { e.deshacer(); revisar(e, m) }
+        repeat(15) { e.deshacer(); revisar(e, m) }
         e.nuevo(); revisar(e, m); e.deshacer(); revisar(e, m)
     }
+    @Test fun automatizacion() {
+        val (e, m, s) = nuevo(); e.trazar(Ac.CORTE, 0f, 0f, 4f, 1f); revisar(e, m)
+        val c = e.patron.curvas.getValue(Ac.CORTE); assertEquals(9, c.size); assertEquals(Punto(2f, .5f), c[4]); assertTrue(m.puntos[0].size >= 3 * 30); assertEquals(1f, m.puntos[0].let { it[it.size - 1] })
+        e.trazar(Ac.CORTE, 3f, .2f, 1f, .2f); assertEquals(9, e.patron.curvas.getValue(Ac.CORTE).size); assertEquals(.2f, e.patron.curvas.getValue(Ac.CORTE)[4].valor)
+        e.guardar(); assertEquals(e.patron.curvas, Estudio(MotorFalso(), s).patron.curvas)
+        // Grabar moviendo una perilla: reemplaza lo que va pasando y nada más.
+        e.tocar(); e.grabar(); for (k in 0..8) { m.pos = 16.0 + k * .25; e.param(0, corte, .9f) }; e.soltarPerilla()
+        val g = e.patron.curvas.getValue(Ac.CORTE); assertTrue(g.filter { it.paso <= 2f }.all { it.valor == .9f }); assertEquals(1f, g.last().valor); revisar(e, m)
+        e.parar(); e.grabar(); e.modoCancion(true); val t = m.puntos[0].toList().chunked(3); assertTrue(t.first()[0] == 64f); assertEquals(listOf(14 * 16f, 0f, .9f), t.last()); assertEquals(t.map { it[0] }.sorted(), t.map { it[0] })
+        e.borrarCurva(Ac.CORTE); assertEquals(0, m.puntos[0].size)
+    }
+    @Test fun exportar() {
+        val (e, _, s) = nuevo(); e.formato = 0; e.entregar(false); assertEquals("Viento sur.wav", s.exportado!!.first)
+        val total = kotlin.math.ceil(14 * 240.0 / 124 * 48000).toInt() + 3 * 48000; assertEquals(44 + total * 4, s.bytes.size); assertNull(e.avance)
+        assertTrue(s.bytes[100_000 + 45].toInt() in 63..64); assertTrue(s.bytes.takeLast(2)[1].toInt() in -1..0)
+        e.formato = 1; e.entregar(false); val r = assertNotNull(Midi.leer(s.bytes, "x.mid", e::id)); assertEquals(14, r.proyecto.compases); assertEquals(124, r.proyecto.tempo); assertEquals(4, r.proyecto.pistas.size); assertTrue(r.avisos.isEmpty())
+        val a = e.p.corrido(e.p.pistas[3]).toList().chunked(4).sortedWith(compareBy({ it[0] }, { it[2] })); val b = r.proyecto.corrido(r.proyecto.pistas[3]).toList().chunked(4).sortedWith(compareBy({ it[0] }, { it[2] }))
+        assertEquals(a.size, b.size); a.zip(b).forEach { (x, y) -> assertEquals(x[0], y[0], .02f); assertEquals(x[1], y[1], .05f); assertEquals(x[2], y[2]); assertEquals(x[3], y[3], .01f) }
+        e.queExportar = 1; val antes = s.exportado; e.entregar(false); assertTrue(s.exportado === antes); e.queExportar = 2; e.nuevo(); e.entregar(false); assertEquals("Sin nombre.mid", s.exportado!!.first)
+        e.formato = 2; e.entregar(true); assertNotNull(Archivos.cancion(s.exportado!!.second, e::id))
+    }
+    @Test fun idiomas() {
+        TEXTOS.forEach { (k, v) -> assertEquals(5, v.size, k) }
+        Idioma.poner("de-AT"); assertEquals("Abbrechen", tr("Cancelar")); assertEquals("3 Takte", tr("{0} compases", 3)); Idioma.poner("ja"); assertEquals("en", Idioma.codigo); Idioma.poner("es"); assertEquals("Cancelar", tr("Cancelar"))
+    }
     @Test fun presetIdaYVuelta() {
-        val (e, _, s) = nuevo(); e.param(0, corte, .81f); e.guardarPreset("Mi: bajo/1"); e.exportarPreset()
+        val (e, _, s) = nuevo(); e.param(0, corte, .81f); e.guardarPreset("Mi: bajo/1"); e.entregarPreset(false)
         assertEquals("Mi  bajo 1.aurora", s.exportado!!.first)
         val (f, m, _) = nuevo(); f.elegirPista(1); f.recibir("x", s.exportado!!.second.encodeToByteArray())
         assertEquals(0, f.p.sel); assertEquals(.81f, m.params[0][0], .0001f); assertEquals("Mi: bajo/1", f.pista.preset)
@@ -132,7 +165,7 @@ class EstudioTest {
         val (e, m, s) = nuevo(); val d = 2 * PARAMS + Ca.VOLUMEN; e.modoAsignar(); e.esperar(2, Ca.VOLUMEN)
         m.cola += doubleArrayOf(4.0, 74.0, .5, -1.0, d.toDouble()); m.cola += doubleArrayOf(3.0, 74.0, .5, -1.0, d.toDouble()); val antes = m.enviados; e.latido()
         assertEquals(d, e.controles[74]); assertEquals(.5f, e.valor(2, Ca.VOLUMEN)); assertEquals(antes, m.enviados); assertNull(e.esperando); assertEquals(d, Estudio(MotorFalso(), s).controles[74])
-        assertEquals("Prisma, mezcla: Volumen", e.nombreDestino(d))
+        assertEquals("Prisma, Mezcla: Volumen", e.nombreDestino(d))
     }
     @Test fun alDesconectarNoQuedanTeclas() {
         val (e, m, _) = nuevo(); e.conexion(listOf("X"), false)

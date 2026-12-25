@@ -17,18 +17,19 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity(), Sistema {
     private lateinit var estudio: Estudio
     private lateinit var midi: EntradaMidi
-    private var porGuardar: String? = null
+    private var porGuardar: File? = null
 
     private val crear = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val texto = porGuardar
+        val f = porGuardar
         porGuardar = null
-        if (uri != null && texto != null) {
-            val bien = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(texto.encodeToByteArray()) } }.isSuccess
-            estudio.decir(if (bien) "Archivo guardado" else "No se pudo guardar el archivo")
+        if (uri != null && f != null) thread {
+            val bien = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { s -> f.inputStream().use { it.copyTo(s) } } }.isSuccess
+            runOnUiThread { estudio.decir(if (bien) "Archivo guardado" else "No se pudo guardar el archivo") }
         }
     }
     private val abrir = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) leer(uri) }
@@ -38,8 +39,10 @@ class MainActivity : ComponentActivity(), Sistema {
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
-        estudio = Estudio(Nativo, this)
-        midi = EntradaMidi(this) { nombres, seFue -> estudio.conexion(nombres, seFue) }
+        System.loadLibrary("auroralab")
+        val motor = MotorNativo(Jni.vivo())
+        estudio = Estudio(motor, this)
+        midi = EntradaMidi(this, motor) { nombres, seFue -> estudio.conexion(nombres, seFue) }
         midi.iniciar()
         setContent {
             BackHandler(estudio.editando || estudio.vista != Vista.MAQUINA) {
@@ -77,7 +80,7 @@ class MainActivity : ComponentActivity(), Sistema {
         estudio.parar()
         estudio.guardar()
         estudio.callar()
-        Nativo.cerrar()
+        Jni.cerrar()
     }
     override fun onDestroy() { midi.terminar(); super.onDestroy() }
 
@@ -90,18 +93,32 @@ class MainActivity : ComponentActivity(), Sistema {
     }.getOrDefault(false)
     override fun borrar(nombre: String) { File(filesDir, nombre).delete() }
     override fun listar(carpeta: String): List<String> = File(filesDir, carpeta).list()?.toList().orEmpty()
-    override fun exportar(nombre: String, texto: String) { porGuardar = texto; runCatching { crear.launch(nombre) }.onFailure { estudio.decir("No hay dónde guardar archivos") } }
-    override fun compartir(nombre: String, texto: String) {
+    override fun entregar(nombre: String, compartir: Boolean, escribir: ((ByteArray, Int) -> Unit) -> Boolean) {
+        thread(name = "archivo", priority = Thread.NORM_PRIORITY - 1) {
+            val f = File(File(cacheDir, "compartir").apply { mkdirs() }, nombre)
+            val bien = runCatching { f.outputStream().buffered(1 shl 16).use { s -> escribir { b, n -> s.write(b, 0, n) } } }.getOrNull()
+            runOnUiThread {
+                if (bien == null) estudio.decir("No se pudo guardar el archivo")
+                else if (bien && compartir) enviar(f)
+                else if (bien) { porGuardar = f; runCatching { crear.launch(nombre) }.onFailure { estudio.decir("No hay dónde guardar archivos") } }
+            }
+        }
+    }
+    private fun enviar(f: File) {
         runCatching {
-            val f = File(File(cacheDir, "compartir").apply { mkdirs() }, nombre).apply { writeText(texto) }
             val uri = FileProvider.getUriForFile(this, "$packageName.archivos", f)
-            val i = Intent(Intent.ACTION_SEND).setType("application/octet-stream").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            startActivity(Intent.createChooser(i, nombre))
+            val tipo = when (f.extension) { "wav" -> "audio/wav"; "mid" -> "audio/midi"; else -> "application/octet-stream" }
+            val i = Intent(Intent.ACTION_SEND).setType(tipo).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(i, f.name))
         }.onFailure { estudio.decir("No se pudo compartir") }
     }
+    override fun motorAparte(frecuencia: Int): MotorAparte = MotorNativo(Jni.crear(frecuencia))
+    override val salidas = listOf("Auto", "AAudio", "OpenSL")
+    override val comparte = true
+    override val idioma: String get() = resources.configuration.locales[0].language
     override fun importar() { runCatching { abrir.launch(arrayOf("*/*")) }.onFailure { estudio.decir("No se pudo abrir el selector") } }
-    override fun audio(api: Int) { if (!Nativo.abrir(api)) estudio.decir("No se pudo abrir el audio") }
-    override fun estadoAudio(): String = Nativo.estado()
+    override fun audio(api: Int) { if (!Jni.abrir(api)) estudio.decir("No se pudo abrir el audio") }
+    override fun estadoAudio(): String = Jni.estado()
     override val version: String get() = BuildConfig.VERSION_NAME
 
     private fun leer(uri: Uri) {
@@ -114,7 +131,7 @@ class MainActivity : ComponentActivity(), Sistema {
         }.getOrNull() ?: return estudio.decir("No se pudo leer ese archivo")
         val nombre = runCatching {
             contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Importada"
+        }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: tr("Importada")
         estudio.recibir(nombre, datos)
     }
 }

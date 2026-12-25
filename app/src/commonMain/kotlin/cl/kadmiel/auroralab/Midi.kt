@@ -104,7 +104,7 @@ object Midi {
         lista.forEach { if (it.programa == 0 && programas[it.canal] > 0) it.programa = programas[it.canal]; if (volumenes[it.canal] >= 0) it.volumen = volumenes[it.canal]; if (lados[it.canal] >= 0) it.lado = lados[it.canal] }
         // Si no caben, primero se juntan las que comparten canal y después quedan las que más tocan.
         if (lista.size > PISTAS) lista = lista.groupBy { it.canal }.values.map { g -> g.first().also { p -> g.drop(1).forEach { p.notas += it.notas } } }
-        if (lista.size > PISTAS) { avisos += "Quedaron fuera ${lista.size - PISTAS} pistas"; val si = lista.sortedByDescending { it.notas.size }.take(PISTAS).toSet(); lista = lista.filter { it in si } }
+        if (lista.size > PISTAS) { avisos += tr("Quedaron fuera {0} pistas", lista.size - PISTAS); val si = lista.sortedByDescending { it.notas.size }.take(PISTAS).toSet(); lista = lista.filter { it in si } }
 
         // El tempo que rige más tiempo de la canción.
         val finTic = max(ultimo, lista.maxOf { p -> p.notas.maxOf { it.fin } })
@@ -113,8 +113,8 @@ object Midi {
         if (orden.isEmpty() || orden[0].first > 0) pesos[500000] = orden.firstOrNull()?.first ?: 1L
         orden.forEachIndexed { k, (t, us) -> pesos[us] = (pesos[us] ?: 0L) + (orden.getOrNull(k + 1)?.first ?: finTic) - t }
         val bpm = if (division and 0x8000 != 0) 120.0 else 6e7 / pesos.maxBy { it.value }.key
-        if (pesos.count { it.value > finTic / 50 } > 1) avisos += "Cambia de tempo: quedó en ${bpm.roundToInt()} BPM"
-        if (compas.any { (n, d) -> n * 4 != d * 4 }) avisos += "No todo está en 4/4: los compases no coinciden con la regla"
+        if (pesos.count { it.value > finTic / 50 } > 1) avisos += tr("Cambia de tempo: quedó en {0} BPM", bpm.roundToInt())
+        if (compas.any { (n, d) -> n * 4 != d * 4 }) avisos += tr("No todo está en 4/4: los compases no coinciden con la regla")
 
         val saltar = floor(lista.minOf { p -> p.notas.minOf { it.inicio } } * porTic / 16 + 1e-6).toInt()
         var compases = 0
@@ -124,7 +124,7 @@ object Midi {
                 Nota(0, a, n.altura, max(.125f, redondo((z - a).toDouble())), n.fuerza / 127f)
             }.sortedWith(compareBy({ it.inicio }, { it.altura })).also { l -> compases = max(compases, floor(l.last().inicio / 16).toInt() + 1) }
         }
-        if (compases > 512) { avisos += "Es muy larga: entran los primeros 512 compases"; compases = 512 }
+        if (compases > 512) { avisos += tr("Es muy larga: entran los primeros 512 compases"); compases = 512 }
 
         val ganancia = min(1f, 1.12f - lista.size * .035f)
         val cuentas = HashMap<String, Int>()
@@ -133,14 +133,14 @@ object Midi {
             val ins = instrumento(p, notas)
             if (ins.tipo == Tipo.ACIDA) notas = notas.mapIndexed { k, x -> val s = notas.getOrNull(k + 1); if (s == null || s.inicio <= x.inicio || s.inicio >= x.inicio + x.largo) x else x.copy(largo = s.inicio - x.inicio) }
             val (patrones, clips) = trocear(notas, compases, id)
-            val nombre = ins.nombre; val v = (cuentas[nombre] ?: 0) + 1; cuentas[nombre] = v
+            val nombre = tr(ins.nombre); val v = (cuentas[nombre] ?: 0) + 1; cuentas[nombre] = v
             Pista(n, ins.tipo, if (v > 1) "$nombre $v" else nombre, preset = ins.preset, patrones = patrones, actual = clips.firstOrNull()?.patron ?: "A1",
                 octava = if (ins.tipo == Tipo.PULSO) 36 else (notas.map { it.altura }.sorted()[notas.size / 2] - 10).coerceIn(12, 84) / 12 * 12, clips = clips
             ).con(Fabrica.preset(ins.tipo, ins.preset).todos() + mapOf(
                 Ca.VOLUMEN to (.75f * p.volumen / 100f * ganancia).coerceIn(0f, 1f), Ca.LADO to if (p.lado == 64) .5f else p.lado / 127f, Ca.ESPACIO to ins.espacio))
         }
-        if (danado) avisos += "El archivo está incompleto: entró lo que se pudo leer"
-        val nombre = Archivos.limpiar(archivo.substringBeforeLast('.').replace('_', ' '), 40).ifEmpty { titulo }.ifEmpty { "Importada" }
+        if (danado) avisos += tr("El archivo está incompleto: entró lo que se pudo leer")
+        val nombre = Archivos.limpiar(archivo.substringBeforeLast('.').replace('_', ' '), 40).ifEmpty { titulo }.ifEmpty { tr("Importada") }
         return Resultado(Proyecto(nombre, pistas, pistas[0].id, tempo = bpm.roundToInt().coerceIn(40, 240), cancion = true), avisos)
     }
 
@@ -169,6 +169,38 @@ object Midi {
         return emptyMap<String, Patron>() to emptyList()  // no ocurre: 512 compases son 64 trozos de 8
     }
 
+    /** Escribe la canción como MIDI de formato 1, una pista por máquina. */
+    fun escribir(p: Proyecto): ByteArray {
+        val div = 480
+        val s = ArrayList<Byte>()
+        fun MutableList<Byte>.b(vararg x: Int) = x.forEach { add(it.toByte()) }
+        fun MutableList<Byte>.v(n: Int) { val l = ArrayList<Int>(); var y = n; l += y and 127; y = y shr 7; while (y > 0) { l += (y and 127) or 128; y = y shr 7 }; l.asReversed().forEach { b(it) } }
+        fun trozo(d: List<Byte>) { "MTrk".forEach { s.b(it.code) }; s.b(d.size shr 24, d.size shr 16, d.size shr 8, d.size); s += d }
+        "MThd".forEach { s.b(it.code) }; s.b(0, 0, 0, 6, 0, 1, 0, p.pistas.size + 1, div shr 8, div and 255)
+        val us = (6e7 / p.tempo).roundToInt()
+        trozo(ArrayList<Byte>().apply { nombre(p.nombre)?.let { b(0, 0xFF, 3); v(it.size); addAll(it.toList()) }; b(0, 0xFF, 0x51, 3, us shr 16, us shr 8, us, 0, 0xFF, 0x58, 4, 4, 2, 24, 8, 0, 0xFF, 0x2F, 0) })
+        var libre = 0
+        p.pistas.forEach { q ->
+            // Los canales se acaban en dieciséis: después se comparten.
+            val canal = if (q.tipo == Tipo.PULSO) 9 else (libre++ % 15).let { if (it >= 9) it + 1 else it }
+            val n = p.corrido(q); val ev = ArrayList<Triple<Int, Int, IntArray>>()
+            for (k in n.indices step 4) {
+                val t = (n[k] * div / 4).roundToInt(); val f = max(t + 1, ((n[k] + n[k + 1]) * div / 4).roundToInt()); val a = n[k + 2].toInt()
+                ev += Triple(t, 1, intArrayOf(0x90 or canal, a, (n[k + 3] * 127).roundToInt().coerceIn(1, 127))); ev += Triple(f, 0, intArrayOf(0x80 or canal, a, 0))
+            }
+            trozo(ArrayList<Byte>().apply {
+                nombre(q.nombre)?.let { b(0, 0xFF, 3); v(it.size); addAll(it.toList()) }
+                b(0, 0xC0 or canal, when (q.tipo) { Tipo.ACIDA -> 38; Tipo.PULSO -> 0; Tipo.PRISMA -> 81; Tipo.VELO -> 89 })
+                b(0, 0xB0 or canal, 7, (q.valores[Ca.VOLUMEN] / .75f * 100).roundToInt().coerceIn(0, 127), 0, 0xB0 or canal, 10, (q.valores[Ca.LADO] * 127 + .01f).roundToInt().coerceIn(0, 127))
+                var antes = 0
+                ev.sortedWith(compareBy({ it.first }, { it.second })).forEach { (t, _, m) -> v(t - antes); b(*m); antes = t }
+                b(0, 0xFF, 0x2F, 0)
+            })
+        }
+        return s.toByteArray()
+    }
+    private fun nombre(t: String) = t.takeIf { it.isNotEmpty() }?.encodeToByteArray()
+
     private class Instrumento(val tipo: Tipo, val nombre: String, val preset: String, val espacio: Float = .3f)
     private fun instrumento(p: Parte, notas: List<Nota>): Instrumento {
         if (p.canal == 9) return Instrumento(Tipo.PULSO, "Batería", "Galpón", .15f)
@@ -185,12 +217,12 @@ object Midi {
             45, 46 -> Instrumento(Tipo.PRISMA, "Arpa", "Cristal", .45f)
             47 -> Instrumento(Tipo.PRISMA, "Timbal", "Púa", .45f)
             in 40..51 -> Instrumento(Tipo.PRISMA, "Cuerdas", "Cuerdas", .45f)
-            in 52..54 -> Instrumento(Tipo.PRISMA, "Coro", "Nube", .5f)
+            in 52..54 -> Instrumento(Tipo.VELO, "Voces", "Quena", .5f)
             in 55..63 -> Instrumento(Tipo.PRISMA, "Bronces", "Bronce")
             in 64..71 -> Instrumento(Tipo.PRISMA, "Cañas", "Caña")
             in 72..79 -> Instrumento(Tipo.PRISMA, "Flauta", "Caña", .4f)
             in 80..87 -> Instrumento(Tipo.PRISMA, "Solista", "Punta")
-            in 88..103 -> Instrumento(Tipo.PRISMA, "Fondo", "Nube", .5f)
+            in 88..103 -> Instrumento(Tipo.VELO, "Colchón", "Austral", .5f)
             in 104..111 -> Instrumento(Tipo.PRISMA, "Púas", "Púa")
             else -> Instrumento(Tipo.PRISMA, "Efecto", "Cristal", .4f)
         }

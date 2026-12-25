@@ -7,3 +7,4 @@ local.properties
 *.iml
 *.wav
 .DS_Store
+app/src/desktopMain/resources/nativo/
