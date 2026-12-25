@@ -12,7 +12,7 @@ fallas = []
 
 
 def adb(*a, binario=False):
-    r = subprocess.run(["adb", *a], capture_output=True, timeout=120)
+    r = subprocess.run(["adb", *a], capture_output=True, stdin=subprocess.DEVNULL, timeout=180)
     return r.stdout if binario else (r.stdout + r.stderr).decode(errors="replace")
 
 
@@ -94,8 +94,8 @@ tocar(450, 380, 3)
 foto("6-exportar")
 revisar("el sistema ofrece guardar", buscar(r"(?i)^\s*(save|guardar)\s*$"))
 time.sleep(1)
-archivos = sh("ls /sdcard/Download /sdcard/Documents /sdcard 2>/dev/null | grep aurora").split()
-texto = sh("cat $(find /sdcard -name '*.aurora' 2>/dev/null | head -1)")
+archivos = sh("find /sdcard/ -name '*aurora*' -type f 2>/dev/null").split()
+texto = sh(f"cat '{archivos[0]}'") if archivos else ""
 revisar("preset exportado", "auroralab-preset" in texto and "resonancia" in texto, str(archivos))
 foto("7-exportado")
 tocar(200, 380, 3)

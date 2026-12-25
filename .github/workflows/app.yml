@@ -66,3 +66,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: fotos-android, path: fotos }
+      - name: Dejar las fotos en la rama "fotos-de-prueba"
+        if: always() && github.event_name == 'push'
+        run: |
+          cd fotos
+          mogrify -version > /dev/null 2>&1 || { sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick > /dev/null; }
+          mogrify -resize 1200x -quality 85 -format jpg *.png
+          rm -f *.png
+          git init -q -b fotos-de-prueba
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add *.jpg
+          git commit -qm "Fotos de la última prueba en Android"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fotos-de-prueba
