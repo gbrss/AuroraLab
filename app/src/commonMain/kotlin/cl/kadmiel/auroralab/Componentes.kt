@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -56,6 +57,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cl.kadmiel.auroralab.recursos.Res
 import cl.kadmiel.auroralab.recursos.saira_ancha_bold
+import cl.kadmiel.auroralab.recursos.sofia_400
+import cl.kadmiel.auroralab.recursos.sofia_600
+import cl.kadmiel.auroralab.recursos.sofia_700
+import cl.kadmiel.auroralab.recursos.sofia_800
 import cl.kadmiel.auroralab.recursos.saira_angosta_medium
 import cl.kadmiel.auroralab.recursos.saira_angosta_semibold
 import cl.kadmiel.auroralab.recursos.saira_bold
@@ -85,7 +90,13 @@ fun ConLetras(contenido: @Composable () -> Unit) {
         FontFamily(FuenteRes(Res.font.saira_angosta_medium, FontWeight.Normal), FuenteRes(Res.font.saira_angosta_semibold, FontWeight.SemiBold)),
         FontFamily(FuenteRes(Res.font.saira_ancha_bold, FontWeight.Bold))
     )
-    CompositionLocalProvider(LocalLetras provides l, content = contenido)
+    // Saira no tiene letras cirílicas: el ruso va entero en Sofia Sans Condensed.
+    val r = Letras(
+        FontFamily(FuenteRes(Res.font.sofia_400, FontWeight.Normal), FuenteRes(Res.font.sofia_600, FontWeight.SemiBold), FuenteRes(Res.font.sofia_700, FontWeight.Bold)),
+        FontFamily(FuenteRes(Res.font.sofia_400, FontWeight.Normal), FuenteRes(Res.font.sofia_600, FontWeight.SemiBold)),
+        FontFamily(FuenteRes(Res.font.sofia_800, FontWeight.Bold))
+    )
+    CompositionLocalProvider(LocalLetras provides if (Idioma.codigo == "ru") r else l, content = contenido)
 }
 
 enum class Ancho { NORMAL, ANGOSTA, ANCHA }
@@ -94,7 +105,9 @@ enum class Ancho { NORMAL, ANGOSTA, ANCHA }
 fun Texto(t: String, tam: TextUnit = 13.sp, color: Color = C.calipso, peso: FontWeight = FontWeight.Normal, ancho: Ancho = Ancho.NORMAL, alinear: TextAlign = TextAlign.Start, lineas: Int = 1, modifier: Modifier = Modifier) {
     val l = LocalLetras.current
     val f = when (ancho) { Ancho.NORMAL -> l.normal; Ancho.ANGOSTA -> l.angosta; Ancho.ANCHA -> l.ancha }
-    BasicText(tr(t), modifier, TextStyle(color = color, fontSize = tam, lineHeight = tam * 1.2f, fontFamily = f, fontWeight = peso, textAlign = alinear), overflow = TextOverflow.Ellipsis, maxLines = lineas, softWrap = lineas > 1)
+    BasicText(tr(t), modifier, TextStyle(color = color, fontSize = tam, lineHeight = tam * 1.2f, fontFamily = f, fontWeight = peso, textAlign = alinear), overflow = TextOverflow.Ellipsis, maxLines = lineas, softWrap = lineas > 1,
+        // Lo que no cabe se achica un poco antes de cortarse: los idiomas no miden lo mismo.
+        autoSize = TextAutoSize.StepBased(minFontSize = tam * .74f, maxFontSize = tam, stepSize = .5.sp))
 }
 
 @Composable

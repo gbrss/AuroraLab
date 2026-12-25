@@ -133,6 +133,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb pulseaudio pulseaudio-utils alsa-utils libgl1-mesa-dri "linux-modules-extra-$(uname -r)" > /dev/null || sudo apt-get install -y -qq xvfb pulseaudio pulseaudio-utils alsa-utils libgl1-mesa-dri > /dev/null
+          sudo mkdir -p /usr/share/desktop-directories /usr/share/applications
           sudo apt-get install -y ./salida/AuroraLab-Linux.deb
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=prueba
