@@ -129,45 +129,73 @@ fun Seccion(titulo: String?, modifier: Modifier = Modifier, contenido: @Composab
     }
 }
 
+val Tipo.color get() = when (this) { Tipo.ACIDA -> C.acida; Tipo.PULSO -> C.violeta; Tipo.PRISMA -> C.indigo }
+val Tipo.placa get() = when (this) { Tipo.ACIDA -> listOf(Color(0xFF123C46), Color(0xFF0A1424)); Tipo.PULSO -> listOf(Color(0xFF3B1C6B), Color(0xFF120A26)); Tipo.PRISMA -> listOf(Color(0xFF27307F), Color(0xFF0C0E2C)) }
+val Tipo.dibujo get() = when (this) { Tipo.ACIDA -> "M3 18L12 5v13L21 5"; Tipo.PULSO -> "M5 9v10M10 4v15M15 8v11M20 12v7"; Tipo.PRISMA -> "M12 4L3 19h18zM12 4v15" }
+
+/** El color de un control también cuenta en qué va la asignación al controlador. */
+private fun Estudio.tinte(d: Int, color: Color) = if (esperando == d) C.rojo else if (asignando) C.fucsia else color
+
 @Composable
-fun Perilla(e: Estudio, p: P, tam: Dp = 46.dp, ancho: Dp = 58.dp, color: Color = C.acida) {
-    val v = e.valores.getValue(p)
-    val espera = e.esperando == p
-    val marcada = e.asignando && p in e.controles.values
-    PerillaLibre(p.nombre, v, tam, ancho, if (espera) C.rojo else if (e.asignando) C.fucsia else color, p.inicial, p.centrado, marcada, { e.marcar() }, { e.pantalla = null }, if (e.asignando) ({ e.esperar(p) }) else null) { e.param(p, it) }
+fun Perilla(e: Estudio, pista: Int, par: Par, tam: Dp = 46.dp, ancho: Dp = 58.dp, color: Color = C.acida, nombre: String = par.nombre, grupo: String = "") {
+    val d = pista * PARAMS + par.i
+    PerillaLibre(nombre, e.valor(pista, par.i), tam, ancho, e.tinte(d, color), par.inicial, par.centrado, e.asignando && d in e.controles.values, { e.marcar() }, { e.pantalla = null }, if (e.asignando) ({ e.esperar(pista, par.i) }) else null, (grupo + " " + nombre).trim()) { e.param(pista, par, it) }
+}
+
+/** Gesto común de perillas y deslizadores: arrastrar cambia, doble toque vuelve al inicio. */
+@Composable
+fun Modifier.girar(nombre: String, valor: Float, inicial: Float, recorrido: Dp, empieza: () -> Unit, termina: () -> Unit, alTocar: (() -> Unit)?, cambia: (Float) -> Unit): Modifier {
+    val v by rememberUpdatedState(valor); val set by rememberUpdatedState(cambia); val ini by rememberUpdatedState(empieza); val fin by rememberUpdatedState(termina); val toca by rememberUpdatedState(alTocar)
+    return semantics { contentDescription = nombre; progressBarRangeInfo = ProgressBarRangeInfo(valor, 0f..1f); setProgress { set(it); true } }
+        .pointerInput(nombre) {
+            var ultimo = -1000L
+            awaitEachGesture {
+                val d = awaitFirstDown(); d.consume()
+                val t = toca
+                if (t != null) { t(); return@awaitEachGesture }
+                if (d.uptimeMillis - ultimo < 330) { ini(); set(inicial); ultimo = -1000; do { val ev = awaitPointerEvent() } while (ev.changes.any { it.pressed }); fin(); return@awaitEachGesture }
+                val v0 = v; var mueve = false
+                while (true) {
+                    val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                    if (!c.pressed) break
+                    val dy = d.position.y - c.position.y
+                    if (!mueve && abs(dy) > 3.dp.toPx()) { mueve = true; ini() }
+                    if (mueve) set((v0 + dy / recorrido.toPx()).coerceIn(0f, 1f))
+                    c.consume()
+                }
+                ultimo = if (mueve) -1000 else d.uptimeMillis
+                fin()
+            }
+        }
 }
 
 @Composable
-fun PerillaLibre(nombre: String, valor: Float, tam: Dp, ancho: Dp, color: Color, inicial: Float, centrada: Boolean = false, marcada: Boolean = false, empieza: () -> Unit = {}, termina: () -> Unit = {}, alTocar: (() -> Unit)? = null, cambia: (Float) -> Unit) {
-    val v by rememberUpdatedState(valor); val set by rememberUpdatedState(cambia); val ini by rememberUpdatedState(empieza); val fin by rememberUpdatedState(termina); val toca by rememberUpdatedState(alTocar)
-    Column(
-        Modifier.width(ancho)
-            .semantics { contentDescription = nombre; progressBarRangeInfo = ProgressBarRangeInfo(valor, 0f..1f); setProgress { set(it); true } }
-            .pointerInput(nombre) {
-                var ultimo = -1000L
-                awaitEachGesture {
-                    val d = awaitFirstDown(); d.consume()
-                    val t = toca
-                    if (t != null) { t(); return@awaitEachGesture }
-                    if (d.uptimeMillis - ultimo < 330) { ini(); set(inicial); ultimo = -1000; do { val ev = awaitPointerEvent() } while (ev.changes.any { it.pressed }); fin(); return@awaitEachGesture }
-                    val v0 = v; var mueve = false
-                    while (true) {
-                        val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
-                        if (!c.pressed) break
-                        val dy = d.position.y - c.position.y
-                        if (!mueve && abs(dy) > 3.dp.toPx()) { mueve = true; ini() }
-                        if (mueve) set((v0 + dy / 150.dp.toPx()).coerceIn(0f, 1f))
-                        c.consume()
-                    }
-                    ultimo = if (mueve) -1000 else d.uptimeMillis
-                    fin()
-                }
-            },
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Canvas(Modifier.size(tam, tam * .92f)) { cara(v, color, centrada, marcada) }
+fun PerillaLibre(nombre: String, valor: Float, tam: Dp, ancho: Dp, color: Color, inicial: Float, centrada: Boolean = false, marcada: Boolean = false, empieza: () -> Unit = {}, termina: () -> Unit = {}, alTocar: (() -> Unit)? = null, etiqueta: String = nombre, cambia: (Float) -> Unit) =
+    Column(Modifier.width(ancho).girar(etiqueta, valor, inicial, 150.dp, empieza, termina, alTocar, cambia), horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.size(tam, tam * .92f)) { cara(valor, color, centrada, marcada) }
         Texto(nombre, if (tam > 80.dp) 14.sp else 12.sp, C.rotulo, ancho = Ancho.ANGOSTA)
     }
+
+@Composable
+fun Deslizador(e: Estudio, pista: Int, par: Par, alto: Dp, color: Color, ancho: Dp = 40.dp, nombre: String = par.nombre, grupo: String = "") {
+    val d = pista * PARAMS + par.i; val v = e.valor(pista, par.i); val c = e.tinte(d, color); val marcada = e.asignando && d in e.controles.values
+    Canvas(Modifier.size(ancho, alto).girar((grupo + " " + nombre).trim(), v, par.inicial, alto - 24.dp, { e.marcar() }, { e.pantalla = null }, if (e.asignando) ({ e.esperar(pista, par.i) }) else null) { e.param(pista, par, it) }) {
+        val u = 1.dp.toPx(); val x = size.width / 2; val a = 12 * u; val b = size.height - 12 * u; val y = b - (b - a) * v
+        drawLine(C.fondo, Offset(x, a), Offset(x, b), 9 * u, StrokeCap.Round)
+        drawLine(c.copy(alpha = .75f), Offset(x, y), Offset(x, b), 3 * u, StrokeCap.Round)
+        val w = size.width.coerceAtMost(36 * u)
+        drawRoundRect(Color(0x99040309), Offset(x - w / 2, y - 9 * u), Size(w, 22 * u), CornerRadius(5 * u))
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF6A62B4), Color(0xFF2C2660)), y - 11 * u, y + 11 * u), Offset(x - w / 2, y - 11 * u), Size(w, 21 * u), CornerRadius(5 * u))
+        drawLine(if (marcada) C.fucsia else c, Offset(x - w * .3f, y - .5f * u), Offset(x + w * .3f, y - .5f * u), 3 * u, StrokeCap.Round)
+    }
+}
+
+/** Medidor vertical. Se lee dentro del dibujo, así solo se repinta él. */
+@Composable
+fun Medidor(e: Estudio, pista: Int, color: Color, modifier: Modifier) = Canvas(modifier.clip(RoundedCornerShape(4.dp)).background(C.fondo)) {
+    e.pulso
+    val v = ((if (pista == MASTER) e.nivel else e.niveles[pista]) * 1.15f).coerceIn(0f, 1f).let { kotlin.math.sqrt(it) }
+    drawRect(Brush.verticalGradient(listOf(C.claro, color, color)), Offset(0f, size.height * (1 - v)), Size(size.width, size.height * v))
 }
 
 /** Anillo de trece luces y una tapa con brillo arriba a la izquierda. */
@@ -221,10 +249,31 @@ val NOTAS = listOf("Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "
 fun nombreNota(n: Int) = NOTAS[n % 12] + (n / 12 - 1)
 fun esNegra(n: Int) = n % 12 in setOf(1, 3, 6, 8, 10)
 
-/** Quince teclas blancas. Un solo detector para todas: varios dedos y arrastre entre teclas. */
+/** Varios dedos a la vez y arrastre entre teclas. Cada dedo recuerda en qué pista tocó. */
+private fun Modifier.dedos(e: Estudio, clave: Any, nota: (Float, Float, Float, Float) -> Int): Modifier = pointerInput(clave) {
+    val pista = e.p.sel
+    awaitPointerEventScope {
+        val dedos = HashMap<Long, Int>()
+        try {
+            while (true) {
+                for (c in awaitPointerEvent().changes) {
+                    val id = c.id.value; val antes = dedos[id]
+                    val n = if (c.pressed) nota(c.position.x, c.position.y, size.width.toFloat(), size.height.toFloat()) else null
+                    if (n != antes && (antes != null || !c.previousPressed)) {
+                        if (n != null) { e.motor.notaOn(pista, n, .8f + .2f * (c.position.y / size.height).coerceIn(0f, 1f)); dedos[id] = n }
+                        if (antes != null) { if (dedos.none { it.key != id && it.value == antes }) e.motor.notaOff(pista, antes); if (n == null) dedos.remove(id) }
+                    }
+                    c.consume()
+                }
+            }
+        } finally { dedos.values.forEach { e.motor.notaOff(pista, it) } }
+    }
+}
+
+/** Quince teclas blancas. */
 @Composable
 fun Teclado(e: Estudio, modifier: Modifier = Modifier) {
-    val base by rememberUpdatedState(e.octava)
+    val base = e.pista.octava; val color = e.pista.tipo.color
     val blancas = listOf(0, 2, 4, 5, 7, 9, 11)
     fun nota(x: Float, y: Float, w: Float, h: Float): Int {
         val k = w / 15
@@ -234,28 +283,11 @@ fun Teclado(e: Estudio, modifier: Modifier = Modifier) {
     }
     val l = LocalLetras.current
     val medidor = androidx.compose.ui.text.rememberTextMeasurer()
-    Canvas(modifier.clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)).background(C.fondo).semantics { contentDescription = "Teclado" }.pointerInput(Unit) {
-        awaitPointerEventScope {
-            val dedos = HashMap<Long, Int>()
-            try {
-                while (true) {
-                    for (c in awaitPointerEvent().changes) {
-                        val id = c.id.value; val antes = dedos[id]
-                        val n = if (c.pressed) nota(c.position.x, c.position.y, size.width.toFloat(), size.height.toFloat()) else null
-                        if (n != antes && (antes != null || !c.previousPressed)) {
-                            if (n != null) { e.motor.notaOn(n, .8f + .2f * (c.position.y / size.height).coerceIn(0f, 1f)); dedos[id] = n }
-                            if (antes != null) { if (dedos.none { it.key != id && it.value == antes }) e.motor.notaOff(antes); if (n == null) dedos.remove(id) }
-                        }
-                        c.consume()
-                    }
-                }
-            } finally { dedos.values.forEach { e.motor.notaOff(it) } }
-        }
-    }) {
-        val k = size.width / 15; val u = 1.dp.toPx(); val r = CornerRadius(6 * u)
+    Canvas(modifier.clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)).background(C.fondo).semantics { contentDescription = "Teclado" }.dedos(e, e.p.sel to base, ::nota)) {
+        val k = size.width / 15; val u = 1.dp.toPx(); val r = CornerRadius(6 * u); val luz = Brush.verticalGradient(listOf(color, C.calipso))
         for (i in 0 until 15) {
-            val n = base + i / 7 * 12 + blancas[i % 7]; val on = n in e.teclas
-            drawRoundRect(if (on) Brush.verticalGradient(listOf(C.acida, C.calipso)) else Brush.verticalGradient(0f to Color(0xFF9B94D2), .72f to Color(0xFFDAD6F6), 1f to Color(0xFFB7B1E6)), Offset(i * k + u, 4 * u), Size(k - 2 * u, size.height - 4 * u), r)
+            val n = base + i / 7 * 12 + blancas[i % 7]
+            drawRoundRect(if (n in e.teclas) luz else Brush.verticalGradient(0f to Color(0xFF9B94D2), .72f to Color(0xFFDAD6F6), 1f to Color(0xFFB7B1E6)), Offset(i * k + u, 4 * u), Size(k - 2 * u, size.height - 4 * u), r)
             if (i % 7 == 0) {
                 val m = medidor.measure(nombreNota(n), TextStyle(Color(0xFF2A2550), 11.sp, FontWeight.Bold, fontFamily = l.normal))
                 drawText(m, topLeft = Offset(i * k + (k - m.size.width) / 2, size.height - m.size.height - 5 * u))
@@ -264,9 +296,29 @@ fun Teclado(e: Estudio, modifier: Modifier = Modifier) {
         for (i in 0 until 14) {
             val n = base + i / 7 * 12 + blancas[i % 7] + 1
             if (!esNegra(n)) continue
-            val on = n in e.teclas; val x = (i + 1) * k - k * .32f; val h = size.height * .58f
+            val x = (i + 1) * k - k * .32f; val h = size.height * .58f
             drawRoundRect(Color(0xFF3A3374), Offset(x, 4 * u), Size(k * .64f, h), r)
-            drawRoundRect(if (on) Brush.verticalGradient(listOf(C.acida, C.calipso)) else Brush.verticalGradient(listOf(Color(0xFF2C2660), Color(0xFF0C0A1C))), Offset(x, 4 * u), Size(k * .64f, h - 7 * u), r)
+            drawRoundRect(if (n in e.teclas) luz else Brush.verticalGradient(listOf(Color(0xFF2C2660), Color(0xFF0C0A1C))), Offset(x, 4 * u), Size(k * .64f, h - 7 * u), r)
+        }
+    }
+}
+
+/** Los ocho golpes de Pulso. Se encienden al tocarlos y cuando los toca el patrón. */
+@Composable
+fun Golpes(e: Estudio, modifier: Modifier = Modifier) {
+    val l = LocalLetras.current; val medidor = androidx.compose.ui.text.rememberTextMeasurer()
+    Canvas(modifier.semantics { contentDescription = "Golpes" }.dedos(e, e.p.sel) { x, _, w, _ -> NOTAS_PULSO[(x / w * 8).toInt().coerceIn(0, 7)] }) {
+        val g = 5.dp.toPx(); val k = (size.width + g) / 8; val u = 1.dp.toPx(); val r = CornerRadius(12 * u)
+        val pos = if (e.posicion >= 0 && !e.p.cancion) (e.posicion % e.patron.pasos).toFloat() else -9f
+        for (i in 0 until 8) {
+            var luz = if (e.teclas.any { golpeDe(it) == i }) 1f else 0f
+            if (pos >= 0) for (n in e.patron.visibles) { val d = pos - n.inicio; if (d in 0f..1.6f && golpeDe(n.altura) == i) luz = max(luz, (1 - d / 1.6f) * (.4f + .6f * n.fuerza)) }
+            val o = Offset(i * k, 0f); val t = Size(k - g, size.height)
+            drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF2A1454), Color(0xFF4A2288))), o, t, r)
+            if (luz > 0) drawRoundRect(Brush.radialGradient(listOf(C.claro.copy(alpha = luz * .9f), C.violeta.copy(alpha = luz * .85f), C.violeta.copy(alpha = 0f)), Offset(o.x + t.width / 2, size.height * .5f), size.height * .85f), o, t, r)
+            drawRoundRect(Color(0x33E9FFFB), o, t, r, Stroke(u))
+            val m = medidor.measure(GOLPES[i], TextStyle(C.claro, 15.sp, FontWeight.SemiBold, fontFamily = l.normal))
+            drawText(m, topLeft = Offset(o.x + (t.width - m.size.width) / 2, size.height - m.size.height - 8 * u))
         }
     }
 }

@@ -1,38 +1,39 @@
 package cl.kadmiel.auroralab
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.floatOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.put
+const val PISTAS = 14
+/** La salida final se maneja como una pista más. */
+const val MASTER = PISTAS
+const val PARAMS = 64
+/** Desde aquí los parámetros son del canal de mezcla y no de la máquina. */
+const val CANAL = 48
 
 /** Lo que la interfaz necesita del motor. */
 interface Motor {
-    fun param(p: Int, v: Float)
-    fun leerParam(p: Int): Float
+    /** 0 deja la pista vacía. Los parámetros vuelven a sus valores iniciales. */
+    fun tipo(pista: Int, tipo: Int)
+    fun param(pista: Int, p: Int, v: Float)
     /** Cuatro números por nota: inicio, largo, altura y fuerza. */
-    fun patron(compases: Int, notas: FloatArray)
+    fun patron(pista: Int, compases: Int, notas: FloatArray)
     fun tempo(v: Float)
     fun shuffle(v: Float, semicorcheas: Boolean)
     fun metronomo(activo: Boolean, volumen: Float)
-    fun tocar()
+    fun cancion(activa: Boolean)
+    fun zona(desde: Double, hasta: Double, repetir: Boolean)
+    fun tocar(desde: Double)
     fun detener()
     fun silencio()
-    fun notaOn(n: Int, fuerza: Float)
-    fun notaOff(n: Int)
-    fun aprender(p: Int)
-    fun asignar(cc: Int, p: Int)
-    /** Cinco números por evento: tipo, a, b, posición y parámetro. */
+    fun notaOn(pista: Int, n: Int, fuerza: Float)
+    fun notaOff(pista: Int, n: Int)
+    fun pistaMidi(pista: Int)
+    /** El parámetro -1 cancela o suelta. */
+    fun aprender(pista: Int, p: Int)
+    fun asignar(cc: Int, pista: Int, p: Int)
+    /** Cinco números por evento: tipo, a, b, posición y parámetro (pista * 64 + p). */
     fun eventos(destino: DoubleArray): Int
     fun posicion(): Double
+    fun sonando(): Boolean
     fun nivel(): Float
+    fun niveles(destino: FloatArray)
     fun carga(): Float
     fun onda(destino: FloatArray)
 }
@@ -40,115 +41,170 @@ interface Motor {
 /** Lo que cambia entre Android, Windows y Linux. */
 interface Sistema {
     fun leer(nombre: String): String?
-    fun escribir(nombre: String, texto: String)
+    fun escribir(nombre: String, texto: String): Boolean
+    fun borrar(nombre: String)
+    fun listar(carpeta: String): List<String>
     fun exportar(nombre: String, texto: String)
     fun compartir(nombre: String, texto: String)
-    fun importar(listo: (nombre: String, texto: String) -> Unit)
+    fun importar()
     /** 0 automático, 1 AAudio, 2 OpenSL ES. */
     fun audio(api: Int)
     fun estadoAudio(): String
     val version: String
 }
 
-/** El orden coincide con el del motor. La clave es la que se guarda en los archivos. */
-enum class P(val clave: String, val nombre: String, val inicial: Float, val centrado: Boolean = false) {
-    CORTE("corte", "Corte", .34f), RESO("resonancia", "Resonancia", .68f), ENV("envolvente", "Envolvente", .56f),
-    CAIDA("caida", "Caída", .42f), ACENTO("acento", "Acento", .7f), SAT("saturacion", "Saturación", .4f),
-    AFINAR("afinar", "Afinar", .5f, true), RITMO("vaiven_ritmo", "Ritmo", .3f), FONDO("vaiven_fondo", "Fondo", 0f),
-    DESLIZAR("deslizar", "Deslizar", .35f), ONDA("onda", "Onda", 0f), VOLUMEN("volumen", "Volumen", .75f)
+/** El índice coincide con el del motor. La clave es la que se guarda en los archivos. */
+class Par(val i: Int, val clave: String, val nombre: String, val inicial: Float, val centrado: Boolean = false)
+
+private fun pares(vararg p: Triple<String, String, Float>, centrados: Set<String> = emptySet(), desde: Int = 0) =
+    p.mapIndexed { i, (c, n, v) -> Par(desde + i, c, n, v, c in centrados) }
+
+val GOLPES = listOf("Bombo", "Caja", "Palma", "Aro", "Plato", "Abierto", "Tom", "Cencerro")
+val NOTAS_PULSO = listOf(36, 38, 39, 37, 42, 46, 45, 56)
+
+/** Notas 27 a 87 de la batería General MIDI, llevadas a los ocho golpes. Igual que en el motor. */
+private const val TABLA_GM = "3233333700312164646566564544575446666666774477333336645455300"
+fun golpeDe(n: Int) = if (n in 27..87) TABLA_GM[n - 27] - '0' else n and 7
+
+object Ac { const val CORTE = 0; const val RESO = 1; const val ENV = 2; const val CAIDA = 3; const val ACENTO = 4; const val SAT = 5; const val AFINAR = 6; const val RITMO = 7; const val FONDO = 8; const val DESLIZAR = 9; const val ONDA = 10; const val VOLUMEN = 11 }
+object Pr { const val ONDA1 = 0; const val ONDA2 = 1; const val DESAFINAR = 2; const val MEZCLA = 3; const val CORTE = 4; const val RESO = 5; const val ENV = 6; const val ATAQUE = 7; const val CAIDA = 8; const val SOSTEN = 9; const val SOLTAR = 10; const val RITMO = 11; const val FONDO = 12; const val VOLUMEN = 13 }
+object Ca { const val VOLUMEN = 48; const val LADO = 49; const val GRAVES = 50; const val MEDIOS = 51; const val AGUDOS = 52; const val ECO = 53; const val ESPACIO = 54; const val MUDO = 55 }
+object Ma { const val VOLUMEN = 8 }
+
+enum class Tipo(val num: Int, val clave: String, val nombre: String, val bajada: String, val octava: Int, val params: List<Par>) {
+    ACIDA(1, "acida", "Ácida", "Bajo ácido", 36, pares(
+        Triple("corte", "Corte", .34f), Triple("resonancia", "Resonancia", .68f), Triple("envolvente", "Envolvente", .56f), Triple("caida", "Caída", .42f),
+        Triple("acento", "Acento", .7f), Triple("saturacion", "Saturación", .4f), Triple("afinar", "Afinar", .5f), Triple("vaiven_ritmo", "Ritmo", .3f),
+        Triple("vaiven_fondo", "Fondo", 0f), Triple("deslizar", "Deslizar", .35f), Triple("onda", "Onda", 0f), Triple("volumen", "Volumen", .75f), centrados = setOf("afinar"))),
+    PULSO(2, "pulso", "Pulso", "Caja de ritmos", 36, listOf("bombo", "caja", "palma", "aro", "plato", "abierto", "tom", "cencerro").flatMapIndexed { g, c ->
+        listOf(Triple("tono", "Tono", .5f), Triple("golpe", "Golpe", .5f), Triple("caida", "Caída", .5f), Triple("nivel", "Nivel", .75f)).mapIndexed { i, (k, n, v) -> Par(g * 4 + i, "${c}_$k", n, v, i == 0) } }),
+    PRISMA(3, "prisma", "Prisma", "Sintetizador", 60, pares(
+        Triple("onda1", "Onda 1", 0f), Triple("onda2", "Onda 2", 1 / 3f), Triple("desafinar", "Desafinar", .35f), Triple("mezcla", "Mezcla", .45f), Triple("corte", "Corte", .52f),
+        Triple("resonancia", "Resonancia", .25f), Triple("envolvente", "Envolvente", .4f), Triple("ataque", "Ataque", .02f), Triple("caida", "Caída", .45f), Triple("sosten", "Sostén", .6f),
+        Triple("soltar", "Soltar", .35f), Triple("vaiven_ritmo", "Ritmo", .3f), Triple("vaiven_fondo", "Fondo", 0f), Triple("volumen", "Volumen", .75f)))
+}
+
+object Mezcla {
+    val canal = pares(Triple("volumen", "Volumen", .75f), Triple("lado", "Lado", .5f), Triple("graves", "Graves", .5f), Triple("medios", "Medios", .5f), Triple("agudos", "Agudos", .5f),
+        Triple("eco", "Eco", 0f), Triple("espacio", "Espacio", 0f), Triple("mudo", "Mudo", 0f), centrados = setOf("lado", "graves", "medios", "agudos"), desde = CANAL)
+    val master = pares(Triple("eco_tiempo", "Tiempo", 4 / 7f), Triple("eco_repeticion", "Repetición", .4f), Triple("eco_apagado", "Apagado", .4f), Triple("eco_mezcla", "Mezcla", .7f),
+        Triple("espacio_tamano", "Tamaño", .45f), Triple("espacio_distancia", "Distancia", .15f), Triple("espacio_apagado", "Apagado", .4f), Triple("espacio_mezcla", "Mezcla", .7f), Triple("volumen", "Volumen", .8f))
 }
 
 data class Nota(val id: Int, val inicio: Float, val altura: Int, val largo: Float, val fuerza: Float, val elegida: Boolean = false)
+
 data class Patron(val compases: Int = 1, val notas: List<Nota> = emptyList()) {
     val pasos get() = compases * 16
     val visibles get() = notas.filter { it.inicio < pasos }
-    fun paraMotor(): FloatArray = visibles.flatMap { listOf(it.inicio, it.largo, it.altura.toFloat(), it.fuerza) }.toFloatArray()
 }
 
-data class Preset(val nombre: String, val valores: Map<P, Float>) {
-    fun valor(p: P) = valores[p] ?: p.inicial
+/** Un trozo de la canción. Si es más largo que su patrón, el patrón se repite. */
+data class Clip(val id: Int, val inicio: Int, val largo: Int, val patron: String, val elegido: Boolean = false) { val fin get() = inicio + largo }
+
+data class Pista(
+    val id: Int, val tipo: Tipo, val nombre: String = tipo.nombre, val valores: List<Float> = iniciales(tipo), val preset: String = Fabrica.de(tipo)[0].nombre,
+    val patrones: Map<String, Patron> = emptyMap(), val actual: String = "A1", val octava: Int = tipo.octava, val clips: List<Clip> = emptyList(), val solo: Boolean = false
+) {
+    val mudo get() = valores[Ca.MUDO] > .5f
+    val patron get() = patrones[actual] ?: Patron()
+    fun lleno(k: String) = patrones[k]?.notas?.isNotEmpty() == true
+    fun con(p: Int, v: Float) = copy(valores = valores.toMutableList().also { it[p] = v })
+    fun con(m: Map<Int, Float>) = copy(valores = valores.toMutableList().also { l -> m.forEach { (p, v) -> l[p] = v } })
+
+    companion object {
+        fun iniciales(t: Tipo) = MutableList(PARAMS) { 0f }.also { l -> t.params.forEach { l[it.i] = it.inicial }; Mezcla.canal.forEach { l[it.i] = it.inicial } }.toList()
+    }
+}
+
+data class Proyecto(
+    val nombre: String = "", val pistas: List<Pista> = emptyList(), val sel: Int = 0, val master: List<Float> = Mezcla.master.map { it.inicial },
+    val tempo: Int = 124, val shuffle: Float = 0f, val shuffle16: Boolean = true,
+    val cancion: Boolean = false, val repetir: Boolean = false, val zona: Pair<Int, Int>? = null
+) {
+    val pista get() = pistas.find { it.id == sel } ?: pistas.first()
+    val compases get() = pistas.maxOfOrNull { p -> p.clips.maxOfOrNull { it.fin } ?: 0 } ?: 0
+    fun cambiar(id: Int, f: (Pista) -> Pista) = copy(pistas = pistas.map { if (it.id == id) f(it) else it })
+
+    /** Todas las notas de una pista a lo largo de la canción, para el motor. */
+    fun corrido(p: Pista): FloatArray {
+        val total = compases * 16f
+        val l = ArrayList<Float>()
+        for (c in p.clips) {
+            val pt = p.patrones[c.patron] ?: continue
+            var d = c.inicio
+            while (d < c.fin) {
+                for (n in pt.visibles) {
+                    val t = d * 16 + n.inicio
+                    if (t < c.fin * 16) { l += t; l += minOf(n.largo, total - t); l += n.altura.toFloat(); l += n.fuerza }
+                }
+                d += pt.compases
+            }
+        }
+        return l.toFloatArray()
+    }
+}
+
+data class Preset(val tipo: Tipo, val nombre: String, val valores: Map<Int, Float>) {
+    fun valor(p: Par) = valores[p.i] ?: p.inicial
+    fun todos() = tipo.params.associate { it.i to valor(it) }
 }
 
 object Fabrica {
-    private fun de(n: String, vararg v: Pair<P, Float>) = Preset(n, v.toMap())
-    val presets = listOf(
-        de("Neblina"),
-        de("Goma", P.CORTE to .2f, P.RESO to .42f, P.ENV to .72f, P.CAIDA to .28f, P.SAT to .15f),
-        de("Filo", P.CORTE to .46f, P.RESO to .88f, P.ENV to .5f, P.CAIDA to .6f, P.SAT to .7f),
-        de("Subsuelo", P.CORTE to .22f, P.RESO to .1f, P.ENV to .18f, P.CAIDA to .3f, P.ONDA to 1f, P.SAT to .3f, P.VOLUMEN to .85f),
-        de("Garúa", P.CORTE to .4f, P.RESO to .6f, P.ENV to .3f, P.RITMO to .22f, P.FONDO to .45f, P.ONDA to 1 / 3f),
-        de("Ceniza", P.CORTE to .3f, P.RESO to .8f, P.ENV to .66f, P.CAIDA to .2f, P.SAT to .95f, P.ACENTO to .9f, P.VOLUMEN to .65f),
-        de("Junco", P.CORTE to .55f, P.RESO to .25f, P.ENV to .25f, P.CAIDA to .5f, P.ONDA to 2 / 3f, P.DESLIZAR to .6f, P.SAT to .2f),
-        de("Turbina", P.CORTE to .34f, P.RESO to .75f, P.ENV to .4f, P.RITMO to .62f, P.FONDO to .6f, P.SAT to .5f)
+    private fun a(n: String, vararg v: Pair<Int, Float>) = Preset(Tipo.ACIDA, n, v.toMap())
+    private fun s(n: String, vararg v: Pair<Int, Float>) = Preset(Tipo.PRISMA, n, v.toMap())
+    /** Tono, golpe, caída y nivel de cada golpe, de 0 a 100. */
+    private fun p(n: String, vararg g: List<Int>) = Preset(Tipo.PULSO, n, g.flatMapIndexed { i, l -> l.mapIndexed { j, v -> i * 4 + j to v / 100f } }.toMap())
+
+    private val acida = listOf(
+        a("Neblina"),
+        a("Goma", Ac.CORTE to .2f, Ac.RESO to .42f, Ac.ENV to .72f, Ac.CAIDA to .28f, Ac.SAT to .15f),
+        a("Filo", Ac.CORTE to .46f, Ac.RESO to .88f, Ac.ENV to .5f, Ac.CAIDA to .6f, Ac.SAT to .7f),
+        a("Subsuelo", Ac.CORTE to .22f, Ac.RESO to .1f, Ac.ENV to .18f, Ac.CAIDA to .3f, Ac.ONDA to 1f, Ac.SAT to .3f, Ac.VOLUMEN to .85f),
+        a("Garúa", Ac.CORTE to .4f, Ac.RESO to .6f, Ac.ENV to .3f, Ac.RITMO to .22f, Ac.FONDO to .45f, Ac.ONDA to 1 / 3f),
+        a("Ceniza", Ac.CORTE to .3f, Ac.RESO to .8f, Ac.ENV to .66f, Ac.CAIDA to .2f, Ac.SAT to .95f, Ac.ACENTO to .9f, Ac.VOLUMEN to .65f),
+        a("Junco", Ac.CORTE to .55f, Ac.RESO to .25f, Ac.ENV to .25f, Ac.CAIDA to .5f, Ac.ONDA to 2 / 3f, Ac.DESLIZAR to .6f, Ac.SAT to .2f),
+        a("Turbina", Ac.CORTE to .34f, Ac.RESO to .75f, Ac.ENV to .4f, Ac.RITMO to .62f, Ac.FONDO to .6f, Ac.SAT to .5f),
+        a("Cuerda", Ac.CORTE to .38f, Ac.RESO to .12f, Ac.ENV to .34f, Ac.CAIDA to .4f, Ac.ACENTO to .3f, Ac.SAT to .22f, Ac.DESLIZAR to .1f, Ac.VOLUMEN to .8f)
     )
+    private val pulso = listOf(
+        p("Galpón"),
+        p("Cemento", listOf(40, 70, 60, 85), listOf(38, 70, 62, 78), listOf(45, 60, 60, 70), listOf(40, 60, 40, 70), listOf(45, 60, 40, 68), listOf(45, 60, 55, 65), listOf(38, 60, 55, 75), listOf(40, 50, 40, 60)),
+        p("Papel", listOf(60, 35, 28, 78), listOf(66, 75, 25, 68), listOf(62, 40, 25, 66), listOf(65, 70, 20, 66), listOf(66, 70, 25, 64), listOf(62, 60, 32, 60), listOf(64, 40, 30, 70), listOf(62, 60, 20, 55)),
+        p("Trueno", listOf(30, 55, 92, 85), listOf(30, 60, 85, 76), listOf(32, 60, 88, 70), listOf(30, 60, 80, 70), listOf(34, 40, 55, 66), listOf(32, 40, 85, 62), listOf(30, 70, 88, 78), listOf(28, 50, 80, 58)),
+        p("Juguete", listOf(76, 85, 35, 78), listOf(80, 40, 30, 68), listOf(80, 60, 30, 66), listOf(82, 40, 45, 68), listOf(80, 20, 35, 66), listOf(78, 20, 45, 62), listOf(80, 80, 40, 72), listOf(80, 80, 45, 62))
+    )
+    private val prisma = listOf(
+        s("Rocío"),
+        s("Cristal", Pr.ONDA1 to 2 / 3f, Pr.ONDA2 to 1f, Pr.DESAFINAR to .2f, Pr.CORTE to .55f, Pr.RESO to .3f, Pr.ENV to .55f, Pr.ATAQUE to 0f, Pr.CAIDA to .4f, Pr.SOSTEN to .05f, Pr.SOLTAR to .45f, Pr.VOLUMEN to .85f),
+        s("Tecla", Pr.ONDA1 to 2 / 3f, Pr.ONDA2 to 0f, Pr.MEZCLA to .3f, Pr.DESAFINAR to .15f, Pr.CORTE to .46f, Pr.RESO to .1f, Pr.ENV to .5f, Pr.ATAQUE to 0f, Pr.CAIDA to .58f, Pr.SOSTEN to .22f, Pr.SOLTAR to .3f, Pr.VOLUMEN to .82f),
+        s("Tubos", Pr.ONDA1 to 1f, Pr.ONDA2 to 2 / 3f, Pr.MEZCLA to .5f, Pr.DESAFINAR to .12f, Pr.CORTE to .75f, Pr.RESO to .05f, Pr.ENV to 0f, Pr.ATAQUE to .06f, Pr.SOSTEN to 1f, Pr.SOLTAR to .15f, Pr.VOLUMEN to .7f),
+        s("Púa", Pr.ONDA1 to 0f, Pr.ONDA2 to 1 / 3f, Pr.MEZCLA to .35f, Pr.DESAFINAR to .22f, Pr.CORTE to .42f, Pr.RESO to .22f, Pr.ENV to .62f, Pr.ATAQUE to 0f, Pr.CAIDA to .36f, Pr.SOSTEN to .1f, Pr.SOLTAR to .28f, Pr.VOLUMEN to .82f),
+        s("Cuerdas", Pr.ONDA1 to 0f, Pr.ONDA2 to 0f, Pr.MEZCLA to .5f, Pr.DESAFINAR to .55f, Pr.CORTE to .56f, Pr.RESO to .08f, Pr.ENV to .12f, Pr.ATAQUE to .32f, Pr.SOSTEN to .9f, Pr.SOLTAR to .5f, Pr.VOLUMEN to .7f),
+        s("Nube", Pr.ONDA1 to 2 / 3f, Pr.ONDA2 to 0f, Pr.MEZCLA to .4f, Pr.DESAFINAR to .6f, Pr.CORTE to .4f, Pr.RESO to .15f, Pr.ENV to .15f, Pr.ATAQUE to .5f, Pr.SOSTEN to .9f, Pr.SOLTAR to .7f, Pr.RITMO to .12f, Pr.FONDO to .22f, Pr.VOLUMEN to .8f),
+        s("Bronce", Pr.ONDA1 to 0f, Pr.ONDA2 to 0f, Pr.DESAFINAR to .3f, Pr.CORTE to .4f, Pr.RESO to .15f, Pr.ENV to .55f, Pr.ATAQUE to .16f, Pr.CAIDA to .55f, Pr.SOSTEN to .7f, Pr.SOLTAR to .22f, Pr.VOLUMEN to .75f),
+        s("Caña", Pr.ONDA1 to 1 / 3f, Pr.ONDA2 to 2 / 3f, Pr.MEZCLA to .5f, Pr.DESAFINAR to .08f, Pr.CORTE to .5f, Pr.RESO to .2f, Pr.ENV to .2f, Pr.ATAQUE to .12f, Pr.SOSTEN to .85f, Pr.SOLTAR to .18f, Pr.VOLUMEN to .72f),
+        s("Punta", Pr.ONDA1 to 0f, Pr.ONDA2 to 1 / 3f, Pr.MEZCLA to .5f, Pr.DESAFINAR to .4f, Pr.CORTE to .66f, Pr.RESO to .4f, Pr.ENV to .3f, Pr.ATAQUE to .02f, Pr.SOSTEN to .8f, Pr.SOLTAR to .25f, Pr.VOLUMEN to .72f)
+    )
+    fun de(t: Tipo) = when (t) { Tipo.ACIDA -> acida; Tipo.PULSO -> pulso; Tipo.PRISMA -> prisma }
+    fun preset(t: Tipo, nombre: String) = de(t).first { it.nombre == nombre }
 }
 
-object Archivos {
-    const val EXTENSION = "aurora"
-    private const val FORMATO = "auroralab-preset"
-
-    private fun JsonObject.num(k: String) = (this[k] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() }
-    private fun JsonObject.ent(k: String) = (this[k] as? JsonPrimitive)?.intOrNull
-    private fun JsonObject.tex(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
-    private fun JsonObject.sino(k: String) = (this[k] as? JsonPrimitive)?.booleanOrNull
-
-    private fun valores(v: Map<P, Float>) = buildJsonObject { P.entries.forEach { put(it.clave, v[it] ?: it.inicial) } }
-    private fun valores(o: JsonObject?) = P.entries.mapNotNull { p -> o?.num(p.clave)?.let { p to it.coerceIn(0f, 1f) } }.toMap()
-
-    fun nombreDe(preset: String) = preset.map { if (it.isLetterOrDigit() || it in " _-") it else ' ' }.joinToString("").trim().ifEmpty { "Preset" } + "." + EXTENSION
-    fun limpiar(nombre: String) = nombre.filter { it >= ' ' }.trim().take(24)
-
-    fun preset(p: Preset): String = Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), buildJsonObject {
-        put("formato", FORMATO); put("version", 1); put("maquina", "acida"); put("nombre", p.nombre); put("parametros", valores(p.valores))
-    })
-
-    /** Devuelve null si el archivo no es un preset de Ácida. */
-    fun preset(texto: String): Preset? = runCatching {
-        val o = Json.parseToJsonElement(texto.trimStart('\uFEFF')).jsonObject
-        if (o.tex("formato") != FORMATO || o.tex("maquina") != "acida") return null
-        val v = o["parametros"] as? JsonObject ?: return null
-        Preset(limpiar(o.tex("nombre") ?: "").ifEmpty { "Importado" }, valores(v))
-    }.getOrNull()
-
-    data class Sesion(
-        val valores: Map<P, Float> = Fabrica.presets[0].valores, val preset: String = "Neblina", val patrones: Map<String, Patron> = emptyMap(), val actual: String = "A1",
-        val tempo: Int = 124, val shuffle: Float = 0f, val shuffle16: Boolean = true, val volMetro: Float = .5f, val api: Int = 0, val octava: Int = 36,
-        val controles: Map<Int, P> = emptyMap(), val propios: List<Preset> = emptyList()
-    )
-
-    fun sesion(s: Sesion): String = buildJsonObject {
-        put("formato", "auroralab-sesion"); put("version", 1); put("parametros", valores(s.valores)); put("preset", s.preset); put("actual", s.actual)
-        put("tempo", s.tempo); put("shuffle", s.shuffle); put("shuffle16", s.shuffle16); put("volMetro", s.volMetro); put("api", s.api); put("octava", s.octava)
-        put("controles", buildJsonObject { s.controles.forEach { (cc, p) -> put(cc.toString(), p.clave) } })
-        put("patrones", buildJsonObject {
-            s.patrones.forEach { (k, p) ->
-                put(k, buildJsonObject {
-                    put("compases", p.compases)
-                    put("notas", buildJsonArray { p.notas.forEach { n -> add(buildJsonArray { add(JsonPrimitive(n.inicio)); add(JsonPrimitive(n.altura)); add(JsonPrimitive(n.largo)); add(JsonPrimitive(n.fuerza)) }) } })
-                })
-            }
-        })
-        put("propios", buildJsonArray { s.propios.forEach { p -> add(buildJsonObject { put("nombre", p.nombre); put("parametros", valores(p.valores)) }) } })
-    }.toString()
-
-    fun sesion(texto: String, id: () -> Int): Sesion? = runCatching {
-        val o = Json.parseToJsonElement(texto).jsonObject
-        val d = Sesion()
-        Sesion(
-            valores = valores(o["parametros"] as? JsonObject), preset = o.tex("preset") ?: d.preset,
-            patrones = (o["patrones"] as? JsonObject).orEmpty().mapNotNull { (k, v) ->
-                if (!Regex("[A-H][1-8]").matches(k)) return@mapNotNull null
-                val p = v.jsonObject
-                k to Patron((p.ent("compases") ?: 1).coerceIn(1, 8), (p["notas"] as? JsonArray).orEmpty().mapNotNull { n ->
-                    val a = (n as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.floatOrNull } ?: return@mapNotNull null
-                    if (a.size < 4) null else Nota(id(), a[0].coerceIn(0f, 127.9f), a[1].toInt().coerceIn(0, 127), a[2].coerceIn(.0625f, 128f), a[3].coerceIn(0f, 1f))
-                })
-            }.toMap(),
-            actual = o.tex("actual")?.takeIf { Regex("[A-H][1-8]").matches(it) } ?: "A1", tempo = (o.ent("tempo") ?: d.tempo).coerceIn(60, 200),
-            shuffle = (o.num("shuffle") ?: 0f).coerceIn(0f, 1f), shuffle16 = o.sino("shuffle16") ?: true, volMetro = (o.num("volMetro") ?: .5f).coerceIn(0f, 1f),
-            api = (o.ent("api") ?: 0).coerceIn(0, 2), octava = (o.ent("octava") ?: 36).coerceIn(12, 84) / 12 * 12,
-            controles = (o["controles"] as? JsonObject).orEmpty().mapNotNull { (cc, p) -> val c = cc.toIntOrNull()?.takeIf { it in 0..119 }; val q = P.entries.find { it.clave == (p as? JsonPrimitive)?.contentOrNull }; if (c != null && q != null) c to q else null }.toMap(),
-            propios = (o["propios"] as? JsonArray).orEmpty().mapNotNull { v -> val p = v as? JsonObject ?: return@mapNotNull null; Preset(p.tex("nombre") ?: return@mapNotNull null, valores(p["parametros"] as? JsonObject)) }
-        )
-    }.getOrNull()
+/** La canción de muestra con la que se abre la app por primera vez. */
+fun muestra(id: () -> Int): Proyecto {
+    fun p(t: String, golpes: Boolean = false) = Patron(1, t.split(' ').map { n -> val (i, a, l, f) = n.split(','); Nota(id(), i.toFloat(), if (golpes) NOTAS_PULSO[a.toInt()] else a.toInt(), l.toFloat(), f.toFloat()) })
+    fun c(vararg t: Pair<IntRange, String>) = t.map { (r, k) -> Clip(id(), r.first, r.last - r.first + 1, k) }
+    return Proyecto("Viento sur", listOf(
+        Pista(0, Tipo.ACIDA, patrones = mapOf(
+            "A1" to p("0,36,1,1 2,36,1,.7 3,46,1,.7 5,36,1.5,.7 6,39,2,1 8,36,1,.7 10,43,1,.8 11,36,1,1 13,41,1.5,.7 14,46,1,.8 15,39,1,.7"),
+            "A2" to p("0,36,3,1 4,36,1,.7 6,43,1.5,.8 7,46,1,1 8,39,2,.8 11,36,1,.7 12,41,2.5,.9 14,43,1,.7 15,46,1,1")),
+            clips = c(4..6 to "A1", 7..7 to "A2", 8..10 to "A1", 11..11 to "A2", 12..13 to "A1")).con(Ca.ECO, .3f),
+        Pista(1, Tipo.PULSO, patrones = mapOf(
+            "A1" to p("0,0,1,1 4,0,1,.9 8,0,1,1 12,0,1,.9 4,2,1,.8 12,2,1,.9 3,4,1,.5 7,4,1,.5 11,4,1,.5 15,4,1,.6 2,5,1,.7 6,5,1,.7 10,5,1,.7 14,5,1,.7 7,3,1,.6 10,3,1,.6", true),
+            "A2" to p("0,0,1,1 4,0,1,.9 8,0,1,1 12,0,1,.9 4,1,1,.9 12,1,1,1 15,1,1,.5 2,5,1,.7 6,5,1,.7 10,5,1,.7 14,5,1,.7 13,6,1,.7 14,6,1,.8 3,7,1,.5", true)),
+            clips = c(2..6 to "A1", 7..7 to "A2", 8..11 to "A1", 12..13 to "A2")).con(Ca.ESPACIO, .22f),
+        Pista(2, Tipo.PRISMA, patrones = mapOf(
+            "A1" to p("0,60,7,.7 0,63,7,.7 0,67,7,.7 8,63,7,.7 8,67,7,.7 8,70,7,.7"),
+            "A2" to p("0,60,1,.8 2,63,1,.7 4,67,1,.8 6,70,1,.9 8,67,1,.7 10,63,1,.7 12,65,1,.8 14,63,1,.7")),
+            clips = c(0..5 to "A1", 6..7 to "A2", 8..11 to "A1", 12..13 to "A2")).con(mapOf(Ca.ECO to .45f, Ca.ESPACIO to .5f))
+    ))
 }

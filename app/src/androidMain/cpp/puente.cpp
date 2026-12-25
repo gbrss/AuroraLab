@@ -102,26 +102,30 @@ Salida& salida() { static Salida s(motor()); return s; }
 JNI(jboolean, abrir)(JNIEnv*, jobject, jint api) { return salida().abrir(api); }
 JNI(void, cerrar)(JNIEnv*, jobject) { salida().cerrar(); }
 JNI(jstring, estado)(JNIEnv* e, jobject) { return e->NewStringUTF(salida().estado().c_str()); }
-JNI(void, param)(JNIEnv*, jobject, jint p, jfloat v) { motor().ponerParam(0, p, v); }
-JNI(jfloat, leerParam)(JNIEnv*, jobject, jint p) { return motor().leerParam(0, p); }
-JNI(void, patron)(JNIEnv* e, jobject, jint compases, jfloatArray notas) {
+JNI(void, tipo)(JNIEnv*, jobject, jint t, jint q) { motor().ponerTipo(t, Tipo(q)); }
+JNI(void, param)(JNIEnv*, jobject, jint t, jint p, jfloat v) { motor().ponerParam(t, p, v); }
+JNI(void, patron)(JNIEnv* e, jobject, jint t, jint compases, jfloatArray notas) {
     Patron p;
     p.compases = compases;
     std::vector<float> d(size_t(e->GetArrayLength(notas)));
     e->GetFloatArrayRegion(notas, 0, jsize(d.size()), d.data());
+    p.notas.reserve(d.size() / 4);
     for (size_t i = 0; i + 3 < d.size(); i += 4) p.notas.push_back({d[i], d[i + 1], int(d[i + 2]), d[i + 3]});
-    motor().ponerPatron(0, p);
+    motor().ponerPatron(t, p);
 }
 JNI(void, tempo)(JNIEnv*, jobject, jfloat v) { motor().ponerTempo(v); }
 JNI(void, shuffle)(JNIEnv*, jobject, jfloat v, jboolean s) { motor().ponerShuffle(v, s); }
 JNI(void, metronomo)(JNIEnv*, jobject, jboolean a, jfloat v) { motor().ponerMetronomo(a, v); }
-JNI(void, tocar)(JNIEnv*, jobject) { motor().tocar(); }
+JNI(void, cancion)(JNIEnv*, jobject, jboolean a) { motor().ponerCancion(a); }
+JNI(void, zona)(JNIEnv*, jobject, jdouble a, jdouble b, jboolean r) { motor().ponerZona(a, b, r); }
+JNI(void, tocar)(JNIEnv*, jobject, jdouble d) { motor().tocar(d); }
 JNI(void, detener)(JNIEnv*, jobject) { motor().detener(); }
 JNI(void, silencio)(JNIEnv*, jobject) { motor().silencio(); }
-JNI(void, notaOn)(JNIEnv*, jobject, jint n, jfloat f) { motor().notaOn(0, n, f); }
-JNI(void, notaOff)(JNIEnv*, jobject, jint n) { motor().notaOff(0, n); }
-JNI(void, aprender)(JNIEnv*, jobject, jint p) { motor().aprender(p); }
-JNI(void, asignar)(JNIEnv*, jobject, jint cc, jint p) { motor().asignarControl(cc, p); }
+JNI(void, notaOn)(JNIEnv*, jobject, jint t, jint n, jfloat f) { motor().notaOn(t, n, f); }
+JNI(void, notaOff)(JNIEnv*, jobject, jint t, jint n) { motor().notaOff(t, n); }
+JNI(void, pistaMidi)(JNIEnv*, jobject, jint t) { motor().pistaMidi(t); }
+JNI(void, aprender)(JNIEnv*, jobject, jint t, jint p) { motor().aprender(t, p); }
+JNI(void, asignar)(JNIEnv*, jobject, jint cc, jint t, jint p) { motor().asignarControl(cc, t, p); }
 JNI(void, midi)(JNIEnv* e, jobject, jbyteArray d, jint desde, jint n) {
     jbyte b[256];
     while (n > 0) {
@@ -141,6 +145,12 @@ JNI(jint, eventos)(JNIEnv* e, jobject, jdoubleArray destino) {
     return jint(d.size() / 5);
 }
 JNI(jdouble, posicion)(JNIEnv*, jobject) { return motor().posicion(); }
+JNI(jboolean, sonando)(JNIEnv*, jobject) { return motor().sonando(); }
+JNI(void, niveles)(JNIEnv* e, jobject, jfloatArray destino) {
+    float b[kMaxPistas];
+    for (int i = 0; i < kMaxPistas; ++i) b[i] = motor().nivel(i);
+    e->SetFloatArrayRegion(destino, 0, std::min<jsize>(kMaxPistas, e->GetArrayLength(destino)), b);
+}
 JNI(jfloat, nivel)(JNIEnv*, jobject) { return motor().nivelSalida(); }
 JNI(jfloat, carga)(JNIEnv*, jobject) { return motor().carga(); }
 JNI(void, onda)(JNIEnv* e, jobject, jfloatArray destino) {

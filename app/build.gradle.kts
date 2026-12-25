@@ -40,8 +40,8 @@ android {
         applicationId = "cl.kadmiel.auroralab"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         externalNativeBuild {
             cmake { arguments += listOf("-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON") }
@@ -78,5 +78,5 @@ tasks.register<JavaExec>("capturas") {
     dependsOn(d.compileTaskProvider, "desktopProcessResources")
     classpath = files(d.output.allOutputs, d.runtimeDependencyFiles)
     mainClass.set("cl.kadmiel.auroralab.CapturaKt")
-    args(rootProject.file("docs").path)
+    args(rootProject.file("docs").path, rootProject.file("herramientas/prueba.mid").path)
 }

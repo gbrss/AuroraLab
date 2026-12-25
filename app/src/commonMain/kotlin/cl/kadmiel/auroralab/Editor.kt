@@ -45,34 +45,40 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private const val FILAS = 12
+private val Estudio.esPulso get() = pista.tipo == Tipo.PULSO
+private val Estudio.filas get() = if (esPulso) 8 else 12
+/** La nota de cada fila, contando desde arriba. */
+private fun Estudio.notaDe(fila: Int) = if (esPulso) NOTAS_PULSO[7 - fila] else baseEditor + 11 - fila
+private fun Estudio.negra(fila: Int) = if (esPulso) fila % 2 == 1 else esNegra(notaDe(fila))
 
 private fun Estudio.ver() = 16 * min(zoom, patron.compases)
 private fun Estudio.inicioVista() = min(desde, patron.pasos - ver()).coerceAtLeast(0)
-private fun Estudio.fila(n: Nota) = baseEditor + FILAS - 1 - n.altura
+private fun Estudio.fila(n: Nota) = if (esPulso) 7 - golpeDe(n.altura) else baseEditor + 11 - n.altura
 
 @Composable
 fun ColumnScope.Editor(e: Estudio) {
+    val color = e.pista.tipo.color
     Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(7.dp)) {
         val alto = Modifier.fillMaxHeight()
         if (e.eligiendoPatron) {
-            val b = e.actual[0]
-            fun lleno(k: String) = e.patrones[k]?.notas?.isNotEmpty() == true
-            for (x in 'A'..'H') Casilla("$x", x == b, (1..8).any { lleno("$x$it") }, "Banco $x", alto.weight(1f)) { e.elegirPatron("$x${e.actual[1]}") }
+            val b = e.pista.actual[0]; val q = e.pista
+            for (x in 'A'..'H') Casilla("$x", x == b, (1..8).any { q.lleno("$x$it") }, "Banco $x", alto.weight(1f), color) { e.elegirPatron("$x${q.actual[1]}") }
             Spacer(Modifier.width(6.dp))
-            for (i in 1..8) Casilla("$i", "$b$i" == e.actual, lleno("$b$i"), "Patrón $b$i", alto.weight(1f)) { e.elegirPatron("$b$i"); e.eligiendoPatron = false }
+            for (i in 1..8) Casilla("$i", "$b$i" == q.actual, q.lleno("$b$i"), "Patrón $b$i", alto.weight(1f), color) { e.elegirPatron("$b$i"); e.eligiendoPatron = false }
         } else {
-            Box(alto.width(66.dp), Alignment.CenterStart) { Texto("Ácida", 19.sp, C.claro, FontWeight.Bold) }
-            Boton(e.actual, alto.width(62.dp), true, C.acida, 21.sp, etiqueta = "Patrón ${e.actual}, elegir otro") { e.eligiendoPatron = true }
+            Box(alto.width(78.dp), Alignment.CenterStart) { Texto(e.pista.nombre, 18.sp, C.claro, FontWeight.Bold) }
+            Boton(e.pista.actual, alto.width(58.dp), true, color, 21.sp, etiqueta = "Patrón ${e.pista.actual}, elegir otro") { e.eligiendoPatron = true }
             Row(alto.clip(RoundedCornerShape(8.dp))) {
                 listOf(.5f to "1/32", 1f to "1/16", 2f to "1/8", 4f to "1/4").forEach { (v, t) -> Boton(t, alto.width(46.dp), e.largoNota == v, etiqueta = "Notas de $t", forma = RoundedCornerShape(0.dp)) { e.largoNota = v } }
             }
             Boton(if (e.patron.compases > 1) "${e.patron.compases} compases" else "1 compás", alto.width(98.dp), etiqueta = "Largo del patrón: ${e.patron.compases}, cambiar") { e.alargarPatron() }
-            Boton("Oct−", alto.width(48.dp), etiqueta = "Bajar octava") { e.baseEditor = max(12, e.baseEditor - 12) }
-            Boton("Oct+", alto.width(48.dp), etiqueta = "Subir octava") { e.baseEditor = min(97, e.baseEditor + 12) }
+            if (!e.esPulso) {
+                Boton("Oct−", alto.width(48.dp), etiqueta = "Bajar octava") { e.baseEditor = max(12, e.baseEditor - 12) }
+                Boton("Oct+", alto.width(48.dp), etiqueta = "Subir octava") { e.baseEditor = min(97, e.baseEditor + 12) }
+            }
             Spacer(Modifier.weight(1f))
             Boton("Deshacer", alto.width(80.dp), tenue = !e.hayDeshacer) { e.deshacer() }
-            Boton("Listo", alto.width(74.dp), true, C.acida, 15.sp) { e.editando = false }
+            Boton("Listo", alto.width(74.dp), true, C.acida, 15.sp) { e.editar(false) }
         }
     }
     Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(5.dp)) {
@@ -114,32 +120,32 @@ private fun Mapa(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(RoundedC
 }) {
     val p = e.patron; val t = p.pasos.toFloat(); val u = 1.dp.toPx(); val lo = p.visibles.minOfOrNull { it.altura } ?: 0; val hi = max(lo + 1, p.visibles.maxOfOrNull { it.altura } ?: 1)
     for (i in 1 until p.compases) drawLine(Color(0x80CFCBF1), Offset(size.width * i / p.compases, 0f), Offset(size.width * i / p.compases, size.height), u)
-    p.visibles.forEach { drawRect(C.acida, Offset(it.inicio / t * size.width, size.height * (.1f + .7f * (hi - it.altura) / (hi - lo))), Size(max(2 * u, it.largo / t * size.width), 3 * u)) }
+    p.visibles.forEach { drawRect(e.pista.tipo.color, Offset(it.inicio / t * size.width, size.height * (.1f + .7f * (hi - it.altura) / (hi - lo))), Size(max(2 * u, it.largo / t * size.width), 3 * u)) }
     val x = e.inicioVista() / t * size.width; val w = e.ver() / t * size.width
     drawRoundRect(Color(0x1AE9FFFB), Offset(x, 0f), Size(w, size.height), CornerRadius(6 * u)); drawRoundRect(C.claro, Offset(x + u, u), Size(w - 2 * u, size.height - 2 * u), CornerRadius(5 * u), Stroke(2 * u))
-    if (e.posicion >= 0) { val q = (e.posicion % t).toFloat() / t * size.width; drawLine(C.claro, Offset(q, 0f), Offset(q, size.height), 2 * u) }
+    if (e.posicion >= 0 && !e.p.cancion) { val q = (e.posicion % t).toFloat() / t * size.width; drawLine(C.claro, Offset(q, 0f), Offset(q, size.height), 2 * u) }
 }
 
 /** Columna de notas: tocar suena, arrastrar sube o baja la vista. */
 @Composable
-private fun Notas(e: Estudio, modifier: Modifier) = Column(modifier.semantics { contentDescription = "Notas: toca para oír, arrastra para subir o bajar" }.pointerInput(Unit) {
+private fun Notas(e: Estudio, modifier: Modifier) = Column(modifier.semantics { contentDescription = "Notas: toca para oír, arrastra para subir o bajar" }.pointerInput(e.p.sel) {
     awaitEachGesture {
-        val d = awaitFirstDown(); d.consume(); val h = size.height / FILAS.toFloat(); val base = e.baseEditor
-        val n = base + FILAS - 1 - (d.position.y / h).toInt().coerceIn(0, FILAS - 1); var suena = true; e.motor.notaOn(n, .8f)
+        val d = awaitFirstDown(); d.consume(); val pista = e.p.sel; val h = size.height / e.filas.toFloat(); val base = e.baseEditor
+        val n = e.notaDe((d.position.y / h).toInt().coerceIn(0, e.filas - 1)); var suena = true; e.motor.notaOn(pista, n, .8f)
         while (true) {
             val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
             if (!c.pressed) break
-            val k = ((c.position.y - d.position.y) / h).roundToInt()
-            if (k != 0 || !suena) { if (suena) { suena = false; e.motor.notaOff(n) }; e.baseEditor = (base + k).coerceIn(12, 97) }
+            val k = if (e.esPulso) 0 else ((c.position.y - d.position.y) / h).roundToInt()
+            if (k != 0 || !suena) { if (suena) { suena = false; e.motor.notaOff(pista, n) }; e.baseEditor = (base + k).coerceIn(12, 97) }
             c.consume()
         }
-        if (suena) e.motor.notaOff(n)
+        if (suena) e.motor.notaOff(pista, n)
     }
 }, Arrangement.spacedBy(1.dp)) {
-    for (y in 0 until FILAS) {
-        val n = e.baseEditor + FILAS - 1 - y; val negra = esNegra(n); val on = n in e.teclas
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topEnd = 5.dp, bottomEnd = 5.dp)).background(if (on) C.acida else if (negra) Color(0xFF17133A) else C.lila).padding(end = 7.dp), Alignment.CenterEnd) {
-            Texto(nombreNota(n), 13.sp, if (negra && !on) C.claro else C.tecla, FontWeight.SemiBold)
+    for (y in 0 until e.filas) {
+        val n = e.notaDe(y); val negra = e.negra(y); val on = if (e.esPulso) e.teclas.any { golpeDe(it) == 7 - y } else n in e.teclas
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topEnd = 5.dp, bottomEnd = 5.dp)).background(if (on) e.pista.tipo.color else if (negra) Color(0xFF17133A) else C.lila).padding(end = 6.dp), Alignment.CenterEnd) {
+            Texto(if (e.esPulso) GOLPES[7 - y] else nombreNota(n), 13.sp, if (negra && !on) C.claro else C.tecla, FontWeight.SemiBold, if (e.esPulso) Ancho.ANGOSTA else Ancho.NORMAL)
         }
     }
 }
@@ -149,13 +155,13 @@ private enum class Gesto { NUEVA, MOVER, LARGO, LAZO }
 @Composable
 private fun Rejilla(e: Estudio, modifier: Modifier) {
     var lazo by remember { mutableStateOf<Rect?>(null) }
-    Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF231E50)).semantics { contentDescription = "Rejilla de notas" }.pointerInput(Unit) {
+    Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF231E50)).semantics { contentDescription = "Rejilla de notas" }.pointerInput(e.p.sel) {
         var ultima = -1; var cuando = -1000L
         awaitEachGesture {
-            val d = awaitFirstDown(); d.consume()
-            val ver = e.ver(); val desde = e.inicioVista(); val px = size.width / ver.toFloat(); val alto = size.height / FILAS.toFloat(); val total = e.patron.pasos.toFloat()
+            val d = awaitFirstDown(); d.consume(); val pista = e.p.sel
+            val ver = e.ver(); val desde = e.inicioVista(); val px = size.width / ver.toFloat(); val alto = size.height / e.filas.toFloat(); val total = e.patron.pasos.toFloat()
             fun x(p: Offset) = desde + p.x / px
-            fun y(p: Offset) = floor(p.y / alto).toInt().coerceIn(0, FILAS - 1)
+            fun y(p: Offset) = floor(p.y / alto).toInt().coerceIn(0, e.filas - 1)
             val x0 = x(d.position); val y0 = y(d.position); val k = e.paso; val u = 1.dp.toPx()
             val toque = e.patron.visibles.lastOrNull { e.fila(it) == y0 && x0 >= it.inicio - 3 * u / px && x0 < it.inicio + max(it.largo, 14 * u / px) }
             if (toque != null && toque.id == ultima && d.uptimeMillis - cuando < 340) {
@@ -171,9 +177,9 @@ private fun Rejilla(e: Estudio, modifier: Modifier) {
             } else if (e.eligiendo) { gesto = Gesto.LAZO; id = -1 } else {
                 gesto = Gesto.NUEVA; e.marcar()
                 val ini = max(0f, floor(x0 / k + 1e-4f) * k)
-                val n = e.nueva(ini, e.baseEditor + FILAS - 1 - y0, min(e.largoNota, total - ini), .8f, true); id = n.id
+                val n = e.nueva(ini, e.notaDe(y0), min(e.largoNota, total - ini), .8f, true); id = n.id
                 e.notas { l -> l.map { it.copy(elegida = false) } + n }
-                if (!e.sonando) { suena = n.altura; e.motor.notaOn(suena, .8f) }
+                if (!e.sonando) { suena = n.altura; e.motor.notaOn(pista, suena, .8f) }
             }
             ultima = id; cuando = d.uptimeMillis
             var mueve = false; var base = emptyList<Nota>(); var dnAntes = 0
@@ -198,14 +204,16 @@ private fun Rejilla(e: Estudio, modifier: Modifier) {
                         if (s.isNotEmpty()) {
                             val dx = ((xx - x0) / k).roundToInt() * k
                             val ds = min(dx, max(0f, total - s.maxOf { it.inicio + it.largo })).coerceAtLeast(-s.minOf { it.inicio })
-                            val dn = (y0 - yy).coerceIn(-s.minOf { it.altura }, 127 - s.maxOf { it.altura })
-                            e.notas { base.map { if (it.elegida && it.inicio < total) it.copy(inicio = it.inicio + ds, altura = it.altura + dn) else it } }
-                            if (dn != dnAntes && !e.sonando && toque != null) { if (suena >= 0) e.motor.notaOff(suena); suena = toque.altura + dn; e.motor.notaOn(suena, .8f); dnAntes = dn }
+                            fun grado(n: Nota) = if (e.esPulso) golpeDe(n.altura) else n.altura
+                            val dn = (y0 - yy).coerceIn(-s.minOf(::grado), (if (e.esPulso) 7 else 127) - s.maxOf(::grado))
+                            fun subir(n: Nota) = if (dn == 0) n.altura else if (e.esPulso) NOTAS_PULSO[grado(n) + dn] else n.altura + dn
+                            e.notas { base.map { if (it.elegida && it.inicio < total) it.copy(inicio = it.inicio + ds, altura = subir(it)) else it } }
+                            if (dn != dnAntes && !e.sonando && toque != null) { if (suena >= 0) e.motor.notaOff(pista, suena); suena = subir(toque); e.motor.notaOn(pista, suena, .8f); dnAntes = dn }
                         }
                     }
                 }
             }
-            if (suena >= 0) e.motor.notaOff(suena)
+            if (suena >= 0) e.motor.notaOff(pista, suena)
             lazo = null
             if (!mueve) {
                 if (gesto == Gesto.LAZO) e.notas { l -> l.map { it.copy(elegida = false) } }
@@ -213,9 +221,9 @@ private fun Rejilla(e: Estudio, modifier: Modifier) {
             }
         }
     }) {
-        val ver = e.ver(); val desde = e.inicioVista(); val px = size.width / ver; val alto = size.height / FILAS; val u = 1.dp.toPx()
-        for (y in 0 until FILAS) {
-            if (esNegra(e.baseEditor + FILAS - 1 - y)) drawRect(Color(0x80040309), Offset(0f, y * alto), Size(size.width, alto))
+        val ver = e.ver(); val desde = e.inicioVista(); val px = size.width / ver; val alto = size.height / e.filas; val u = 1.dp.toPx()
+        for (y in 0 until e.filas) {
+            if (e.negra(y)) drawRect(Color(0x80040309), Offset(0f, y * alto), Size(size.width, alto))
             if (y > 0) drawLine(Color(0xB3040309), Offset(0f, y * alto), Offset(size.width, y * alto), u)
         }
         for (s in 0..ver) {
@@ -224,14 +232,14 @@ private fun Rejilla(e: Estudio, modifier: Modifier) {
         }
         for (n in e.patron.visibles) {
             val f = e.fila(n)
-            if (f !in 0 until FILAS || n.inicio + n.largo <= desde || n.inicio >= desde + ver) continue
+            if (f !in 0 until e.filas || n.inicio + n.largo <= desde || n.inicio >= desde + ver) continue
             val o = Offset((n.inicio - desde) * px + u, f * alto + u); val t = Size(max(3 * u, n.largo * px - 2 * u), alto - 2 * u); val r = CornerRadius(5 * u)
-            drawRoundRect(C.acida, o, t, r, alpha = if (n.elegida) 1f else .42f + n.fuerza * .5f)
+            drawRoundRect(e.pista.tipo.color, o, t, r, alpha = if (n.elegida) 1f else .42f + n.fuerza * .5f)
             if (t.width > 14 * u) drawRoundRect(Color(0x8CE9FFFB), Offset(o.x + t.width - 6 * u, o.y), Size(6 * u, t.height), CornerRadius(3 * u))
             if (n.elegida) drawRoundRect(Color.White, o, t, r, Stroke(2 * u))
         }
         lazo?.let { drawRect(Color(0x1FE9FFFB), Offset((it.left - desde) * px, it.top * alto), Size(it.width * px, it.height * alto)); drawRect(C.claro, Offset((it.left - desde) * px, it.top * alto), Size(it.width * px, it.height * alto), style = Stroke(2 * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * u, 4 * u)))) }
-        if (e.posicion >= 0) { val q = (e.posicion % e.patron.pasos).toFloat() - desde; if (q >= 0 && q < ver) drawLine(C.claro, Offset(q * px, 0f), Offset(q * px, size.height), 2 * u) }
+        if (e.posicion >= 0 && !e.p.cancion) { val q = (e.posicion % e.patron.pasos).toFloat() - desde; if (q >= 0 && q < ver) drawLine(C.claro, Offset(q * px, 0f), Offset(q * px, size.height), 2 * u) }
     }
 }
 
@@ -249,5 +257,5 @@ private fun Fuerzas(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(Round
 }) {
     val px = size.width / e.ver(); val desde = e.inicioVista(); val u = 1.dp.toPx()
     drawLine(Color(0x66FFFFFF), Offset(0f, size.height * .12f), Offset(size.width, size.height * .12f), u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * u, 5 * u)))
-    for (n in e.patron.visibles) if (n.inicio >= desde && n.inicio < desde + e.ver()) drawRoundRect(if (n.elegida) Color.White else C.acida, Offset((n.inicio - desde) * px + 3 * u, size.height * (1 - n.fuerza)), Size(9 * u, size.height * n.fuerza), CornerRadius(4 * u))
+    for (n in e.patron.visibles) if (n.inicio >= desde && n.inicio < desde + e.ver()) drawRoundRect(if (n.elegida) Color.White else e.pista.tipo.color, Offset((n.inicio - desde) * px + 3 * u, size.height * (1 - n.fuerza)), Size(9 * u, size.height * n.fuerza), CornerRadius(4 * u))
 }
