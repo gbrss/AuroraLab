@@ -42,9 +42,12 @@ jobs:
           gh release create "$V" "AuroraLab-${V#v}.apk" --prerelease --title "AuroraLab ${V#v}" --notes-file docs/NOVEDADES.md --target "$GITHUB_SHA" || gh release upload "$V" "AuroraLab-${V#v}.apk" --clobber
 
   emulador:
-    name: Prueba en Android
+    name: Prueba en Android ${{ matrix.api }}
     needs: android
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { api: [30, 34] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -56,26 +59,28 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          ram-size: 4096M
+          cores: 4
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -skin 720x1600 -dpi-device 280 -no-snapshot -no-boot-anim -camera-back none
           script: python3 herramientas/prueba_android.py apk/*.apk fotos
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: fotos-android, path: fotos }
-      - name: Dejar las fotos en la rama "fotos-de-prueba"
+        with: { name: "fotos-android-${{ matrix.api }}", path: fotos }
+      - name: Dejar las fotos en la rama "fotos-android-N"
         if: always() && github.event_name == 'push'
         run: |
           cd fotos
           mogrify -version > /dev/null 2>&1 || { sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick > /dev/null; }
+          find . -name "*.png" -size -2k -delete
           mogrify -resize 1200x -quality 85 -format jpg *.png
           rm -f *.png
-          git init -q -b fotos-de-prueba
+          git init -q -b fotos-android-${{ matrix.api }}
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add *.jpg
           git commit -qm "Fotos de la última prueba en Android"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fotos-de-prueba
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fotos-android-${{ matrix.api }}

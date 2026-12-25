@@ -30,6 +30,7 @@ def revisar(nombre, bien, detalle=""):
         fallas.append(nombre)
 
 
+print(sh("wm size"), sh("getprop ro.build.version.release"))
 alto, ancho = sorted(map(int, re.search(r"(\d+)x(\d+)", sh("wm size")).groups()))
 E = min(alto / 412, ancho / 860)
 W = ancho / E
@@ -63,6 +64,8 @@ def al_frente():
 
 
 print(adb("install", "-r", apk))
+if "Success" not in adb("shell", f"pm path {APP} && echo Success"):
+    sys.exit("No se pudo instalar")
 sh("logcat -c")
 print(sh(f"am start -W -n {APP}/cl.kadmiel.auroralab.MainActivity"))
 time.sleep(8)
