@@ -1,6 +1,6 @@
 name: Publicar una corrida ya probada
 # Toma los archivos de una corrida de "App" que pasó todas sus pruebas y los publica.
-# La etiqueta de la versión (vX.Y.Z) debe existir ya en el commit de esa corrida.
+# Solo sirve si desde esa corrida no cambió el código de la app.
 on:
   workflow_dispatch:
     inputs:
@@ -18,6 +18,9 @@ jobs:
       - run: |
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CORRIDA/jobs" --jq '.jobs[] | select(.name | startswith("Publicar") | not) | [.name, .conclusion] | @tsv' | tee trabajos
           ! grep -qv "success$" trabajos
+          SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CORRIDA" --jq .head_sha)
+          git fetch -q --depth 1 origin "$SHA"
+          git diff --quiet "$SHA" HEAD -- app/src engine app/build.gradle.kts
       - uses: actions/download-artifact@v4
         with: { name: AuroraLab-apk, path: apk, run-id: "${{ inputs.corrida }}", github-token: "${{ github.token }}" }
       - uses: actions/download-artifact@v4
@@ -26,5 +29,5 @@ jobs:
           V=$(grep -oP 'versionDePrueba \?: "\K[^"]+' app/build.gradle.kts)
           mv apk/*.apk apk/AuroraLab-Android.apk
           (cd apk && sha256sum * > SHA256SUMS.txt)
-          gh release create "v$V" apk/* --latest --title "AuroraLab $V" --notes-file docs/NOVEDADES.md --verify-tag
+          gh release create "v$V" apk/* --latest --title "AuroraLab $V" --notes-file docs/NOVEDADES.md --target "$GITHUB_SHA"
           herramientas/rama_apk.sh "v$V"
