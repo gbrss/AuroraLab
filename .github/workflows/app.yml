@@ -28,7 +28,8 @@ jobs:
           ./gradlew :app:assemblePrueba 2>&1 | tee -a salida.txt
       - name: Mostrar errores
         if: failure()
-        run: grep -E "^e: |error:|FAILED|What went wrong|Caused by|^> |AssertionError" -A2 salida.txt | grep -v "^--" | head -60 | cut -c1-400 | while IFS= read -r l; do echo "::error::$l"; done
+        run: |
+          grep -E "^e: |error:|FAILED|What went wrong|Caused by|^> |AssertionError" -A2 salida.txt | grep -v "^--" | head -60 | cut -c1-400 | while IFS= read -r l; do echo "::error::$l"; done
       - name: Guardar capturas
         if: github.event_name == 'push'
         run: |
