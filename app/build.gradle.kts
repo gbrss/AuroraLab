@@ -44,7 +44,7 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "cl.kadmiel.auroralab"
-        minSdk = 26
+        minSdk = 28
         targetSdk = 35
         versionCode = if (versionDePrueba != null) 1 else 7
         versionName = versionDePrueba ?: "0.5.0"
@@ -74,6 +74,8 @@ android {
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    // Que nada use algo que no exista en el Android más antiguo que se promete.
+    lint { checkOnly += "NewApi"; abortOnError = true }
 }
 
 compose.desktop {

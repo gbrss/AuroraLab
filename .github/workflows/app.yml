@@ -28,6 +28,8 @@ jobs:
           mkdir -p vieja
           mv app/build/outputs/apk/prueba/*.apk vieja/AuroraLab-vieja.apk
           ./gradlew :app:assemblePrueba :controlador:assembleDebug
+      - name: Que sirva en el Android más antiguo que se promete
+        run: ./gradlew :app:lintPrueba
       - name: Guardar capturas
         if: github.event_name == 'push'
         run: |

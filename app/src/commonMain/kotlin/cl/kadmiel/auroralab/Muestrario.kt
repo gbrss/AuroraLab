@@ -253,7 +253,7 @@ class Muestrario(private val e: Estudio, private val s: Sistema) {
         s.grabar({ v, seg -> nivel = v; if (grabando != null) grabando = seg }) { wav ->
             grabando = null; nivel = 0f
             if (wav == null) e.decir("No se pudo grabar: revisa el permiso del micrófono")
-            else { var k = guardadas.size + 1; while (guardadas.any { it.nombre == tr("Grabación {0}", k) }) k++; recibir(listOf(Archivo(tr("Grabación {0}", k) + ".wav", wav))) }
+            else { var k = 1; while (guardadas.any { it.nombre == tr("Grabación {0}", k) }) k++; recibir(listOf(Archivo(tr("Grabación {0}", k) + ".wav", wav))) }
         }
     }
 

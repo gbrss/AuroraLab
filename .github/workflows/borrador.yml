@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :app:desktopTest :app:capturas :app:compilePruebaKotlinAndroid --continue --stacktrace
+      - run: ./gradlew :app:desktopTest :app:capturas :app:compilePruebaKotlinAndroid :app:lintPrueba --continue --stacktrace
       - name: Dejar las pantallas en la rama "fotos-borrador"
         if: always()
         run: |

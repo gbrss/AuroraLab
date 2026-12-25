@@ -16,7 +16,7 @@ La descarga pesa unos 10 MB más que la anterior.
 
 | Sistema | Archivo |
 | --- | --- |
-| Android 8 o superior | `AuroraLab-Android.apk` |
+| Android 9 o superior | `AuroraLab-Android.apk` |
 | Windows 10 u 11 | `AuroraLab-Windows.msi`, o el `.zip` sin instalar |
 | Debian, Ubuntu y derivados | `AuroraLab-Linux.deb` |
 | Otras distribuciones de Linux | `AuroraLab-Linux.tar.gz` |
