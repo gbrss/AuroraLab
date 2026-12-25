@@ -1,5 +1,6 @@
 name: Publicar una corrida ya probada
 # Toma los archivos de una corrida de "App" que pasó todas sus pruebas y los publica.
+# La etiqueta de la versión (vX.Y.Z) debe existir ya en el commit de esa corrida.
 on:
   workflow_dispatch:
     inputs:
@@ -23,8 +24,7 @@ jobs:
         with: { pattern: "paquetes-*", path: apk, merge-multiple: true, run-id: "${{ inputs.corrida }}", github-token: "${{ github.token }}" }
       - run: |
           V=$(grep -oP 'versionDePrueba \?: "\K[^"]+' app/build.gradle.kts)
-          SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CORRIDA" --jq .head_sha)
           mv apk/*.apk apk/AuroraLab-Android.apk
           (cd apk && sha256sum * > SHA256SUMS.txt)
-          gh release create "v$V" apk/* --latest --title "AuroraLab $V" --notes-file docs/NOVEDADES.md --target "$SHA"
+          gh release create "v$V" apk/* --latest --title "AuroraLab $V" --notes-file docs/NOVEDADES.md --verify-tag
           herramientas/rama_apk.sh "v$V"
