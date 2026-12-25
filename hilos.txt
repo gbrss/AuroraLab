@@ -1,0 +1,3 @@
+total 12
+drwxrwxr-x  2 system system 4096 2026-12-25 21:03 .
+drwxrwx--x 39 system system 4096 2026-12-25 21:03 ..
