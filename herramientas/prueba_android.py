@@ -264,4 +264,47 @@ if malos:
     print(log[i:i + 5000])
 print("Memoria:", re.findall(r"TOTAL PSS:\s+\d+", sh(f"dumpsys meminfo {APP}")))
 print("Cuadros:", re.findall(r"(?:Total frames rendered|Janky frames|50th percentile|90th percentile): .*", sh(f"dumpsys gfxinfo {APP}"))[:4])
+
+# Una copia que se cree más antigua debe encontrar la última versión publicada e instalarla.
+if len(sys.argv) > 5:
+    def version():
+        return "".join(re.findall(r"versionName=(\S+)", sh(f"dumpsys package {APP}"))[:1])
+
+    sh(f"am force-stop {APP}")
+    adb("uninstall", APP)
+    print(adb("install", sys.argv[5]), version())
+    if android == 30:
+        # En los demás se da el permiso a mano, como lo haría una persona.
+        sh(f"appops set {APP} REQUEST_INSTALL_PACKAGES allow")
+    sh(f"am start -W -n {APP}/cl.kadmiel.auroralab.MainActivity")
+    time.sleep(8)
+    ir(32, 32, "Close")
+    buscar(r"^\s*Español\s*$")
+    revisar("avisa que hay una versión nueva", hay("Actualizar a "))
+    foto("15-menu-con-aviso")
+    buscar("^\\s*Actualizar a ")
+    revisar("muestra la versión nueva", hay("Versión .* disponible"))
+    foto("16-actualizar")
+    buscar("Descargar e instalar")
+    if android != 30:
+        revisar("pide el permiso para instalar", hay("com.android.settings", 60))
+        foto("17-permiso")
+        buscar(r"(?i)allow from this source|permitir")
+        time.sleep(2)
+        if not al_frente() and hay("com.android.settings", 1):
+            sh("input keyevent 4")
+        time.sleep(4)
+    revisar("abre el instalador del sistema", hay("packageinstaller", 60))
+    foto("18-instalador")
+    buscar(r"(?i)^\s*(update|actualizar|install|instalar)\s*$")
+    for _ in range(40):
+        if not version().startswith("0.2.9"):
+            break
+        time.sleep(3)
+    revisar("quedó actualizada", not version().startswith("0.2.9") and version() != "", version())
+    time.sleep(3)
+    sh(f"am start -W -n {APP}/cl.kadmiel.auroralab.MainActivity")
+    time.sleep(6)
+    foto("19-actualizada")
+    revisar("conserva sus ajustes", al_frente() and hay("Editar"))
 sys.exit(1 if fallas else 0)

@@ -65,6 +65,12 @@ interface Sistema {
     fun audio(api: Int)
     fun estadoAudio(): String
     val version: String
+    /** Archivo que le corresponde en version.json: android, msi, zip, deb o tar; vacío si no se sabe. */
+    val paquete: String
+    /** Pregunta por la última versión y entrega el texto de version.json, o null si no hay respuesta. */
+    fun consultar(listo: (String?) -> Unit)
+    /** Descarga e instala. [sigue] recibe el avance y devuelve false para detener. [fin] recibe el error, o "" si no lo hubo. */
+    fun actualizar(n: Publicada, sigue: (Float) -> Boolean, fin: (String) -> Unit)
 }
 
 /** El índice coincide con el del motor. La clave es la que se guarda en los archivos. */

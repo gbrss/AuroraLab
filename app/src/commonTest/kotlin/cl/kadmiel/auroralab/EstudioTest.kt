@@ -53,7 +53,11 @@ class SistemaFalso : Sistema {
     override fun importar() {}
     override fun audio(api: Int) {}
     override fun estadoAudio() = ""
-    override val version = "prueba"
+    override val version = "0.3.1-prueba"
+    override val paquete = "android"
+    var respuesta: String? = null; var pedida: Publicada? = null; var error = ""; var consultas = 0
+    override fun consultar(listo: (String?) -> Unit) { consultas++; listo(respuesta) }
+    override fun actualizar(n: Publicada, sigue: (Float) -> Boolean, fin: (String) -> Unit) { pedida = n; sigue(.5f); fin(error) }
 }
 
 class EstudioTest {
@@ -109,6 +113,22 @@ class EstudioTest {
         assertEquals(a.size, b.size); a.zip(b).forEach { (x, y) -> assertEquals(x[0], y[0], .02f); assertEquals(x[1], y[1], .05f); assertEquals(x[2], y[2]); assertEquals(x[3], y[3], .01f) }
         e.queExportar = 1; val antes = s.exportado; e.entregar(false); assertTrue(s.exportado === antes); e.queExportar = 2; e.nuevo(); e.entregar(false); assertEquals("Sin nombre.mid", s.exportado!!.first)
         e.formato = 2; e.entregar(true); assertNotNull(Archivos.cancion(s.exportado!!.second, e::id))
+    }
+    @Test fun actualizaciones() {
+        for ((a, b) in listOf("0.3.2" to "0.3.1-prueba", "0.10.0" to "0.9.9", "1.0" to "0.9.9", "0.3.1.1" to "0.3.1")) { assertTrue(Actualizacion.esMayor(a, b), a); assertTrue(!Actualizacion.esMayor(b, a), b) }
+        assertTrue(!Actualizacion.esMayor("0.3.1", "0.3.1-prueba")); assertTrue(!Actualizacion.esMayor("9.9.9", "desarrollo"))
+        fun json(v: String, url: String, h: String = "a".repeat(64)) = """{"version":"$v","resumen":{"en":["New"],"es":["Nuevo"]},"archivos":{"android":{"url":"$url","sha256":"$h","bytes":1000}}}"""
+        val bueno = "https://github.com/gbrss/AuroraLab/releases/download/v0.4.0/AuroraLab-Android.apk"
+        val (e, _, s) = nuevo()
+        e.buscarVersion(); assertEquals(Estudio.Consulta.SIN_RESPUESTA, e.consulta)
+        s.respuesta = "<html>"; e.buscarVersion(); assertEquals(Estudio.Consulta.SIN_RESPUESTA, e.consulta)
+        s.respuesta = json("0.3.1", bueno); e.buscarVersion(); assertEquals(Estudio.Consulta.AL_DIA, e.consulta); e.actualizar(); assertNull(s.pedida)
+        s.respuesta = json("0.4.0", bueno); e.buscarVersion(); assertEquals("0.4.0", e.nueva!!.version); assertEquals(listOf("Nuevo"), e.nueva!!.novedades("es")); assertEquals(listOf("New"), e.nueva!!.novedades("de"))
+        s.error = "No se instaló la actualización"; e.actualizar(); assertEquals(bueno, s.pedida!!.url); assertNull(e.descarga); assertEquals(s.error, e.falla)
+        // Nunca un archivo de otro origen, ni uno sin huella.
+        for (malo in listOf(json("0.4.0", "https://ejemplo.cl/a.apk"), json("0.4.0", "http://github.com/gbrss/AuroraLab/releases/download/a"), json("0.4.0", bueno.replace("v0.4.0", "../../../x")), json("0.4.0", bueno, "corta"))) assertEquals("", Actualizacion.leer(malo, "android")!!.url)
+        // No avisar se respeta y se recuerda.
+        e.ponerAvisar(false); val f = Estudio(MotorFalso(), s); assertTrue(!f.avisar); val c = s.consultas; f.buscarAlAbrir(); assertEquals(c, s.consultas); f.ponerAvisar(true); f.buscarAlAbrir(); assertEquals(c + 1, s.consultas); assertTrue("0.4.0" in f.mensaje)
     }
     @Test fun idiomas() {
         TEXTOS.forEach { (k, v) -> assertEquals(5, v.size, k) }

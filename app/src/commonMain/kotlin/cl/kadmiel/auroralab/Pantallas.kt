@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -115,6 +117,7 @@ private fun Marco(e: Estudio, animar: Boolean) {
                     Vista.MIDI -> Controlador(e)
                     Vista.MENU -> Menu(e)
                     Vista.ABRIR -> Abrir(e)
+                    Vista.ACTUALIZAR -> Actualizar(e)
                 }
             }
             Transporte(e)
@@ -150,7 +153,8 @@ fun Logo(modifier: Modifier) = Canvas(modifier) {
 private fun Riel(e: Estudio) = Column(Modifier.width(66.dp).fillMaxHeight().background(C.riel).padding(5.dp, 5.dp, 5.dp, 0.dp), Arrangement.spacedBy(5.dp)) {
     val forma = RoundedCornerShape(8.dp)
     Column(Modifier.fillMaxWidth().height(48.dp).clip(forma).background(if (e.vista == Vista.MENU) C.activo else Color.Transparent).tocable("Menú") { e.vista = Vista.MENU }, Arrangement.Center, Alignment.CenterHorizontally) {
-        Logo(Modifier.size(24.dp)); Texto("Menú", 12.sp, C.claro, FontWeight.SemiBold)
+        Box { Logo(Modifier.size(24.dp)); if (e.nueva != null) Box(Modifier.align(Alignment.TopEnd).offset(5.dp, (-2).dp).size(10.dp).clip(CircleShape).background(C.ambar)) }
+        Texto("Menú", 12.sp, C.claro, FontWeight.SemiBold)
     }
     @Composable fun Ficha(t: String, on: Boolean, fondo: List<Color>, luz: Color, nivel: () -> Float, accion: () -> Unit) =
         Column(Modifier.fillMaxWidth().height(40.dp).clip(forma).background(Brush.verticalGradient(if (on) listOf(C.activo, Color(0xFF241F52)) else fondo)).then(if (on) Modifier.border(2.dp, C.calipso, forma) else Modifier).tocable(t, accion = accion).padding(horizontal = 6.dp), Arrangement.Center) {
@@ -544,8 +548,48 @@ private fun Menu(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920)
                 if (a[4] != "-1") Dato("Cortes", a[4]); Dato("Uso del motor", "${(e.carga * 100).roundToInt()} %")
             } else Texto("Sin salida de audio", 15.sp, C.lila)
             Spacer(Modifier.weight(1f))
-            Texto("${e.version}, GPL-3.0, kadmiel.cl/AuroraLab", 12.sp, C.lila, ancho = Ancho.ANGOSTA)
+            val n = e.nueva
+            Boton(if (n != null) tr("Actualizar a {0}", n.version) else tr("Versión {0}", e.version), Modifier.fillMaxWidth().height(38.dp), n != null, C.ambar, 14.sp, etiqueta = if (n != null) null else "Buscar actualización") { foco.clearFocus(); e.vista = Vista.ACTUALIZAR; if (n == null) e.buscarVersion() }
             Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(9.dp))) { Idioma.lista.forEachIndexed { i, (c, n) -> Boton(c.uppercase(), Modifier.weight(1f).fillMaxHeight(), i == Idioma.actual, etiqueta = n, forma = RoundedCornerShape(0.dp)) { e.elegirIdioma(c) } } }
+        }
+    }
+}
+
+@Composable
+private fun Actualizar(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920))) {
+    val n = e.nueva; val v = e.descarga
+    Cabecera(e, "Actualizar", tr("Versión {0}", e.version), when (e.consulta) {
+        Estudio.Consulta.NINGUNA -> ""
+        Estudio.Consulta.BUSCANDO -> "Buscando una versión nueva…"
+        Estudio.Consulta.AL_DIA -> "Tienes la última versión"
+        Estudio.Consulta.HAY -> tr("Versión {0} disponible", n?.version)
+        Estudio.Consulta.SIN_RESPUESTA -> "Sin respuesta. Revisa tu conexión"
+    }) { Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { e.vista = Vista.MENU } }
+    Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(8.dp)) {
+        Cuadro(if (n != null) "Qué trae" else "AuroraLab", Modifier.weight(1.35f)) {
+            if (n != null) {
+                n.novedades(Idioma.codigo).forEach { t -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Box(Modifier.padding(top = 8.dp).size(7.dp).clip(CircleShape).background(C.acida)); Texto(t, 16.sp, C.claro, lineas = 3) } }
+                Spacer(Modifier.weight(1f))
+                Texto("Tus canciones y presets se conservan.", 14.sp, C.lila, lineas = 2)
+            } else {
+                Texto("Software libre bajo licencia GPL-3.0.", 16.sp, C.claro, lineas = 2)
+                Texto("kadmiel.cl/AuroraLab", 16.sp, C.calipso)
+                Spacer(Modifier.weight(1f))
+                Texto("Solo se consulta el número de la última versión. No se envía nada tuyo.", 14.sp, C.lila, lineas = 3)
+            }
+        }
+        Cuadro("Avisar al abrir", Modifier.weight(1f)) {
+            Segmentos(listOf("Sí", "No"), if (e.avisar) 0 else 1) { e.ponerAvisar(it == 0) }
+            Spacer(Modifier.weight(1f))
+            if (e.falla.isNotEmpty()) Texto(e.falla, 14.sp, C.ambar, FontWeight.SemiBold, lineas = 3)
+            if (v != null) {
+                Texto(tr("Descargando: {0} %", (v * 100).roundToInt()), 16.sp, C.claro, FontWeight.SemiBold)
+                Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(C.fondo)) { Box(Modifier.fillMaxHeight().fillMaxWidth(v.coerceIn(0f, 1f)).background(Brush.horizontalGradient(listOf(C.acida, C.violeta)))) }
+                Boton("Cancelar", Modifier.fillMaxWidth().height(50.dp), tam = 16.sp) { e.dejarDescarga() }
+            } else if (n != null) {
+                if (n.bytes > 0) Texto("${(n.bytes / 1048576f).roundToInt()} MB", 14.sp, C.lila)
+                Boton(if (n.url.isEmpty()) "Abrir la página de descarga" else "Descargar e instalar", Modifier.fillMaxWidth().height(58.dp), true, C.acida, 17.sp) { e.actualizar() }
+            } else Boton("Buscar ahora", Modifier.fillMaxWidth().height(58.dp), e.consulta != Estudio.Consulta.BUSCANDO, C.acida, 17.sp) { e.buscarVersion() }
         }
     }
 }

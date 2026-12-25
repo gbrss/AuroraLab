@@ -1,0 +1,8 @@
+{
+  "es": ["AuroraLab ahora se actualiza desde la propia app", "Avisa al abrir cuando hay una versión nueva"],
+  "en": ["AuroraLab now updates itself from inside the app", "It lets you know at startup when there is a new version"],
+  "fr": ["AuroraLab se met à jour depuis l’application", "Un message s’affiche au démarrage quand une nouvelle version existe"],
+  "pt": ["O AuroraLab agora se atualiza pelo próprio app", "Avisa ao abrir quando há uma versão nova"],
+  "de": ["AuroraLab aktualisiert sich jetzt direkt in der App", "Beim Start erscheint ein Hinweis auf neue Versionen"],
+  "ru": ["AuroraLab теперь обновляется прямо из приложения", "При запуске сообщает о новой версии"]
+}

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -46,11 +47,14 @@ class MainActivity : ComponentActivity(), Sistema {
         midi.iniciar()
         setContent {
             BackHandler(estudio.editando || estudio.vista != Vista.MAQUINA) {
-                when (estudio.vista) { Vista.MAQUINA -> estudio.editar(false); Vista.ABRIR -> estudio.vista = Vista.MENU; else -> estudio.vista = Vista.MAQUINA }
+                when (estudio.vista) { Vista.MAQUINA -> estudio.editar(false); Vista.ABRIR, Vista.EXPORTAR, Vista.ACTUALIZAR -> estudio.vista = Vista.MENU; else -> estudio.vista = Vista.MAQUINA }
             }
             App(estudio)
         }
-        if (savedInstanceState == null) abrirDesde(intent)
+        if (savedInstanceState == null) {
+            abrirDesde(intent)
+            estudio.buscarAlAbrir()
+        }
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); abrirDesde(intent) }
@@ -120,6 +124,35 @@ class MainActivity : ComponentActivity(), Sistema {
     override fun audio(api: Int) { if (!Jni.abrir(api)) estudio.decir("No se pudo abrir el audio") }
     override fun estadoAudio(): String = Jni.estado()
     override val version: String get() = BuildConfig.VERSION_NAME
+
+    // Actualizar
+    override val paquete = "android"
+    private val apk get() = File(File(cacheDir, "compartir"), "AuroraLab.apk")
+    /** Android puede cerrar la app al dar este permiso: al volver, se sigue con el archivo ya descargado. */
+    private val permitir = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (packageManager.canRequestPackageInstalls()) instalar() else estudio.decir("Falta tu permiso para instalar")
+    }
+    override fun consultar(listo: (String?) -> Unit) { thread(name = "version") { val t = Red.texto(Actualizacion.FUENTE); runOnUiThread { listo(t) } } }
+    override fun actualizar(n: Publicada, sigue: (Float) -> Boolean, fin: (String) -> Unit) {
+        if (n.url.isEmpty()) { fin(""); runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Actualizacion.PAGINA))) }; return }
+        thread(name = "descarga") {
+            val bien = Red.descargar(n, apk, sigue)
+            runOnUiThread {
+                fin(if (bien == false) "La descarga falló. Inténtalo otra vez" else "")
+                if (bien == true) {
+                    if (packageManager.canRequestPackageInstalls()) instalar()
+                    else runCatching { permitir.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }.onFailure { estudio.decir("Falta tu permiso para instalar") }
+                }
+            }
+        }
+    }
+    private fun instalar() {
+        estudio.guardar()
+        runCatching {
+            val uri = FileProvider.getUriForFile(this, "$packageName.archivos", apk)
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        }.onFailure { estudio.decir("No se instaló la actualización") }
+    }
 
     private fun leer(uri: Uri) {
         val datos = runCatching {

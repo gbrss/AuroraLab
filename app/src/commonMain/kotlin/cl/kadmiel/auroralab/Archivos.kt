@@ -121,10 +121,10 @@ object Archivos {
         }
     }
 
-    data class Ajustes(val idioma: String = "", val api: Int = 0, val volMetro: Float = .5f, val controles: Map<Int, Int> = emptyMap(), val propios: List<Preset> = emptyList())
+    data class Ajustes(val idioma: String = "", val api: Int = 0, val volMetro: Float = .5f, val controles: Map<Int, Int> = emptyMap(), val propios: List<Preset> = emptyList(), val avisar: Boolean = true)
 
     fun ajustes(a: Ajustes): String = buildJsonObject {
-        put("version", 1); put("idioma", a.idioma); put("api", a.api); put("volMetro", a.volMetro)
+        put("version", 1); put("idioma", a.idioma); put("api", a.api); put("volMetro", a.volMetro); put("avisar", a.avisar)
         put("controles", buildJsonObject { a.controles.forEach { (cc, d) -> put(cc.toString(), d) } })
         put("propios", buildJsonArray { a.propios.forEach { p -> add(buildJsonObject { put("maquina", p.tipo.clave); put("nombre", p.nombre); put("parametros", valores(p.tipo.params) { p.valor(it) }) }) } })
     }.toString()
@@ -143,6 +143,6 @@ object Archivos {
                 val p = e as? JsonObject ?: return@mapNotNull null
                 val t = tipo(p.tex("maquina") ?: "acida") ?: return@mapNotNull null
                 Preset(t, limpiar(p.tex("nombre") ?: "").ifEmpty { return@mapNotNull null }, valores(t.params, p.obj("parametros")))
-            })
+            }, o.sino("avisar") ?: true)
     }
 }

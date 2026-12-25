@@ -17,11 +17,13 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.EventQueue
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
+import java.net.URI
 import java.util.Locale
 import javax.imageio.ImageIO
 import javax.sound.midi.MidiDevice
@@ -85,6 +87,22 @@ class SistemaEscritorio : Sistema {
     override fun audio(api: Int) { if (!Jni.abrir(api)) estudio.decir("No se pudo abrir el audio") }
     override fun estadoAudio(): String = Jni.estado()
     override val version: String = System.getProperty("auroralab.version") ?: "desarrollo"
+    private val instalador = Instalador(File(datos, "actualizar"))
+    var salir: () -> Unit = {}
+    override val paquete get() = instalador.paquete
+    override fun consultar(listo: (String?) -> Unit) { thread(isDaemon = true, name = "version") { val t = Red.texto(Actualizacion.FUENTE); EventQueue.invokeLater { listo(t) } } }
+    override fun actualizar(n: Publicada, sigue: (Float) -> Boolean, fin: (String) -> Unit) {
+        if (n.url.isEmpty()) { fin(""); runCatching { Desktop.getDesktop().browse(URI(Actualizacion.PAGINA)) }; return }
+        thread(name = "descarga") {
+            val f = File(instalador.carpeta, n.url.substringAfterLast('/'))
+            val r = when (Red.descargar(n, f, sigue)) {
+                null -> ""
+                false -> "La descarga falló. Inténtalo otra vez"
+                true -> if (runCatching { instalador.instalar(f) }.getOrDefault(false)) null else "No se instaló la actualización"
+            }
+            EventQueue.invokeLater { if (r != null) fin(r) else salir() }
+        }
+    }
 }
 
 /** Busca controladores cada dos segundos y abre los nuevos. */
@@ -121,12 +139,15 @@ fun main(args: Array<String>) {
     sistema.audio(0)
     EntradaMidiEscritorio(motor) { n, seFue -> e.conexion(n, seFue) }.iniciar()
     if (args.firstOrNull() == "--prueba") return prueba(e, sistema, File(args[1]))
+    e.buscarAlAbrir()
+    if (args.firstOrNull() == "--prueba-actualizar") return pruebaActualizar(e, sistema, File(args[1]))
     args.firstOrNull()?.let { File(it) }?.takeIf { it.isFile }?.let(sistema::abrir)
     abrirVentana(e, sistema)
 }
 
 private fun abrirVentana(e: Estudio, sistema: SistemaEscritorio, alAbrir: ((Frame) -> Unit)? = null) = application {
     fun salir() { e.parar(); e.guardar(); Jni.cerrar(); exitApplication() }
+    sistema.salir = { salir() }
     val icono = BitmapPainter(ImageIO.read(SistemaEscritorio::class.java.getResource("/icono.png")).toComposeImageBitmap())
     val sonando = HashMap<Key, Pair<Int, Int>>()
     Window(::salir, rememberWindowState(size = DpSize(1240.dp, 600.dp), position = WindowPosition(androidx.compose.ui.Alignment.Center)), title = "AuroraLab", icon = icono, onKeyEvent = { k ->
@@ -178,6 +199,26 @@ private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
             }.onFailure { ver("sin errores", false, it.stackTraceToString()) }
             File(carpeta, "informe.txt").writeText(informe.toString()); println(informe); System.out.flush()
             Runtime.getRuntime().halt(if (bien) 0 else 1)
+        }
+    }
+}
+
+/** Usa el botón de actualizar de verdad, sin manos, y deja un informe. La usa GitHub Actions. */
+private fun pruebaActualizar(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
+    carpeta.mkdirs(); val informe = File(carpeta, "actualizar.txt")
+    fun ver(t: String) { informe.appendText(t + "\n"); println(t) }
+    thread(isDaemon = true) { Thread.sleep(300_000); ver("FALLA se pasó el tiempo"); Runtime.getRuntime().halt(3) }
+    abrirVentana(e, sistema) { v ->
+        thread(isDaemon = true) {
+            repeat(60) { if (e.consulta == Estudio.Consulta.NINGUNA || e.consulta == Estudio.Consulta.BUSCANDO) Thread.sleep(500) }
+            ver("${e.version} ${sistema.paquete}: ${e.consulta}, ${e.nueva?.version} ${e.nueva?.url}")
+            EventQueue.invokeAndWait { e.vista = Vista.ACTUALIZAR }
+            Thread.sleep(1500)
+            runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "actualizar-${sistema.paquete}.png")) }
+            if (e.nueva == null) { ver("FALLA no encontró una versión nueva"); Runtime.getRuntime().halt(1) }
+            EventQueue.invokeAndWait { e.actualizar() }
+            var visto = 0f
+            while (true) { Thread.sleep(200); e.descarga?.let { visto = it }; if (e.descarga == null) { ver("FALLA ${e.falla}, avance $visto"); Runtime.getRuntime().halt(1) } else if (visto >= 1f) { ver("descargada"); break } }
         }
     }
 }

@@ -34,6 +34,9 @@ kotlin {
     }
 }
 
+// Para comprobar que la app se actualiza sola, se arma también como si fuera una versión anterior.
+val versionDePrueba = findProperty("versionDePrueba") as String?
+
 compose.resources { packageOfResClass = "cl.kadmiel.auroralab.recursos" }
 
 android {
@@ -43,8 +46,8 @@ android {
         applicationId = "cl.kadmiel.auroralab"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = if (versionDePrueba != null) 1 else 4
+        versionName = versionDePrueba ?: "0.3.1"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         externalNativeBuild {
             cmake { arguments += listOf("-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON") }
@@ -85,7 +88,7 @@ compose.desktop {
             copyright = "Copyright 2026 Kadmiel Software. GPL-3.0"
             vendor = "Kadmiel Software"
             licenseFile = rootProject.file("LICENSE")
-            modules("java.desktop", "jdk.unsupported")
+            modules("java.desktop", "jdk.unsupported", "jdk.crypto.ec")
             windows { iconFile = file("src/desktopMain/icono/auroralab.ico"); menu = true; shortcut = true; menuGroup = "AuroraLab"; perUserInstall = true; upgradeUuid = "7c0f3e0e-5a0b-4c86-9a5e-6d2f0c9b1a77" }
             linux { iconFile = file("src/desktopMain/icono/auroralab.png"); packageName = "auroralab"; menuGroup = "AudioVideo"; appCategory = "sound"; debMaintainer = "gbrss@users.noreply.github.com" }
         }

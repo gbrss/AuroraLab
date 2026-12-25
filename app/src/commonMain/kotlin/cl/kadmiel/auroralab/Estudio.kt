@@ -10,7 +10,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-enum class Vista { MAQUINA, PRESETS, AGREGAR, EFECTOS, MEZCLA, MASTER, CANCION, MIDI, MENU, ABRIR, EXPORTAR }
+enum class Vista { MAQUINA, PRESETS, AGREGAR, EFECTOS, MEZCLA, MASTER, CANCION, MIDI, MENU, ABRIR, EXPORTAR, ACTUALIZAR }
 
 /**
  * Todo el estado de la app. La interfaz solo lo dibuja. El proyecto es inmutable: cada
@@ -80,6 +80,8 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     var partir by mutableIntStateOf(0)
 
     var idiomaElegido by mutableStateOf(""); private set
+    /** Si se busca una versión nueva al abrir. */
+    var avisar by mutableStateOf(true); private set
 
     private val historia = ArrayDeque<Proyecto>()
     var hayDeshacer by mutableStateOf(false); private set
@@ -87,7 +89,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     init {
         val vieja = sistema.leer(VIEJA)
         val a = (sistema.leer(AJUSTES) ?: vieja)?.let(Archivos::ajustes) ?: Archivos.Ajustes()
-        Idioma.poner(a.idioma.ifEmpty { sistema.idioma }); idiomaElegido = a.idioma; api = a.api; volMetro = a.volMetro; controles = a.controles; propios = a.propios
+        Idioma.poner(a.idioma.ifEmpty { sistema.idioma }); idiomaElegido = a.idioma; avisar = a.avisar; api = a.api; volMetro = a.volMetro; controles = a.controles; propios = a.propios
         motor.metronomo(false, volMetro)
         controles.forEach { (cc, d) -> motor.asignar(cc, d / PARAMS, d % PARAMS) }
         val n = (sistema.leer(SESION) ?: vieja)?.let { Archivos.cancion(it, ::id) } ?: muestra(::id)
@@ -98,7 +100,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
 
     fun guardar() {
         sistema.escribir(SESION, Archivos.cancion(p))
-        sistema.escribir(AJUSTES, Archivos.ajustes(Archivos.Ajustes(idiomaElegido, api, volMetro, controles, propios)))
+        sistema.escribir(AJUSTES, Archivos.ajustes(Archivos.Ajustes(idiomaElegido, api, volMetro, controles, propios, avisar)))
     }
 
     fun decir(t: String, vararg a: Any?) { mensaje = tr(t, *a); mensajeN++ }
@@ -287,6 +289,34 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
 
     // Idioma
     fun elegirIdioma(c: String) { idiomaElegido = c; Idioma.poner(c); guardar() }
+
+    // Actualizar
+    enum class Consulta { NINGUNA, BUSCANDO, AL_DIA, HAY, SIN_RESPUESTA }
+    var consulta by mutableStateOf(Consulta.NINGUNA); private set
+    var nueva by mutableStateOf<Publicada?>(null); private set
+    var descarga by mutableStateOf<Float?>(null); private set
+    var falla by mutableStateOf(""); private set
+    private var dejar = false
+    fun ponerAvisar(si: Boolean) { avisar = si; guardar() }
+    /** Al abrir la app: solo habla si encuentra algo. */
+    fun buscarAlAbrir() { if (avisar && consulta == Consulta.NINGUNA) buscarVersion { decir("Hay una versión nueva: {0}. Está en el menú", it) } }
+    fun buscarVersion(hallada: (String) -> Unit = {}) {
+        if (consulta == Consulta.BUSCANDO || descarga != null) return
+        consulta = Consulta.BUSCANDO; falla = ""
+        sistema.consultar { t ->
+            val v = t?.let { Actualizacion.leer(it, sistema.paquete) }
+            nueva = v?.takeIf { Actualizacion.esMayor(it.version, version) }
+            consulta = when { v == null -> Consulta.SIN_RESPUESTA; nueva == null -> Consulta.AL_DIA; else -> Consulta.HAY }
+            nueva?.let { hallada(it.version) }
+        }
+    }
+    fun actualizar() {
+        val n = nueva ?: return
+        if (descarga != null) return
+        parar(); guardar(); dejar = false; falla = ""; descarga = 0f
+        sistema.actualizar(n, { descarga = it; !dejar }) { descarga = null; falla = it }
+    }
+    fun dejarDescarga() { dejar = true }
 
     // Patrones
     fun elegirPatron(k: String) { poner(p.cambiar(p.sel) { it.copy(actual = k) }); desde = 0; if (editando) ajustarVista() }

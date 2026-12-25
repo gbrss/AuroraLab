@@ -23,6 +23,10 @@ jobs:
           ./gradlew :app:desktopTest :app:capturas --stacktrace
       - name: Compilar APK
         run: |
+          # Una copia que se cree más antigua, para comprobar que se actualiza sola.
+          ./gradlew :app:assemblePrueba -PversionDePrueba=0.2.9
+          mkdir -p vieja
+          mv app/build/outputs/apk/prueba/*.apk vieja/AuroraLab-vieja.apk
           ./gradlew :app:assemblePrueba :controlador:assembleDebug
       - name: Guardar capturas
         if: github.event_name == 'push'
@@ -38,6 +42,8 @@ jobs:
         with: { name: AuroraLab-apk, path: app/build/outputs/apk/prueba/*.apk }
       - uses: actions/upload-artifact@v4
         with: { name: controlador-de-prueba, path: herramientas/controlador/build/outputs/apk/debug/*.apk }
+      - uses: actions/upload-artifact@v4
+        with: { name: AuroraLab-vieja, path: vieja/AuroraLab-vieja.apk }
 
   emulador:
     name: Prueba en Android ${{ matrix.api }}
@@ -56,6 +62,8 @@ jobs:
         with: { name: AuroraLab-apk, path: apk }
       - uses: actions/download-artifact@v4
         with: { name: controlador-de-prueba, path: midi }
+      - uses: actions/download-artifact@v4
+        with: { name: AuroraLab-vieja, path: vieja }
       - name: Permitir KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -70,7 +78,7 @@ jobs:
           cores: 4
           disable-animations: true
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -skin 720x1600 -dpi-device 280 -no-snapshot -no-boot-anim -camera-back none
-          script: python3 herramientas/prueba_android.py apk/*.apk midi/*.apk herramientas/prueba.mid fotos
+          script: python3 herramientas/prueba_android.py apk/*.apk midi/*.apk herramientas/prueba.mid fotos vieja/AuroraLab-vieja.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "fotos-android-${{ matrix.api }}", path: fotos }
@@ -112,6 +120,66 @@ jobs:
           mkdir -p app/src/desktopMain/resources/nativo
           cp $(find build/motor -name libauroralab.so -o -name auroralab.dll) app/src/desktopMain/resources/nativo/
           ls -la app/src/desktopMain/resources/nativo
+      # Primero una copia que se cree más antigua: debe encontrar la última versión
+      # publicada, descargarla, instalarla y volver a abrirse sin ayuda.
+      - name: Actualizarse sola en Linux
+        if: matrix.nombre == 'Linux'
+        run: |
+          ./gradlew :app:createDistributable :app:packageDeb -PversionDePrueba=0.2.9 --stacktrace
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri policykit-1 > /dev/null
+          sudo mkdir -p /usr/share/desktop-directories /usr/share/applications
+          D=app/build/compose/binaries/main
+          sudo apt-get install -y ./$D/deb/*.deb
+          mkdir -p fotos portatil && cp -a $D/app/. portatil/
+          Xvfb :7 -screen 0 1400x800x24 & sleep 2
+          export DISPLAY=:7
+          comprobar() {  # carpeta, nombre
+            for i in $(seq 1 30); do pgrep -f "$1/bin" > /dev/null && break; sleep 1; done
+            C=$(find "$1" -name "AuroraLab.cfg"); V=$(grep -oP 'auroralab.version=\K[0-9.]+' "$C")
+            echo "$2 quedó en $V" | tee -a fotos/actualizar.txt
+            pgrep -af "$1/bin" | head -2
+            [ "$V" != "0.2.9" ] && pgrep -f "$1/bin" > /dev/null
+          }
+          # Con sudo, pkexec no necesita la ventana de la clave.
+          sudo -E /opt/auroralab/bin/AuroraLab --prueba-actualizar "$PWD/fotos"
+          comprobar /opt/auroralab deb
+          sudo pkill -f /opt/auroralab/bin || true
+          portatil/AuroraLab/bin/AuroraLab --prueba-actualizar "$PWD/fotos"
+          sleep 3
+          comprobar "$PWD/portatil/AuroraLab" tar.gz
+          pkill -f portatil/AuroraLab || true
+          sudo chown -R "$USER" fotos
+          rm -rf app/build/compose
+      - name: Actualizarse sola en Windows
+        if: matrix.nombre == 'Windows'
+        shell: pwsh
+        run: |
+          ./gradlew.bat :app:createDistributable :app:packageMsi "-PversionDePrueba=0.2.9" --stacktrace
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory -Force fotos | Out-Null
+          Copy-Item -Recurse app\build\compose\binaries\main\app "$env:RUNNER_TEMP\port átil"
+          $m = Get-ChildItem app\build\compose\binaries\main\msi\*.msi | Select-Object -First 1
+          Start-Process msiexec -ArgumentList '/i', "`"$($m.FullName)`"", '/qn', '/norestart' -Wait
+          $mal = 0
+          foreach ($d in "$env:LOCALAPPDATA\AuroraLab", "$env:RUNNER_TEMP\port átil\AuroraLab") {
+            $p = Start-Process "$d\AuroraLab.exe" -ArgumentList '--prueba-actualizar', "`"$pwd\fotos`"" -PassThru
+            $v = '0.2.9'; $viva = $false
+            foreach ($i in 1..80) {
+              Start-Sleep 3
+              $t = Get-Content "$d\app\AuroraLab.cfg" -Raw -ErrorAction SilentlyContinue
+              if ($t -match 'auroralab\.version=([0-9.]+)') { $v = $Matches[1] }
+              if ($v -ne '0.2.9') { Start-Sleep 15; $viva = [bool](Get-Process AuroraLab -ErrorAction SilentlyContinue); break }
+            }
+            "$d quedó en $v, abierta: $viva" | Tee-Object -Append fotos\actualizar-windows.txt
+            Get-Content "$env:APPDATA\AuroraLab\actualizar\registro.txt" -ErrorAction SilentlyContinue
+            if ($v -eq '0.2.9' -or -not $viva) { $mal = 1 }
+            Get-Process AuroraLab -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep 2
+          }
+          Get-Content fotos\actualizar.txt -Encoding utf8
+          Remove-Item -Recurse -Force app\build\compose
+          exit $mal
       - name: Armar los paquetes de Linux
         if: matrix.nombre == 'Linux'
         run: |

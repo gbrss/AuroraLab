@@ -77,7 +77,7 @@ import org.jetbrains.compose.resources.Font as FuenteRes
 object C {
     val fondo = Color(0xFF040309); val riel = Color(0xFF0A0817); val tecla = Color(0xFF1D1940); val activo = Color(0xFF3A3374)
     val calipso = Color(0xFF7FF0E0); val acida = Color(0xFF2DD4BF); val violeta = Color(0xFFA855F7); val indigo = Color(0xFF7C86FF); val fucsia = Color(0xFFE667DC)
-    val claro = Color(0xFFE9FFFB); val lila = Color(0xFFCFCBF1); val rotulo = Color(0xFFA9F5EA); val rojo = Color(0xFFFF5C7A); val apagado = Color(0xFF9A93C7)
+    val claro = Color(0xFFE9FFFB); val lila = Color(0xFFCFCBF1); val rotulo = Color(0xFFA9F5EA); val rojo = Color(0xFFFF5C7A); val apagado = Color(0xFF9A93C7); val ambar = Color(0xFFFFB45C)
 }
 
 class Letras(val normal: FontFamily, val angosta: FontFamily, val ancha: FontFamily)
