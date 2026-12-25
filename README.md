@@ -12,7 +12,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 [![Linux](https://img.shields.io/badge/⬇_Linux-Debian_y_Ubuntu-e85fd9?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-linux)
 [![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
-![Versión](https://img.shields.io/badge/versión-0.4.0_de_prueba-a855f7)
+![Versión](https://img.shields.io/badge/versión-0.4.1_de_prueba-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
 ![C++17](https://img.shields.io/badge/motor-C++17-00599c?logo=cplusplus&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/interfaz-Kotlin-7f52ff?logo=kotlin&logoColor=white)
@@ -238,6 +238,13 @@ cp build/motor/libauroralab.so app/src/desktopMain/resources/nativo/    # aurora
 
 En cada cambio, GitHub Actions prueba el motor en Linux y Windows, compila el APK y lo usa en Android 11, 14 y 15 emulados: cambia de idioma, pone efectos, exporta a WAV y MIDI, importa canciones y presets y conecta un controlador virtual. También instala el programa en Windows y Linux, lo hace sonar y exporta una canción.
 
+**El sonido**, medido sin oírlo (con Python, numpy y scipy):
+
+```bash
+python3 herramientas/laboratorio/laboratorio.py               # todas las mediciones
+python3 herramientas/laboratorio/laboratorio.py clics prisma  # una medición y una máquina
+```
+
 > `gradle/prueba.jks` es una clave **pública**, solo para que las versiones de prueba se actualicen entre sí. No firmes con ella nada que vayas a distribuir como definitivo.
 
 ## 🧩 Arquitectura
@@ -253,7 +260,9 @@ app/src/
   nativoMain/           Puente JNI con el motor, común a los tres sistemas
   androidMain/          Oboe, MIDI USB y archivos
   desktopMain/          Programa para Windows y Linux, con miniaudio
-herramientas/           Prueba en Android y controlador virtual
+herramientas/
+  laboratorio/          Mide el sonido: clics, ruido digital, sonoridad y consumo
+  prueba_android.py     Usa la app en un Android emulado
 ```
 
 - El hilo de audio no reserva memoria ni espera a otros hilos: recibe órdenes por colas.

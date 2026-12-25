@@ -53,7 +53,7 @@ private object SistemaMudo : Sistema {
     override fun estadoAudio() = "AAudio|24|1|48000|0"
     override val version = "0.4.0"
     override val paquete = "android"
-    override fun consultar(listo: (String?) -> Unit) = listo("""{"version":"0.4.0","resumen":${File(System.getProperty("resumen") ?: "../docs/resumen.json").readText()},"archivos":{"android":{"url":"https://github.com/gbrss/AuroraLab/releases/download/v0.4.0/AuroraLab-Android.apk","sha256":"${"0".repeat(64)}","bytes":11000000}}}""")
+    override fun consultar(listo: (String?) -> Unit) = listo("""{"version":"0.4.1","resumen":${File(System.getProperty("resumen") ?: "../docs/resumen.json").readText()},"archivos":{"android":{"url":"https://github.com/gbrss/AuroraLab/releases/download/v0.4.0/AuroraLab-Android.apk","sha256":"${"0".repeat(64)}","bytes":11000000}}}""")
     override fun actualizar(n: Publicada, sigue: (Float) -> Boolean, fin: (String) -> Unit) { sigue(.62f) }
 }
 
@@ -100,5 +100,9 @@ fun main(args: Array<String>) {
     args.getOrNull(2)?.let { d ->
         for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "pulso" to { elegirPista(1) }))
             foto("../$d/$c-$n", 1098, 494) { elegirIdioma(c); f() }
+    }
+    // Los sonidos de fábrica, para medirlos con herramientas/laboratorio.
+    File(dir, "../herramientas/laboratorio").takeIf { it.isDirectory }?.let { d ->
+        File(d, "presets.tsv").writeText(Tipo.entries.flatMap { t -> Fabrica.de(t).map { q -> listOf(t.clave, t.num, q.nombre, q.todos().entries.joinToString(",") { "${it.key}=${it.value}" }, q.formulas?.first ?: "-", q.formulas?.second ?: "-").joinToString("\t") } }.joinToString("\n") + "\n")
     }
 }

@@ -38,10 +38,11 @@ struct CuerdaFibra {
 struct VozFibra : VozBase {
     std::array<CuerdaFibra, 2> c;
     std::vector<float> golpe;  // lo que ya entró, para restarlo desde el punto donde se pulsa
-    int pulsa = 0, vuelve = 0, hecho = 0;
-    float lp = 0, env = 0, vivo = 0, roce = 0, oye = 0, ant = 0, filo = 0.5f, gana = 1, azar0 = 0, azar1 = 0, reloj = 1;
+    int pulsa = 0, hecho = 0;
+    float vuelve = 2, lp = 0, env = 0, vivo = 0, roce = 0, oye = 0, ant = 0, filo = 0.5f, gana = 1, azar0 = 0, azar1 = 0, reloj = 1;
     double hz = 100, fase = 0;
     Azar igual;
+    int dura() const { return pulsa + int(vuelve) + 1; }
 };
 
 class CuerdasFibra final : public Polifonica<VozFibra, 8> {
@@ -67,7 +68,7 @@ public:
         for (auto& v : voces_) {
             if (!v.viva || !avanza(v)) continue;
             float e = 0;
-            if (v.hecho < v.pulsa + v.vuelve) {
+            if (v.hecho < v.dura()) {
                 // La púa entra como un ruido del largo de la cuerda. La onda sale hacia los dos lados y
                 // la que rebota en el puente vuelve invertida: así se oye dónde se pulsó, y nada queda empujado.
                 float b = 0;
@@ -75,13 +76,14 @@ public:
                     const float t = float(v.hecho) / float(v.pulsa);
                     // Casi el mismo golpe cada vez, para que una nota repetida no cambie de timbre.
                     // Se sortea siempre al mismo ritmo, así el timbre no depende de la salida de audio.
-                    while (v.reloj >= 1) { v.reloj -= 1; v.azar0 = v.azar1; v.azar1 = v.igual() * 0.9f + azar_() * 0.3f; }
+                    while (v.reloj >= 1) { v.reloj -= 1; v.azar0 = v.azar1; v.azar1 = v.igual() * 0.95f + azar_() * 0.2f; }
                     v.lp += (v.azar0 + (v.azar1 - v.azar0) * v.reloj - v.lp) * v.filo; v.reloj += ritmo_;
                     b = v.lp * (t < 0.08f ? t * 12.5f : t > 0.8f ? (1 - t) * 5 : 1.f);
                     v.golpe[size_t(v.hecho)] = b;
                 }
-                const int k = v.hecho - v.vuelve;
-                e = (b - (k >= 0 && k < v.pulsa ? v.golpe[size_t(k)] : 0.f)) * v.fuerza * v.gana * (1 - arco_ * 0.8f);
+                const float p = float(v.hecho) - v.vuelve; const int k = int(std::floor(p)); const float q = p - float(k);
+                const auto entro = [&](int j) { return j >= 0 && j < v.pulsa ? v.golpe[size_t(j)] : 0.f; };
+                e = (b - entro(k) * (1 - q) - entro(k + 1) * q) * v.fuerza * v.gana * (1 - arco_ * 0.8f);
                 ++v.hecho;
             }
             if (arco_ > 0.001f) {
@@ -92,7 +94,7 @@ public:
             }
             const float a = v.c[0].paso(e), b = v.c[1].paso(e * 0.9f);
             v.oye = std::max(std::fabs(a) + std::fabs(b), v.oye * silencio_);
-            if (v.oye < 6e-5f && v.hecho >= v.pulsa + v.vuelve && (arco_ < 0.001f || !v.puerta)) { v.viva = v.muere = false; continue; }
+            if (v.oye < 6e-5f && v.hecho >= v.dura() && (arco_ < 0.001f || !v.puerta)) { v.viva = v.muere = false; continue; }
             l += (a * al_ + b * ba_) * v.corte; r += (a * ba_ + b * al_) * v.corte;
         }
         dcL_ += (l - dcL_) * grave_; dcR_ += (r - dcR_) * grave_; l -= dcL_; r -= dcR_;
@@ -113,7 +115,7 @@ private:
         const double largo = fs_ / v.hz;
         v.pulsa = std::clamp(int(largo * 0.94), 8, int(v.golpe.size()));
         // Cerca del puente suena metálico; al centro, redondo y hueco.
-        v.vuelve = std::clamp(int(largo * double(0.05f + q_[Fibra::Posicion] * 0.45f) + 0.5), 2, int(v.golpe.size()));
+        v.vuelve = std::max(2.f, float(largo) * (0.05f + q_[Fibra::Posicion] * 0.45f));
         // Con más fuerza la púa entra más filosa.
         const float p = q_[Fibra::Pua];
         const float filo = std::min(1.f, (0.05f + p * p * 0.95f) * (0.45f + 0.65f * v.fuerza)); v.gana = 0.95f / std::sqrt(0.25f + filo);

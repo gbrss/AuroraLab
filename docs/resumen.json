@@ -1,8 +1,8 @@
 {
-  "es": ["Cinco máquinas nuevas: Cobre, Giro, Fibra, Marea y Píxel", "24 efectos, con hasta cuatro perillas cada uno"],
-  "en": ["Five new machines: Cobre, Giro, Fibra, Marea and Píxel", "24 effects, with up to four knobs each"],
-  "fr": ["Cinq nouvelles machines : Cobre, Giro, Fibra, Marea et Píxel", "24 effets, avec jusqu’à quatre potards chacun"],
-  "pt": ["Cinco máquinas novas: Cobre, Giro, Fibra, Marea e Píxel", "24 efeitos, com até quatro botões cada um"],
-  "de": ["Fünf neue Maschinen: Cobre, Giro, Fibra, Marea und Píxel", "24 Effekte mit bis zu vier Reglern"],
-  "ru": ["Пять новых машин: Cobre, Giro, Fibra, Marea и Píxel", "24 эффекта, до четырёх ручек у каждого"]
+  "es": ["Sonido más limpio en todas las máquinas y efectos", "Los ecos y las salas ya no se cortan al terminar la nota"],
+  "en": ["Cleaner sound in every machine and effect", "Echoes and rooms no longer cut off when the note ends"],
+  "fr": ["Un son plus propre sur toutes les machines et tous les effets", "Les échos et les réverbérations ne se coupent plus à la fin de la note"],
+  "pt": ["Som mais limpo em todas as máquinas e efeitos", "Os ecos e as salas não se cortam mais quando a nota termina"],
+  "de": ["Saubererer Klang bei allen Maschinen und Effekten", "Echos und Räume brechen am Ende der Note nicht mehr ab"],
+  "ru": ["Более чистый звук всех машин и эффектов", "Эхо и реверберация больше не обрываются в конце ноты"]
 }

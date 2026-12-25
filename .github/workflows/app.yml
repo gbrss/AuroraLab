@@ -36,7 +36,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for c in es en fr pt de ru; do montage $(ls build/idiomas/$c-*.png) -tile 2x -geometry 1000x+8+8 -quality 82 build/idiomas/$c.jpg; done
           (cd build/idiomas && rm -f *.png && git init -q -b fotos-idiomas && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com" && git add *.jpg && git commit -qm "La interfaz en cada idioma" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fotos-idiomas)
-          git add docs/*.png
+          git add docs/*.png herramientas/laboratorio/presets.tsv
           git diff --cached --quiet || { git commit -m "Capturas de la interfaz"; git pull --rebase origin main; git push; }
       - uses: actions/upload-artifact@v4
         with: { name: AuroraLab-apk, path: app/build/outputs/apk/prueba/*.apk }

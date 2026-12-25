@@ -1,14 +1,16 @@
-Cinco máquinas nuevas y 24 efectos.
+Sonido más limpio en todas las máquinas y efectos.
 
-- **Cobre**: síntesis FM de cuatro operadores, con ocho formas de conectarlos.
-- **Giro**: órgano de ruedas con nueve barras, percusión y parlante giratorio.
-- **Fibra**: cuerdas calculadas con su física, pulsadas o con arco.
-- **Marea**: siete sierras por voz.
-- **Píxel**: escribes fórmulas y suenan como una consola de 8 bits.
-- **24 efectos** en lugar de seis, con hasta cuatro perillas cada uno. Nuevos: flanger, fases, retardo, sala, limitador, ecualizador, octavador, vibrato, paneo, filtro, cabina, vinilo, peine, anillo, anchura, puerta, transitorios y pliegue.
-- **44 presets nuevos**, y los archivos MIDI usan las máquinas nuevas al importar.
+- **Los ecos ya no se cortan**: el retardo, la sala y los demás efectos de una máquina siguen sonando hasta apagarse, aunque la nota haya terminado.
+- **Sin clics** al repetir una nota, al tocar más notas de las que caben o al mover el volumen y el ecualizador.
+- **Notas agudas limpias**: Prisma, Marea, Cobre y Ácida ya no agregan ruido digital.
+- **Fibra** suena más real: se oye dónde se pulsa la cuerda, y con más fuerza la nota es más brillante.
+- **Cobre** queda centrado, sin cargarse a un lado.
+- **Reverberación nueva**, más densa y natural, en el espacio general y en el efecto Sala.
+- **Octavador, Pliegue, Distorsión, Cabina y Limitador** rehechos.
+- **Todos los presets se oyen igual de fuertes**, y muchas máquinas juntas ya no distorsionan.
+- Los ecos largos siguen el tempo también en canciones lentas.
 
-Tus canciones, presets y controles asignados de versiones anteriores siguen funcionando. Una canción guardada con esta versión puede no abrirse completa en las anteriores.
+Es posible que una canción hecha con la 0.4.0 suene un poco distinta: revisa los volúmenes de la mezcla.
 
 | Sistema | Archivo |
 | --- | --- |
