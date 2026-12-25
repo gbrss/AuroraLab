@@ -1,0 +1,21 @@
+name: Motor
+on:
+  push:
+    paths: ["engine/**", ".github/workflows/motor.yml"]
+  pull_request:
+    paths: ["engine/**"]
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    name: Pruebas del motor (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S engine -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --config Release
+      - run: ctest --test-dir build -C Release --output-on-failure
