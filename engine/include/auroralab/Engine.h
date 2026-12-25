@@ -16,17 +16,47 @@
 namespace auroralab {
 
 constexpr int kMaxPistas = 14;
-constexpr int kMaxCompases = 8;
+constexpr int kMaster = kMaxPistas;  // como pista: eco, espacio y volumen final
+constexpr int kMaxCompases = 999;    // un patrón usa hasta 8; una canción entera, lo que haga falta
 constexpr int kPasosPorCompas = 16;
 
-// Parámetros de Ácida. Todos van de 0 a 1. El orden es parte del formato de
+enum class Tipo : int { Ninguna, Acida, Pulso, Prisma, Total };
+
+// Cada pista tiene 64 parámetros: los primeros 48 son de su máquina y los
+// siguientes, de su canal en la mezcla. Todos van de 0 a 1.
+constexpr int kParams = 64;
+constexpr int kCanal = 48;
+
+// Parámetros de Ácida. El orden es parte del formato de
 // los presets y del aprendizaje MIDI: solo se agregan al final.
 enum class Acida : int {
     Corte, Resonancia, Envolvente, Caida, Acento, Saturacion,
     Afinar, VaivenRitmo, VaivenFondo, Deslizar, Onda, Volumen,
     Total
 };
-constexpr int kParams = static_cast<int>(Acida::Total);
+
+// Pulso: ocho golpes con cuatro parámetros cada uno (golpe * 4 + parámetro).
+enum class Golpe : int { Bombo, Caja, Palma, Aro, Plato, Abierto, Tom, Cencerro, Total };
+enum class Pulso : int { Tono, Ataque, Caida, Nivel, Total };
+// A qué golpe corresponde cada nota, siguiendo la batería General MIDI.
+int golpeDe(int altura);
+
+enum class Prisma : int {
+    Onda1, Onda2, Desafinar, Mezcla, Corte, Resonancia, Envolvente,
+    Ataque, Caida, Sosten, Soltar, VaivenRitmo, VaivenFondo, Volumen,
+    Total
+};
+
+enum class Canal : int { Volumen = kCanal, Pan, Graves, Medios, Agudos, Eco, Espacio, Mudo, Total };
+
+enum class Master : int {
+    EcoTiempo, EcoRepeticion, EcoApagado, EcoMezcla,
+    EspacioTamano, EspacioDistancia, EspacioApagado, EspacioMezcla,
+    Volumen, Total
+};
+
+float valorInicial(Tipo tipo, int param);
+float valorInicialMaster(int param);
 
 struct Nota {
     float inicio = 0;   // en pasos (semicorcheas)
@@ -40,14 +70,14 @@ struct Patron {
     std::vector<Nota> notas;
 };
 
-enum class TipoEvento : int32_t { NotaOn = 1, NotaOff = 2, Control = 3, Aprendido = 4, FinToma = 5 };
+enum class TipoEvento : int32_t { NotaOn = 1, NotaOff = 2, Control = 3, Aprendido = 4, FinToma = 5, FinCancion = 6 };
 
 struct Evento {
     TipoEvento tipo{};
     int32_t a = 0;      // nota o número de control
     float b = 0;        // fuerza o valor
     double posicion = -1; // pasos desde que empezó a sonar; -1 si está detenido
-    int32_t param = -1;
+    int32_t param = -1;  // en Control y Aprendido: pista * 64 + parámetro
 };
 
 template <typename T, size_t N>
@@ -89,14 +119,17 @@ public:
     void render(float* salida, int cuadros) noexcept;
 
     // Cualquier hilo.
-    void ponerParam(int pista, int param, float valor);
+    void ponerTipo(int pista, Tipo tipo);    // deja los valores iniciales de esa máquina
+    void ponerParam(int pista, int param, float valor);  // pista kMaster: salida final
     float leerParam(int pista, int param) const;
     void ponerPatron(int pista, const Patron& p);
     void ponerTempo(float bpm);
     void ponerShuffle(float cantidad, bool semicorcheas);
     void ponerMetronomo(bool activo, float volumen);
-    void ponerVolumen(float v);
-    void tocar();
+    void tocar(double desde = 0);
+    // Al llegar a "hasta" vuelve a "desde" o se detiene. Con hasta <= desde no hay zona.
+    void ponerZona(double desde, double hasta, bool repetir);
+    void ponerCancion(bool activa);          // los patrones suenan una vez, en su posición
     void detener();
     void silencio();
     void notaOn(int pista, int altura, float fuerza);
@@ -105,8 +138,8 @@ public:
     // MIDI crudo del controlador, en trozos de cualquier tamaño.
     void midi(const uint8_t* datos, size_t n);
     void pistaMidi(int pista);
-    void aprender(int param);                 // -1 cancela
-    void asignarControl(int cc, int param);   // -1 lo suelta
+    void aprender(int pista, int param);              // param -1 cancela
+    void asignarControl(int cc, int pista, int param);  // param -1 lo suelta
     void latenciaSalida(float ms) { latenciaMs_.store(ms, std::memory_order_relaxed); }
 
     // Hilo de la interfaz.
@@ -120,20 +153,25 @@ public:
     uint32_t perdidos() const { return perdidos_.load(std::memory_order_relaxed); }
 
 private:
-    enum class Op : uint8_t { Param, Patron, Tempo, Shuffle, Metronomo, Volumen, Tocar, Detener, Silencio,
-                              NotaOn, NotaOff, Control, Flexion, PistaMidi, Aprender, Asignar };
-    struct Orden { Op op{}; int32_t a = 0, b = 0; float v = 0, w = 0; Patron* p = nullptr; };
+    enum class Op : uint8_t { Param, Patron, Tempo, Shuffle, Metronomo, Tocar, Detener, Silencio,
+                              NotaOn, NotaOff, Control, Flexion, PistaMidi, Aprender, Asignar,
+                              Tipo, Zona, Cancion };
+    struct Orden { Op op{}; int32_t a = 0, b = 0; double v = 0, w = 0; Patron* p = nullptr; };
     struct Pista;
+    struct Salida;
 
     void enviar(const Orden& o);
     void aplicar(const Orden& o) noexcept;
     void tramo(float* salida, int cuadros) noexcept;
     void avisar(TipoEvento t, int a, float b, int param = -1) noexcept;
     float desfase(double paso) const noexcept;
+    void fijar(int pista, int param, float v) noexcept;
+    void cortarNotas() noexcept;
     void vaciarBasura();
 
     double fs_ = 48000;
     std::array<std::unique_ptr<Pista>, kMaxPistas> pistas_;
+    std::unique_ptr<Salida> salida_;
 
     std::mutex entrada_;  // solo entre productores; el hilo de audio nunca lo toca
     Cola<Orden, 2048> ordenes_;
@@ -145,11 +183,13 @@ private:
     double pos_ = 0;
     float bpm_ = 124, shuffle_ = 0;
     bool shuffle16_ = true, metronomo_ = false;
-    float volMetro_ = 0.5f, volumen_ = 0.8f, volSuave_ = 0.8f;
+    float volMetro_ = 0.5f, volSuave_ = 0.8f;
+    bool cancion_ = false, repetir_ = true;
+    double zonaA_ = 0, zonaB_ = 0;
     double faseClic_ = 0;
     float envClic_ = 0, tonoClic_ = 1300;
     int pistaMidi_ = 0, aprender_ = -1;
-    std::array<int8_t, 128> controles_{};
+    std::array<int16_t, 128> controles_{};
 
     // Publicado hacia la interfaz.
     std::atomic<double> posPublica_{-1};

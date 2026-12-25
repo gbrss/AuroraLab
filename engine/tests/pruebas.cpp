@@ -90,8 +90,10 @@ static void extremos() {
     std::puts("extremos");
     unsigned r = 7; auto az = [&] { r = r * 1664525u + 1013904223u; return float(r >> 8) / float(1u << 24); };
     for (double fs : {44100.0, 48000.0, 192000.0}) {
-        Motor m; m.prepararSalida(fs); m.ponerVolumen(1); m.ponerMetronomo(true, 1);
+        Motor m; m.prepararSalida(fs); m.ponerMetronomo(true, 1);
         for (int v = 0; v < 400; ++v) {
+            if (v % 20 == 0) m.ponerTipo(int(az() * 14), Tipo(int(az() * 4)));
+            m.ponerParam(kMaster, int(az() * 9), az()); if (v % 30 == 7) { m.ponerCancion(az() > .5f); m.ponerZona(az() * 20, az() * 40, az() > .5f); }
             for (int p = 0; p < kParams; ++p) { const float a = az(); m.ponerParam(int(az() * 14), p, a < .2f ? 0 : a > .8f ? 1 : az()); }
             Patron pt; pt.compases = 1 + int(az() * 8);
             for (int i = 0; i < 60; ++i) pt.notas.push_back({az() * 128, az() * 8 + .01f, int(az() * 128), az()});
@@ -102,8 +104,8 @@ static void extremos() {
             for (float y : x) if (!std::isfinite(y) || std::fabs(y) > 1.0001f) { EXIGIR(false, "salida %f", double(y)); return; }
             Evento e; while (m.leerEvento(e)) {}
         }
-        m.detener(); m.silencio(); for (int p = 0; p < 14; ++p) m.ponerParam(p, int(Acida::Resonancia), 0.3f);
-        sacar(m, fs, 1); auto x = sacar(m, fs, .2); EXIGIR(pico(x) < 1e-4f, "queda sonando: %f", double(pico(x)));
+        m.detener(); m.silencio(); m.ponerParam(kMaster, int(Master::EcoRepeticion), .2f); m.ponerParam(kMaster, int(Master::EspacioTamano), .1f); for (int p = 0; p < 14; ++p) { m.ponerParam(p, int(Acida::Resonancia), 0.3f); m.ponerParam(p, int(Prisma::Soltar), 0.2f); }
+        sacar(m, fs, 14); auto x = sacar(m, fs, .2); EXIGIR(pico(x) < 1e-4f, "queda sonando: %f", double(pico(x)));
     }
     Motor m; m.ponerParam(0, 0, NAN); m.ponerParam(99, 0, 1); m.ponerParam(0, -1, 1); m.notaOn(0, 400, 1);
     Patron p; p.compases = 900; p.notas = {{NAN, 1, 60, 1}, {-4, 1, 60, 1}, {2, 1, 999, 1}, {3, INFINITY, 60, 1}}; m.ponerPatron(0, p); m.tocar();
@@ -130,11 +132,11 @@ static void entradaMidi() {
     leer();
     EXIGIR(ev.size() == 4, "%zu eventos", ev.size());
     if (ev.size() == 4) { EXIGIR(ev[0].tipo == TipoEvento::NotaOn && ev[0].a == 60 && std::fabs(ev[0].b - 100 / 127.f) < 1e-4, "nota 1"); EXIGIR(ev[1].a == 62, "nota 2"); EXIGIR(ev[2].tipo == TipoEvento::NotaOff && ev[2].a == 60, "suelta 1"); EXIGIR(ev[3].tipo == TipoEvento::NotaOff && ev[3].a == 62, "suelta 2"); }
-    m.aprender(int(Acida::Corte)); const uint8_t cc[] = {0xB0, 74, 127}; m.midi(cc, 3); leer();
+    m.aprender(0, int(Acida::Corte)); const uint8_t cc[] = {0xB0, 74, 127}; m.midi(cc, 3); leer();
     EXIGIR(ev.size() == 2 && ev[0].tipo == TipoEvento::Aprendido && ev[0].a == 74 && ev[0].param == 0, "aprender");
     EXIGIR(m.leerParam(0, 0) == 1.f, "valor %f", double(m.leerParam(0, 0)));
     const uint8_t cc2[] = {0xB3, 74, 0}; m.midi(cc2, 3); leer(); EXIGIR(m.leerParam(0, 0) == 0.f, "segundo giro");
-    m.asignarControl(74, -1); m.midi(cc, 3); leer(); EXIGIR(m.leerParam(0, 0) == 0.f, "soltar");
+    m.asignarControl(74, 0, -1); m.midi(cc, 3); leer(); EXIGIR(m.leerParam(0, 0) == 0.f, "soltar");
 }
 
 static void grabacion() {
@@ -150,11 +152,101 @@ static void hilos() {
     std::thread a([&] { std::vector<float> b(384); while (!fin) m.render(b.data(), 192); });
     std::thread c([&] { while (!fin) { const uint8_t d[] = {0x90, 60, 100, 60, 0, 0xB0, 1, 64}; m.midi(d, 8); std::this_thread::yield(); } });
     Patron p; for (int i = 0; i < 100; ++i) p.notas.push_back({float(i % 16), 1, 40 + i % 30, .8f});
-    for (int i = 0; i < 20000; ++i) { m.ponerPatron(i % 14, p); m.ponerParam(i % 14, i % kParams, float(i % 100) / 100); Evento e; while (m.leerEvento(e)) {} float o[256]; m.onda(o, 256); if (i % 64 == 0) std::this_thread::sleep_for(std::chrono::microseconds(200)); }
+    for (int i = 0; i < 20000; ++i) { if (i % 50 == 0) m.ponerTipo(i / 50 % 14, Tipo(i / 50 % 4)); m.ponerPatron(i % 14, p); m.ponerParam(i % 14, i % kParams, float(i % 100) / 100); Evento e; while (m.leerEvento(e)) {} float o[256]; m.onda(o, 256); if (i % 64 == 0) std::this_thread::sleep_for(std::chrono::microseconds(200)); }
     fin = true; a.join(); c.join();
 }
 
+static std::vector<float> estereo(Motor& m, double fs, double seg, int bloque = 192) {
+    const int n = int(fs * seg); std::vector<float> st(size_t(n) * 2);
+    for (int i = 0; i < n; i += bloque) m.render(&st[size_t(i) * 2], std::min(bloque, n - i));
+    return st;
+}
+
+static void pulso() {
+    std::puts("Pulso");
+    static const int notas[8] = {36, 38, 39, 37, 42, 46, 45, 56};
+    for (double fs : {44100.0, 48000.0, 96000.0}) for (int i = 0; i < 8; ++i) {
+        EXIGIR(golpeDe(notas[i]) == i, "nota %d da %d", notas[i], golpeDe(notas[i]));
+        Motor m; m.prepararSalida(fs); m.ponerTipo(0, Tipo::Pulso); m.notaOn(0, notas[i], 1);
+        auto x = sacar(m, fs, 4); const float p = pico(x), cola = pico(x, size_t(fs * 3));
+        if (fs == 48000) std::printf("  golpe %d: pico %.2f, dura %.0f ms\n", i, double(p), [&] { size_t u = 0; for (size_t j = 0; j < x.size(); ++j) if (std::fabs(x[j]) > p * 0.03f) u = j; return double(u) / 48; }());
+        EXIGIR(p > 0.12f && p < 0.95f, "golpe %d a %.0f Hz: pico %f", i, fs, double(p)); EXIGIR(cola < 0.002f, "golpe %d no termina: %f", i, double(cola));
+    }
+    // El plato cerrado calla al abierto.
+    Motor m; m.ponerTipo(0, Tipo::Pulso); m.ponerParam(0, int(Golpe::Abierto) * 4 + 2, 1); m.ponerParam(0, int(Golpe::Plato) * 4 + 2, 0);
+    m.notaOn(0, 46, 1); sacar(m, 48000, .2); const float antes = pico(sacar(m, 48000, .02)); m.notaOn(0, 42, 1); sacar(m, 48000, .15); const float despues = pico(sacar(m, 48000, .02));
+    EXIGIR(antes > 0.05f && despues < antes * 0.05f, "%f y %f", double(antes), double(despues));
+}
+
+static void prisma() {
+    std::puts("Prisma");
+    for (double fs : {44100.0, 48000.0}) for (int nota : {45, 69, 88}) {
+        Motor m; m.prepararSalida(fs); m.ponerTipo(0, Tipo::Prisma); m.ponerParam(0, int(Prisma::Mezcla), 0); m.ponerParam(0, int(Prisma::Desafinar), 0); m.ponerParam(0, int(Prisma::Corte), 1); m.ponerParam(0, int(Prisma::Envolvente), 0);
+        m.notaOn(0, nota, .8f); auto x = sacar(m, fs, 1.5); const double f0 = 440 * std::pow(2, (nota - 69) / 12.0); double mejor = 0, fm = 0;
+        for (double c = -30; c <= 30; c += .5) { const double e = energia(x, fs, f0 * std::pow(2, c / 1200), size_t(fs * .4), size_t(fs)); if (e > mejor) { mejor = e; fm = c; } }
+        EXIGIR(std::fabs(fm) <= 2, "nota %d: %.1f cents", nota, fm);
+    }
+    Motor m; m.ponerTipo(0, Tipo::Prisma); m.ponerParam(0, int(Prisma::Desafinar), 0); for (int n : {60, 64, 67, 71}) m.notaOn(0, n, .8f);
+    auto x = sacar(m, 48000, 1.5); for (int n : {60, 64, 67, 71}) EXIGIR(energia(x, 48000, 440 * std::pow(2, (n - 69) / 12.0), 20000, 48000) > 0.005, "falta la nota %d", n);
+    std::printf("  acorde de cuatro notas: pico %.2f\n", double(pico(x))); EXIGIR(pico(x) > 0.1f && pico(x) < 0.9f, "pico %f", double(pico(x)));
+    for (int n = 40; n < 90; ++n) m.notaOn(0, n, 1);
+    x = sacar(m, 48000, .5); EXIGIR(pico(x) <= 1, "voces robadas"); for (int n = 40; n < 90; ++n) m.notaOff(0, n); sacar(m, 48000, 3); EXIGIR(pico(sacar(m, 48000, .1)) < 1e-4f, "queda sonando");
+}
+
+static void mezcla() {
+    std::puts("mezcla y efectos");
+    auto lados = [](std::vector<std::pair<int, float>> ps, double desde, double seg) {
+        Motor m; limpio(m, 3); for (auto [p, v] : ps) m.ponerParam(0, p, v);
+        m.notaOn(0, 57, .8f); estereo(m, 48000, .3); m.notaOff(0, 57); if (desde > 0) estereo(m, 48000, desde); else m.notaOn(0, 57, .8f);
+        auto s = estereo(m, 48000, seg); float l = 0, r = 0; for (size_t i = 0; i < s.size(); i += 2) { l = std::max(l, std::fabs(s[i])); r = std::max(r, std::fabs(s[i + 1])); } return std::pair{l, r};
+    };
+    auto [cl, cr] = lados({}, 0, .3); EXIGIR(std::fabs(cl - cr) < 1e-5f && cl > 0.1f, "centro %f %f", double(cl), double(cr));
+    auto [il, ir] = lados({{int(Canal::Pan), 0}}, 0, .3); EXIGIR(il > 0.1f && ir < 1e-3f, "izquierda %f %f", double(il), double(ir));
+    auto [ml, mr] = lados({{int(Canal::Mudo), 1}}, 0, .3); EXIGIR(ml < 1e-3f && mr < 1e-3f, "mudo %f", double(ml));
+    auto [sl, sr] = lados({}, .1, 1); EXIGIR(sl < 1e-3f && sr < 1e-3f, "sin efectos queda %f", double(sl));
+    auto [el, er] = lados({{int(Canal::Eco), 1}}, .1, 1); EXIGIR(el > 0.03f && er > 0.03f, "eco %f %f", double(el), double(er));
+    auto [rl, rr] = lados({{int(Canal::Espacio), 1}}, .1, .5); EXIGIR(rl > 0.01f && rr > 0.01f, "espacio %f %f", double(rl), double(rr));
+    auto [gl, gr] = lados({{int(Canal::Graves), 1}}, 0, .3); (void)gr; EXIGIR(gl > cl * 1.2f, "graves %f de %f", double(gl), double(cl));
+    // Con todo al máximo los efectos no se descontrolan.
+    Motor m; for (int i = 0; i < 14; ++i) { m.ponerTipo(i, Tipo(1 + i % 3)); m.ponerParam(i, int(Canal::Eco), 1); m.ponerParam(i, int(Canal::Espacio), 1); }
+    for (int i = 0; i < int(Master::Total); ++i) m.ponerParam(kMaster, i, 1);
+    m.ponerParam(kMaster, 0, .1f); m.ponerParam(kMaster, int(Master::EcoApagado), 0); m.ponerParam(kMaster, int(Master::EspacioApagado), 0);
+    for (int i = 0; i < 14; ++i) m.notaOn(i, 36 + i, 1);
+    auto x = sacar(m, 48000, 10); EXIGIR(pico(x) <= 1.0001f, "pico %f", double(pico(x))); m.silencio(); sacar(m, 48000, 30); const float fin = pico(sacar(m, 48000, 1)); EXIGIR(fin < 0.05f, "no decae: %f", double(fin));
+}
+
+static void cancion() {
+    std::puts("canción");
+    auto inicios = [](const std::vector<float>& x) { std::vector<double> v; size_t callado = 100000; for (size_t i = 0; i < x.size(); ++i) { if (std::fabs(x[i]) > 0.004f) { if (callado > 600) v.push_back(double(i)); callado = 0; } else ++callado; } return v; };
+    // Un compás a 120 BPM dura 96000 muestras. Zona del compás 2 al 3, repetida.
+    Motor m; limpio(m, 1); Patron p; p.compases = 200; for (int c = 0; c < 200; ++c) p.notas.push_back({float(c * 16), .5f, 60, .8f}); p.notas.push_back({24, .5f, 60, .8f});
+    m.ponerPatron(0, p); m.ponerTempo(120); m.ponerCancion(true); m.ponerZona(16, 48, true); m.tocar(16);
+    auto v = inicios(sacar(m, 48000, 9, 441)); const double esperado[] = {0, 48000, 96000, 192000, 240000, 288000, 384000}; EXIGIR(v.size() == 7, "%zu notas", v.size());
+    for (size_t i = 0; i < std::min<size_t>(7, v.size()); ++i) EXIGIR(std::fabs(v[i] - v[0] - esperado[i]) <= 24, "nota %zu en %.0f", i, v[i] - v[0]);
+    // Sin repetir se detiene sola y avisa.
+    Evento e; while (m.leerEvento(e)) {} m.ponerZona(0, 32, false); m.tocar(0); auto w = inicios(sacar(m, 48000, 6)); EXIGIR(w.size() == 3, "%zu notas", w.size()); EXIGIR(!m.sonando(), "sigue sonando");
+    bool aviso = false; while (m.leerEvento(e)) aviso |= e.tipo == TipoEvento::FinCancion; EXIGIR(aviso, "sin aviso de fin");
+    // Partir en la mitad de una canción larga encuentra sus notas.
+    m.ponerZona(0, 0, false); m.tocar(16 * 150 - 4); EXIGIR(inicios(sacar(m, 48000, 3)).size() == 2, "desde el compás 150");
+    // En modo patrón, cada pista repite el suyo.
+    m.ponerCancion(false); p.compases = 1; p.notas = {{0, .5f, 60, .8f}}; m.ponerPatron(0, p); m.tocar(0); EXIGIR(inicios(sacar(m, 48000, 7.9)).size() == 4, "patrón repetido");
+}
+
+static void controlesPorPista() {
+    std::puts("controles por pista");
+    Motor m; m.ponerTipo(2, Tipo::Prisma); m.pistaMidi(0); m.aprender(2, int(Canal::Volumen)); const uint8_t a[] = {0xB0, 7, 127, 7, 0}; m.midi(a, 3); sacar(m, 48000, .01);
+    EXIGIR(m.leerParam(2, int(Canal::Volumen)) == 1.f, "volumen de la pista 3"); m.asignarControl(8, kMaster, int(Master::EcoMezcla)); const uint8_t b[] = {0xB0, 8, 0}; m.midi(b, 3); sacar(m, 48000, .01); EXIGIR(m.leerParam(kMaster, int(Master::EcoMezcla)) == 0.f, "máster");
+    Evento e; bool bien = false; while (m.leerEvento(e)) bien |= e.tipo == TipoEvento::Aprendido && e.param == 2 * kParams + int(Canal::Volumen); EXIGIR(bien, "aviso con pista");
+}
+
 static void rendimiento() {
+    {
+        // Una canción importada exigente: batería, bajo y ocho pistas de acordes.
+        Motor m; Patron a, b; for (int i = 0; i < 16; i += 4) for (int n : {48, 52, 55, 59}) a.notas.push_back({float(i), 3.9f, n, .8f}); for (int i = 0; i < 16; ++i) { b.notas.push_back({float(i), 1, 42, .8f}); if (i % 4 == 0) b.notas.push_back({float(i), 1, i % 8 ? 38 : 36, 1}); }
+        m.ponerTipo(0, Tipo::Pulso); m.ponerPatron(0, b); m.ponerPatron(1, a); for (int i = 2; i < 10; ++i) { m.ponerTipo(i, Tipo::Prisma); m.ponerPatron(i, a); m.ponerParam(i, int(Canal::Espacio), .5f); m.ponerParam(i, int(Canal::Eco), .4f); }
+        m.tocar(); const auto t = std::chrono::steady_clock::now(); sacar(m, 48000, 10);
+        std::printf("rendimiento: canción de 10 pistas usa %.1f %% de un núcleo\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count() * 10);
+    }
     Motor m; Patron p; for (int i = 0; i < 16; ++i) p.notas.push_back({float(i), 1.2f, 36 + i % 12, .9f});
     for (int i = 0; i < 14; ++i) m.ponerPatron(i, p);
     m.tocar(); const auto t = std::chrono::steady_clock::now(); sacar(m, 48000, 10);
@@ -162,7 +254,7 @@ static void rendimiento() {
 }
 
 int main() {
-    afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); grabacion(); hilos(); rendimiento();
+    afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); grabacion(); pulso(); prisma(); mezcla(); cancion(); controlesPorPista(); hilos(); rendimiento();
     std::printf(fallas ? "%d fallas\n" : "todo en orden\n", fallas);
     return fallas ? 1 : 0;
 }

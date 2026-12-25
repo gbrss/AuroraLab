@@ -9,18 +9,16 @@
 #include <array>
 #include <cmath>
 
-#include "auroralab/Engine.h"
+#include "Maquina.h"
 
 namespace auroralab {
 
-constexpr double kPi = 3.14159265358979323846;
-
-class VozAcida {
+class VozAcida final : public Maquina {
 public:
     static constexpr int kSobre = 2;      // sobremuestreo
     static constexpr int kControl = 16;   // muestras entre cálculos lentos
 
-    void preparar(double fs) {
+    void preparar(double fs) override {
         fs_ = fs;
         fs2_ = fs * kSobre;
         coefAtaque_ = 1.f - std::exp(-1.f / float(0.0025 * fs));
@@ -29,17 +27,17 @@ public:
         callar();
     }
 
-    void callar() {
+    void callar() override {
         nPila_ = 0; puerta_ = false; amp_ = 0; envF_ = 0; fase_ = 0; flexion_ = 0;
         s_.fill(0); dcX_ = dcY_ = 0; retardo_.fill(0); cuenta_ = 0;
     }
 
-    void param(Acida p, float v) { meta_[size_t(p)] = v; }
-    void flexion(float semitonos) { flexion_ = semitonos; }
+    void param(int p, float v) override { if (p < int(meta_.size())) meta_[size_t(p)] = v; }
+    void flexion(float semitonos) override { flexion_ = semitonos; }
 
     // Con otra nota sostenida, la nueva se liga: cambia de altura deslizando,
     // sin volver a disparar la envolvente.
-    void on(int altura, float fuerza) {
+    void on(int altura, float fuerza) override {
         const bool ligar = nPila_ > 0;
         quitar(altura);
         if (nPila_ == int(pila_.size())) { std::copy(pila_.begin() + 1, pila_.end(), pila_.begin()); --nPila_; }
@@ -54,17 +52,19 @@ public:
             envF_ = 1; puerta_ = true; faseV_ = 0;
         }
     }
-    void off(int altura) {
+    void off(int altura) override {
         const bool era = nPila_ > 0 && pila_[size_t(nPila_ - 1)] == altura;
         quitar(altura);
         if (nPila_ == 0) puerta_ = false;
         else if (era) destino_ = float(pila_[size_t(nPila_ - 1)]);
     }
-    void soltarTodo() { nPila_ = 0; puerta_ = false; }
+    void soltarTodo() override { nPila_ = 0; puerta_ = false; }
 
-    bool activa() const { return puerta_ || amp_ > 1e-5f; }
+    bool activa() const override { return puerta_ || amp_ > 1e-5f; }
 
-    float siguiente() {
+    void siguiente(float& l, float& r) override { l = r = muestra(); }
+
+    float muestra() {
         if (cuenta_-- <= 0) { lento(); cuenta_ = kControl - 1; }
         amp_ += ((puerta_ ? 1.f : 0.f) - amp_) * (puerta_ ? coefAtaque_ : coefSoltar_);
         float x = 0;
@@ -115,12 +115,6 @@ private:
         onda_ = std::clamp(int(meta_[size_t(Acida::Onda)] * 3.f + 0.5f), 0, 3);
     }
 
-    static float blep(double t, double dt) {
-        if (t < dt) { t /= dt; return float(t + t - t * t - 1.0); }
-        if (t > 1.0 - dt) { t = (t - 1.0) / dt; return float(t * t + t + t + 1.0); }
-        return 0;
-    }
-
     float oscilador() {
         float y;
         switch (onda_) {
@@ -164,7 +158,7 @@ private:
     }
 
     double fs_ = 48000, fs2_ = 96000, fase_ = 0, inc_ = 0;
-    std::array<float, size_t(kParams)> meta_{}, suave_{};
+    std::array<float, size_t(Acida::Total)> meta_{}, suave_{};
     std::array<int, 16> pila_{};
     int nPila_ = 0, cuenta_ = 0, onda_ = 0;
     bool puerta_ = false;
