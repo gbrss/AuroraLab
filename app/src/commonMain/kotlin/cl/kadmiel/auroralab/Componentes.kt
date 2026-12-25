@@ -217,7 +217,7 @@ fun Aurora(e: Estudio, tiempo: () -> Float, modifier: Modifier = Modifier) {
     }
 }
 
-val NOTAS = listOf("Do", "Do♯", "Re", "Mi♭", "Mi", "Fa", "Fa♯", "Sol", "La♭", "La", "Si♭", "Si")
+val NOTAS = listOf("Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si")
 fun nombreNota(n: Int) = NOTAS[n % 12] + (n / 12 - 1)
 fun esNegra(n: Int) = n % 12 in setOf(1, 3, 6, 8, 10)
 

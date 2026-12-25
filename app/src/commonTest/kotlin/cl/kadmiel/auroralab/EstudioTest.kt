@@ -77,6 +77,11 @@ class EstudioTest {
         m.cola += doubleArrayOf(1.0, 40.0, .9, 18.9, -1.0); m.cola += doubleArrayOf(2.0, 40.0, .0, 21.1, -1.0); e.latido()
         val n = e.patron.notas.single(); assertEquals(3f, n.inicio); assertEquals(2f, n.largo); assertEquals(40, n.altura)
     }
+    @Test fun alDesconectarNoQuedanTeclas() {
+        val m = MotorFalso(); val e = Estudio(m, SistemaFalso()); e.conexion(listOf("X"), false)
+        m.cola += doubleArrayOf(1.0, 60.0, .9, -1.0, -1.0); e.latido(); assertEquals(setOf(60), e.teclas)
+        e.conexion(emptyList(), true); assertTrue(e.teclas.isEmpty())
+    }
     @Test fun aprendeControl() {
         val m = MotorFalso(); val s = SistemaFalso(); val e = Estudio(m, s); e.modoAsignar(); e.esperar(P.CORTE)
         m.cola += doubleArrayOf(4.0, 74.0, .5, -1.0, 0.0); m.cola += doubleArrayOf(3.0, 74.0, .5, -1.0, 0.0); e.latido()

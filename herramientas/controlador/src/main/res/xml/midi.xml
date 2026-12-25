@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<devices>
+    <device manufacturer="Kadmiel" product="Controlador de prueba" tags="prueba"><output-port name="teclas" /></device>
+</devices>

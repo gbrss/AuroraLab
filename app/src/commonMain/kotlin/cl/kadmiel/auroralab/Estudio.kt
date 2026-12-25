@@ -203,6 +203,13 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     }
 
     // Controlador
+    fun conexion(nombres: List<String>, seFue: Boolean) {
+        controladores = nombres
+        if (seFue) callar()
+        decir(if (seFue) "Controlador desconectado" else "${nombres.last()} conectado")
+    }
+    /** Apaga todas las notas, por ejemplo si se desconecta el controlador con una tecla abajo. */
+    fun callar() { motor.silencio(); teclas = emptySet() }
     fun modoAsignar() { asignando = !asignando; esperando = null; motor.aprender(-1); if (asignando) { vista = Vista.ACIDA; editando = false } }
     fun esperar(p: P) { esperando = p; motor.aprender(p.ordinal) }
     fun soltar(cc: Int) { controles = controles - cc; motor.asignar(cc, -1); guardar() }

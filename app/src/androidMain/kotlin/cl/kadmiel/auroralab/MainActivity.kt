@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity(), Sistema {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         estudio = Estudio(Nativo, this)
-        midi = EntradaMidi(this) { estudio.controladores = it }
+        midi = EntradaMidi(this) { nombres, seFue -> estudio.conexion(nombres, seFue) }
         midi.iniciar()
         setContent {
             BackHandler(estudio.editando || estudio.vista != Vista.ACIDA) { if (estudio.vista != Vista.ACIDA) estudio.vista = Vista.ACIDA else estudio.editando = false }
@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity(), Sistema {
         super.onStop()
         estudio.parar()
         estudio.guardar()
-        Nativo.silencio()
+        estudio.callar()
         Nativo.cerrar()
     }
     override fun onDestroy() { midi.terminar(); super.onDestroy() }

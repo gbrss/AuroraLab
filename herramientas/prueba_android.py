@@ -6,7 +6,7 @@ import sys
 import time
 
 APP = "cl.kadmiel.auroralab.prueba"
-apk, salida = sys.argv[1], pathlib.Path(sys.argv[2])
+apk, midi, salida = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
 salida.mkdir(exist_ok=True)
 fallas = []
 
@@ -59,6 +59,15 @@ def buscar(patron, intentos=12):
     return False
 
 
+def hay(patron, intentos=6):
+    for _ in range(intentos):
+        sh("uiautomator dump /sdcard/v.xml")
+        if re.search(patron, sh("cat /sdcard/v.xml")):
+            return True
+        time.sleep(1)
+    return False
+
+
 def al_frente():
     return APP in sh("dumpsys activity activities | grep -E 'ResumedActivity'")
 
@@ -102,10 +111,11 @@ texto = sh(f"cat '{archivos[0]}'") if archivos else ""
 revisar("preset exportado", "auroralab-preset" in texto and "resonancia" in texto, str(archivos))
 foto("7-exportado")
 tocar(200, 380, 3)
-revisar("aparece al importar", buscar(r"Neblina.*\.aurora"))
+revisar("aparece al importar", buscar(r"^\s*Neblina\.aurora\s*$"))
 time.sleep(1)
 foto("8-importado")
 revisar("vuelve a la app", al_frente())
+revisar("preset importado", hay("Preset Neblina 2"))
 
 # Salir y volver, y muchos toques al azar.
 sh("input keyevent 3")
@@ -114,11 +124,21 @@ sh(f"am start -n {APP}/cl.kadmiel.auroralab.MainActivity")
 time.sleep(3)
 foto("9-de-vuelta")
 revisar("vuelve desde el inicio", al_frente())
-sesion = adb("shell", f"run-as {APP} ls files")
-print("sesión:", sesion)
+
+# Controlador MIDI virtual: entra por el mismo camino que uno USB.
+tocar(32, 213, 1)
+print(adb("install", "-r", midi))
+time.sleep(5)
+foto("10-controlador")
+revisar("reconoce el controlador", hay("Controlador de prueba"))
+revisar("lee sus perillas", hay("control: 74, valor 100"))
+revisar("lee sus teclas", hay("Suena Do4"))
+adb("uninstall", "cl.kadmiel.controlador")
+time.sleep(2)
+revisar("suelta las teclas al desconectar", hay("Toca una tecla"))
 print(sh(f"monkey -p {APP} --throttle 40 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 -s 7 1500")[-400:])
 time.sleep(2)
-foto("10-toques-al-azar")
+foto("11-toques-al-azar")
 log = adb("logcat", "-d")
 (salida / "logcat.txt").write_text(log)
 malos = [l for l in log.splitlines() if re.search(r"FATAL EXCEPTION|Fatal signal|ANR in " + re.escape(APP), l)]
