@@ -180,6 +180,10 @@ class MidiTest {
         val a = p.corrido(p.pistas[1]); assertEquals(listOf(0f, 16f, 60f), a.take(3)); assertEquals(80 / 127f, a[3], .001f); assertEquals(1f, p.pistas[1].valores[Ca.LADO])
         assertTrue(p.pistas[1].valores[Ca.VOLUMEN] < p.pistas[0].valores[Ca.VOLUMEN])
     }
+    @Test fun tresillosIgualesCompartenPatron() {
+        val c = ArrayList<Int>(); repeat(40 * 12) { c += v(if (it == 0) 0 else 57) + listOf(0x90, 60 + it % 12, 90) + v(103) + listOf(60 + it % 12, 0) }
+        val q = assertNotNull(Midi.leer(archivo(0, 480, c + fin), "x", ::id)).proyecto; assertEquals(40, q.compases); assertEquals(1, q.pistas[0].patrones.size); assertEquals(1, q.pistas[0].clips.size); assertEquals(480 * 4, q.corrido(q.pistas[0]).size)
+    }
     @Test fun pedalTempoYSilencioInicial() {
         // Formato 1: tempo en la pista 0; en la 1, dos compases vacíos y una nota sostenida por el pedal.
         val t = listOf(0, 0xFF, 0x51, 3, 0x07, 0xA1, 0x20) + v(96 * 4 * 12) + listOf(0xFF, 0x51, 3, 0x0F, 0x42, 0x40) + fin

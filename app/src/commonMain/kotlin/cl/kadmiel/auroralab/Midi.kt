@@ -121,7 +121,7 @@ object Midi {
         val convertidas = lista.map { p ->
             p.notas.map { n ->
                 val a = redondo(n.inicio * porTic) - saltar * 16; val z = redondo(n.fin * porTic) - saltar * 16
-                Nota(0, a, n.altura, max(.125f, z - a), n.fuerza / 127f)
+                Nota(0, a, n.altura, max(.125f, redondo((z - a).toDouble())), n.fuerza / 127f)
             }.sortedWith(compareBy({ it.inicio }, { it.altura })).also { l -> compases = max(compases, floor(l.last().inicio / 16).toInt() + 1) }
         }
         if (compases > 512) { avisos += "Es muy larga: entran los primeros 512 compases"; compases = 512 }
@@ -153,7 +153,7 @@ object Midi {
             val grupos = notas.groupBy { floor(it.inicio / (tam * 16)).toInt() }
             var cabe = true
             for (g in grupos.keys.sorted()) {
-                val l = grupos.getValue(g).map { it.copy(inicio = it.inicio - g * tam * 16) }
+                val l = grupos.getValue(g).map { it.copy(inicio = redondo((it.inicio - g * tam * 16).toDouble())) }
                 val largo = min(tam, compases - g * tam)
                 val k = claves.getOrPut(l) {
                     val n = claves.size

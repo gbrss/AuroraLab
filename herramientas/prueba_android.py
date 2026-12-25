@@ -6,7 +6,7 @@ import sys
 import time
 
 APP = "cl.kadmiel.auroralab.prueba"
-apk, midi, salida = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
+apk, midi, cancion, salida = sys.argv[1], sys.argv[2], sys.argv[3], pathlib.Path(sys.argv[4])
 salida.mkdir(exist_ok=True)
 fallas = []
 
@@ -77,6 +77,20 @@ def ir(x, y, patron, intentos=4):
     return False
 
 
+def elegir(archivo):
+    """Toca un archivo en el selector del sistema, probando varios gestos."""
+    aparece = hay(rf'text="{re.escape(archivo)}"', 12)
+    for gesto in ("tap {x} {y}", "swipe {x} {y} {x} {y} 120", "tap {x} {z}", "swipe {x} {z} {x} {z} 120"):
+        if al_frente():
+            break
+        m = re.search(rf'text="{re.escape(archivo)}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("uiautomator dump /sdcard/v.xml >/dev/null; cat /sdcard/v.xml"))
+        if m:
+            a, b, c, d = map(int, m.groups())
+            sh("input " + gesto.format(x=(a + c) // 2, y=(b + d) // 2, z=(b + d) // 2 - 70))
+        time.sleep(3)
+    return aparece
+
+
 def al_frente():
     return APP in sh("dumpsys activity activities | grep -E 'ResumedActivity'")
 
@@ -112,7 +126,7 @@ time.sleep(1.5)
 
 # Presets: exportar, encontrar el archivo y volver a importarlo.
 sh("rm -f /sdcard/Download/*.aurora")
-revisar("abre los presets", ir(32, 152, "Exportar el actual"))
+revisar("abre los presets", ir(400, 28, "Exportar el actual"))
 revisar("abre la ventana de guardar", ir(450, 380, "documentsui"))
 foto("6-exportar")
 revisar("el sistema ofrece guardar", buscar(r"(?i)^\s*(save|guardar)\s*$"))
@@ -123,17 +137,7 @@ revisar("preset exportado", "auroralab-preset" in texto and "resonancia" in text
 foto("7-exportado")
 hay("Importar archivo")
 ir(200, 380, "documentsui")
-NOMBRE = r"^\s*Neblina\.aurora\s*$"
-revisar("aparece al importar", buscar(NOMBRE))
-for gesto in ("tap {x} {y}", "swipe {x} {y} {x} {y} 120", "tap {x} {z}", "swipe {x} {z} {x} {z} 120"):
-    if al_frente():
-        break
-    m = re.search(r'text="Neblina\.aurora"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("uiautomator dump /sdcard/v.xml >/dev/null; cat /sdcard/v.xml"))
-    if m:
-        a, b, c, d = map(int, m.groups())
-        sh("input " + gesto.format(x=(a + c) // 2, y=(b + d) // 2, z=(b + d) // 2 - 70))
-        print("selector:", gesto)
-    time.sleep(3)
+revisar("aparece al importar", elegir("Neblina.aurora"))
 time.sleep(1)
 foto("8-importado")
 android = int(sh("getprop ro.build.version.sdk"))
@@ -162,10 +166,10 @@ time.sleep(4)
 sh(f"am start -W -n {APP}/cl.kadmiel.auroralab.MainActivity")
 time.sleep(4)
 pid = sh(f"pidof {APP}").strip()
-ir(32, 152, "Exportar el actual")
+ir(400, 28, "Exportar el actual")
 if importa:
     revisar("conserva los presets al cerrarse", hay("Preset Neblina 2"))
-ir(32, 213, "Asignar una perilla")
+ir(32, 384, "Asignar una perilla")
 hay("Suena", 15)
 foto("10-controlador")
 revisar("reconoce el controlador", hay("Controlador de prueba"))
@@ -174,9 +178,30 @@ revisar("lee sus teclas", hay("Suena Do4"))
 adb("uninstall", "cl.kadmiel.controlador")
 time.sleep(2)
 revisar("suelta las teclas al desconectar", hay("Toca una tecla"))
+
+# Importar una canción MIDI con el mismo selector.
+revisar("se ofrece para abrir archivos MIDI", APP in sh("cmd package query-activities --brief -a android.intent.action.VIEW -t audio/midi"))
+adb("push", cancion, "/sdcard/Download/prueba.mid")
+sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/prueba.mid")
+revisar("abre el menú de archivos", ir(32, 29, "Importar MIDI"))
+ir(180, 90, "documentsui")
+elegir("prueba.mid")
+time.sleep(1)
+if android == 30 and not al_frente():
+    print("omitido: importar MIDI en Android 11")
+    sh("input keyevent 4")
+else:
+    revisar("importa la canción", hay("24 compases, 0:55"))
+    foto("11-cancion")
+    tocar(-37, 38, 5)
+    foto("12-cancion-sonando")
+    tocar(32, 29, 3)
+    foto("13-uso")
+    tocar(-37, 38)
+
 print(sh(f"monkey -p {APP} --throttle 40 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 -s 7 1500")[-400:])
 time.sleep(2)
-foto("11-toques-al-azar")
+foto("14-toques-al-azar")
 log = adb("logcat", "-d")
 (salida / "logcat.txt").write_text(log)
 malos = [l for l in log.splitlines() if re.search(r"FATAL EXCEPTION|Fatal signal|ANR in " + re.escape(APP), l)]

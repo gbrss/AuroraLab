@@ -67,7 +67,7 @@ jobs:
           cores: 4
           disable-animations: true
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -skin 720x1600 -dpi-device 280 -no-snapshot -no-boot-anim -camera-back none
-          script: python3 herramientas/prueba_android.py apk/*.apk midi/*.apk fotos
+          script: python3 herramientas/prueba_android.py apk/*.apk midi/*.apk herramientas/prueba.mid fotos
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "fotos-android-${{ matrix.api }}", path: fotos }

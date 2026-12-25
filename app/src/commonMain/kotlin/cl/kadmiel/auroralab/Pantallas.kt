@@ -529,7 +529,7 @@ private fun Menu(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920)
             Box(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(10.dp)).background(C.tecla).semantics { contentDescription = "Marcar el tempo" }.pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); e.marcarTempo(d.uptimeMillis) } }, Alignment.Center) { Texto("Marca el tempo: ${e.p.tempo} BPM", 15.sp, peso = FontWeight.SemiBold) }
         }
         Cuadro("Audio", Modifier.weight(1f)) {
-            Segmentos(listOf("Automático", "AAudio", "OpenSL"), e.api) { e.elegirApi(it) }
+            Segmentos(listOf("Auto", "AAudio", "OpenSL"), e.api) { e.elegirApi(it) }
             val a = e.audio.split("|")
             if (a.size == 5) {
                 Dato("En uso", a[0]); Dato(if (a[2] == "1") "Latencia medida" else "Latencia estimada", "${a[1].toDoubleOrNull()?.roundToInt() ?: 0} ms"); Dato("Frecuencia", "${a[3]} Hz")
