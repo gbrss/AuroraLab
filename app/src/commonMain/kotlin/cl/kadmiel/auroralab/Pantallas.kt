@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -104,10 +106,17 @@ private fun Marco(e: Estudio, animar: Boolean) {
             }
             Transporte(e)
         }
-        if (aviso) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp).shadow(8.dp, RoundedCornerShape(22.dp)).background(C.claro, RoundedCornerShape(22.dp)).padding(20.dp, 9.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+        if (aviso) Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).shadow(8.dp, RoundedCornerShape(22.dp)).background(C.claro, RoundedCornerShape(22.dp)).padding(20.dp, 9.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
             Texto(e.mensaje, 15.sp, Color(0xFF1D1940), FontWeight.SemiBold)
         }
     }
+}
+
+/** Título y bajada en 44 unidades, sin depender del interlineado de la tipografía. */
+@Composable
+private fun Titulo(t: String, bajada: String, modifier: Modifier) = Box(modifier.height(44.dp)) {
+    Texto(t, 24.sp, C.claro, FontWeight.Bold, Ancho.ANCHA, modifier = Modifier.align(Alignment.TopStart).offset(y = (-7).dp))
+    Texto(bajada, 12.sp, C.lila, modifier = Modifier.align(Alignment.BottomStart).offset(y = 3.dp))
 }
 
 @Composable
@@ -123,17 +132,17 @@ private fun Riel(e: Estudio) = Column(Modifier.width(64.dp).fillMaxHeight().back
     Column(Modifier.fillMaxWidth().height(56.dp).clip(forma).background(if (e.vista == Vista.MENU) C.activo else Color.Transparent).tocable("Menú") { e.vista = Vista.MENU }, Arrangement.Center, Alignment.CenterHorizontally) {
         Logo(Modifier.size(28.dp)); Texto("Menú", 12.sp, C.claro, FontWeight.SemiBold)
     }
-    @Composable fun Ficha(t: String, v: Vista, fondo: List<Color>, luz: Color, nivel: Float) {
+    @Composable fun Ficha(t: String, v: Vista, fondo: List<Color>, luz: Color, nivel: () -> Float) {
         val on = e.vista == v
         Column(Modifier.fillMaxWidth().height(56.dp).clip(forma).background(Brush.verticalGradient(if (on) listOf(C.activo, Color(0xFF241F52)) else fondo)).then(if (on) Modifier.border(2.dp, C.calipso, forma) else Modifier).tocable(t) { e.vista = v }.padding(7.dp, 0.dp), Arrangement.Center) {
             Texto(t, 13.sp, if (on) C.claro else C.lila, FontWeight.SemiBold, Ancho.ANGOSTA)
             Spacer(Modifier.height(5.dp))
-            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x73000000))) { Box(Modifier.fillMaxHeight().fillMaxWidth(nivel.coerceIn(.04f, 1f)).background(luz)) }
+            Canvas(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x73000000))) { drawRect(luz, size = Size(size.width * nivel().coerceIn(.04f, 1f), size.height)) }
         }
     }
-    Ficha("Ácida", Vista.ACIDA, listOf(Color(0xFF123C46), Color(0xFF0A1424)), C.acida, e.nivel)
-    Ficha("Presets", Vista.PRESETS, listOf(Color(0xFF2A2466), Color(0xFF0F0C28)), C.indigo, 0f)
-    Ficha("MIDI", Vista.MIDI, listOf(Color(0xFF33206E), Color(0xFF100A2A)), C.fucsia, if (e.controladores.isEmpty()) 0f else 1f)
+    Ficha("Ácida", Vista.ACIDA, listOf(Color(0xFF123C46), Color(0xFF0A1424)), C.acida) { e.nivel }
+    Ficha("Presets", Vista.PRESETS, listOf(Color(0xFF2A2466), Color(0xFF0F0C28)), C.indigo) { 0f }
+    Ficha("MIDI", Vista.MIDI, listOf(Color(0xFF33206E), Color(0xFF100A2A)), C.fucsia) { if (e.controladores.isEmpty()) 0f else 1f }
 }
 
 @Composable
@@ -146,8 +155,8 @@ private fun Transporte(e: Estudio) = Column(Modifier.width(74.dp).fillMaxHeight(
         Box(Modifier.size(20.dp).background(if (e.grabando) Color.White else C.rojo, RoundedCornerShape(10.dp)))
     }
     Column(ancho.clip(RoundedCornerShape(10.dp)).background(C.fondo).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        val p = if (e.posicion < 0) 0.0 else e.posicion % e.patron.pasos
-        Texto("${(p / 16).toInt() + 1}.${(p / 4).toInt() % 4 + 1}", 20.sp, peso = FontWeight.SemiBold); Texto("Compás", 11.sp, C.apagado)
+        val compas by remember(e) { derivedStateOf { val p = if (e.posicion < 0) 0.0 else e.posicion % e.patron.pasos; "${(p / 16).toInt() + 1}.${(p / 4).toInt() % 4 + 1}" } }
+        Texto(compas, 20.sp, peso = FontWeight.SemiBold); Texto("Compás", 11.sp, C.apagado)
     }
     Spacer(Modifier.weight(1f))
     Column(ancho.clip(f).background(C.tecla), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -187,7 +196,7 @@ private fun Placa(colores: List<Color>, contenido: @Composable ColumnScope.() ->
 private fun Acida(e: Estudio, tiempo: () -> Float) = Placa(listOf(Color(0xFF123C46), Color(0xFF0A1424))) {
     if (e.editando) Editor(e) else {
         Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Column(Modifier.width(112.dp)) { Texto("Ácida", 24.sp, C.claro, FontWeight.Bold, Ancho.ANCHA); Texto("Bajo ácido", 12.sp, C.lila) }
+            Titulo("Ácida", "Bajo ácido", Modifier.width(112.dp))
             Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(C.fondo), verticalAlignment = Alignment.CenterVertically) {
                 Flecha("M15 5l-7 7 7 7", "Preset anterior") { e.presetVecino(-1) }
                 Box(Modifier.weight(1f).fillMaxHeight().pointerInput(Unit) {
@@ -262,7 +271,7 @@ private fun Presets(e: Estudio) = Placa(listOf(Color(0xFF2A2466), Color(0xFF0F0C
     var nombre by remember(e.nombrePreset) { mutableStateOf(if (Fabrica.presets.any { it.nombre == e.nombrePreset }) "" else e.nombrePreset) }
     val foco = LocalFocusManager.current
     Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Column(Modifier.width(124.dp)) { Texto("Presets", 24.sp, C.claro, FontWeight.Bold, Ancho.ANCHA); Texto("De Ácida", 12.sp, C.lila) }
+        Titulo("Presets", "De Ácida", Modifier.width(124.dp))
         Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(C.fondo).padding(horizontal = 14.dp), Alignment.CenterStart) {
             if (nombre.isEmpty()) Texto("Nombre para guardar este sonido", 15.sp, C.apagado)
             BasicTextField(nombre, { nombre = it.take(24) }, Modifier.fillMaxWidth().semantics { contentDescription = "Nombre del preset" }, singleLine = true, textStyle = TextStyle(C.claro, 17.sp, FontWeight.SemiBold, fontFamily = LocalLetras.current.normal), cursorBrush = SolidColor(C.calipso))
@@ -293,7 +302,7 @@ private fun Cuadro(titulo: String, modifier: Modifier, contenido: @Composable Co
 
 @Composable
 private fun Controlador(e: Estudio) = Placa(listOf(Color(0xFF33206E), Color(0xFF100A2A))) {
-    Column(Modifier.height(44.dp)) { Texto("Controlador", 24.sp, C.claro, FontWeight.Bold, Ancho.ANCHA); Texto("MIDI por USB", 12.sp, C.lila) }
+    Titulo("Controlador", "MIDI por USB", Modifier.fillMaxWidth())
     Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(10.dp)) {
         Cuadro("Conexión", Modifier.weight(1f)) {
             if (e.controladores.isEmpty()) Texto("Conecta tu controlador con un adaptador OTG. Aparecerá aquí solo.", 15.sp, C.lila, lineas = 4)
@@ -325,7 +334,7 @@ private fun Segmentos(op: List<String>, elegido: Int, modifier: Modifier = Modif
 @Composable
 private fun Menu(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920))) {
     Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Logo(Modifier.size(38.dp)); Column(Modifier.weight(1f)) { Texto("AuroraLab", 24.sp, C.claro, FontWeight.Bold, Ancho.ANCHA); Texto("Versión ${e.version}. Todo se guarda solo.", 12.sp, C.lila) }
+        Logo(Modifier.size(38.dp)); Titulo("AuroraLab", "Versión ${e.version}. Todo se guarda solo.", Modifier.weight(1f))
         Boton("Cerrar", Modifier.width(84.dp).fillMaxHeight(), true, C.acida, 15.sp) { e.vista = Vista.ACIDA }
     }
     Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(10.dp)) {

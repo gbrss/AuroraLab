@@ -207,7 +207,7 @@ fun Aurora(e: Estudio, tiempo: () -> Float, modifier: Modifier = Modifier) {
         val oye = e.nivel > .003f
         if (oye) e.motor.onda(onda)
         camino.reset()
-        val pasos = 130
+        val pasos = 300
         for (i in 0..pasos) {
             val f = i / pasos.toFloat()
             val y = h * .5f - if (oye) onda[(f * 899).toInt()] * h * .55f else sin(i * .19f + t * 2) * 7 * u * sin(f * PI.toFloat())

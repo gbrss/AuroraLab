@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,7 +39,10 @@ class MainActivity : ComponentActivity(), Sistema {
         estudio = Estudio(Nativo, this)
         midi = EntradaMidi(this) { estudio.controladores = it }
         midi.iniciar()
-        setContent { App(estudio) }
+        setContent {
+            BackHandler(estudio.editando || estudio.vista != Vista.ACIDA) { if (estudio.vista != Vista.ACIDA) estudio.vista = Vista.ACIDA else estudio.editando = false }
+            App(estudio)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
