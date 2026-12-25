@@ -43,7 +43,7 @@ def tocar(x, y, espera=0.7):
     time.sleep(espera)
 
 
-def buscar(patron, intentos=12):
+def buscar(patron, intentos=12, sube=0):
     """Toca un elemento de las pantallas del sistema por su texto."""
     for _ in range(intentos):
         sh("uiautomator dump /sdcard/v.xml")
@@ -52,7 +52,7 @@ def buscar(patron, intentos=12):
             t = " ".join(re.findall(r'(?:text|content-desc)="([^"]*)"', n))
             if re.search(patron, t):
                 a, b, c, d = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
-                sh(f"input tap {(a + c) // 2} {(b + d) // 2}")
+                sh(f"input tap {(a + c) // 2} {(b + d) // 2 - sube}")
                 time.sleep(2)
                 return True
         time.sleep(1)
@@ -114,10 +114,8 @@ foto("7-exportado")
 tocar(200, 380, 3)
 aparece = buscar(r"^\s*Neblina\.aurora\s*$")
 if aparece and not al_frente():
-    print("\n".join("nodo  " + n[:420] for n in re.findall(r"<node [^>]*Neblina[^>]*>", sh("cat /sdcard/v.xml"))))
-    print("foco ", sh("dumpsys window | grep -E 'mCurrentFocus|mCurrentRotation'"))
-    foto("12-selector")
-    buscar(r"^\s*Neblina\.aurora\s*$")
+    # En Android 11 hay que tocar la miniatura, no el nombre.
+    buscar(r"^\s*Neblina\.aurora\s*$", sube=70)
 revisar("aparece al importar", aparece)
 time.sleep(1)
 foto("8-importado")
@@ -133,14 +131,21 @@ foto("9-de-vuelta")
 revisar("vuelve desde el inicio", al_frente())
 
 # Controlador MIDI virtual: entra por el mismo camino que uno USB.
-tocar(32, 213, 1)
+# De paso se cierra la app a la fuerza, para ver que el trabajo se conserva.
+sh(f"am force-stop {APP}")
 print(adb("install", "-r", midi))
-hay("Suena", 20)
+time.sleep(4)
+sh(f"am start -W -n {APP}/cl.kadmiel.auroralab.MainActivity")
+time.sleep(4)
+pid = sh(f"pidof {APP}").strip()
+tocar(32, 152, 1)
+revisar("conserva los presets al cerrarse", hay("Preset Neblina 2"))
+tocar(32, 213, 1)
+hay("Suena", 15)
 foto("10-controlador")
 revisar("reconoce el controlador", hay("Controlador de prueba"))
 revisar("lee sus perillas", hay("control: 74, valor 100"))
 revisar("lee sus teclas", hay("Suena Do4"))
-print("\n".join("midi  " + l for l in adb("logcat", "-b", "all", "-d").splitlines() if re.search(r"AuroraMidi|AuroraLab |MidiService|MidiDevice|freez\w*.*kadmiel|kadmiel.*froz", l))[-3500:])
 adb("uninstall", "cl.kadmiel.controlador")
 time.sleep(2)
 revisar("suelta las teclas al desconectar", hay("Toca una tecla"))
