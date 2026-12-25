@@ -1,16 +1,18 @@
 <div align="center">
 
-<img src="docs/portada.png" alt="AuroraLab, estudio de música libre para Android" width="100%">
+<img src="docs/portada.png" alt="AuroraLab, estudio de música libre para Android, Windows y Linux" width="100%">
 
 # AuroraLab
 
-**Un estudio de música completo en el teléfono, con motor de audio propio y código abierto.**<br>
+**Un estudio de música completo para Android, Windows y Linux, con motor de audio propio y código abierto.**<br>
 Gratis, sin cuentas, sin anuncios y sin conexión.
 
-[![Descargar el APK](https://img.shields.io/badge/⬇_Descargar_el_APK-Android_8_o_superior-2dd4bf?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-android)
+[![Android](https://img.shields.io/badge/⬇_Android-8_o_superior-2dd4bf?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-android)
+[![Windows](https://img.shields.io/badge/⬇_Windows-10_u_11-818cf8?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-windows)
+[![Linux](https://img.shields.io/badge/⬇_Linux-Debian_y_Ubuntu-e85fd9?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-linux)
 [![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
-![Versión](https://img.shields.io/badge/versión-0.2.0_de_prueba-a855f7)
+![Versión](https://img.shields.io/badge/versión-0.3.0_de_prueba-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
 ![C++17](https://img.shields.io/badge/motor-C++17-00599c?logo=cplusplus&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/interfaz-Kotlin-7f52ff?logo=kotlin&logoColor=white)
@@ -23,7 +25,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 
 ---
 
-> **Versión de prueba.** Ya se puede hacer una canción completa. Lo que falta está en la [hoja de ruta](#-hoja-de-ruta).
+> **Versión de prueba.** Está completa, pero todavía necesita uso real en más teléfonos y computadores. Si algo falla, [cuéntalo aquí](https://github.com/gbrss/AuroraLab/issues).
 
 ## ✨ Características
 
@@ -33,15 +35,20 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 | 🎛️ **Ácida** | Bajo de filtro resonante: cuatro ondas, acento, vaivén, saturación y deslizamiento |
 | 🥁 **Pulso** | Caja de ritmos de ocho golpes sintetizados, con tono, golpe, caída y nivel |
 | 🔺 **Prisma** | Sintetizador de ocho voces en estéreo, con dos osciladores, filtro y envolvente |
+| 🌌 **Velo** | Pad armónico para acordes: dibujas con el dedo los 16 armónicos del sonido |
+| ✨ **Efectos** | Dos por máquina y dos en el máster: distorsión, compresor, coro, autofiltro, trémolo y pérdida |
+| 📈 **Automatización** | Cualquier perilla se mueve sola: grábala en vivo o dibuja su curva |
+| 📤 **Exportar** | Canción, zona o patrón a WAV en estéreo, y las notas a MIDI |
 | 🎚️ **Mezcla y máster** | Hasta 14 máquinas con ecualizador, eco a tempo, reverberación, lado, silencio y solo |
 | 🗂️ **Canción** | Línea de tiempo para poner, mover, alargar y repetir patrones, de hasta 999 compases |
 | 🎼 **Patrones** | 64 patrones de 1 a 8 compases, con notas de cualquier largo y fuerza propia |
 | ✏️ **Editor táctil** | Dibujar, elegir, copiar, pegar, imán, zoom y 80 pasos de deshacer |
 | ⏺️ **Grabación en vivo** | Compensa la latencia de la salida de audio y ajusta las notas a la rejilla |
-| 🎹 **Controlador USB** | Reconoce teclados MIDI al conectarlos y maneja cualquier perilla de la app |
+| 🎹 **Controlador USB** | Reconoce controladores MIDI al conectarlos y maneja cualquier perilla de la app |
 | 💾 **Archivos** | Canciones y presets de cada máquina para guardar, importar, exportar y compartir |
 | ⏱️ **Ritmo** | Tempo de 40 a 240 BPM, marcación por toques, metrónomo y shuffle |
-| ⚡ **Baja latencia** | Oboe, con AAudio u OpenSL ES a elección |
+| ⚡ **Baja latencia** | AAudio u OpenSL ES en Android, WASAPI en Windows, PulseAudio, ALSA o JACK en Linux |
+| 🌍 **Seis idiomas** | Español, inglés, francés, portugués, alemán y ruso |
 | 🔒 **Privado** | No pide permisos ni usa internet |
 
 ## 📸 Capturas
@@ -64,6 +71,18 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 
 <img src="docs/prisma.png" alt="Sintetizador con osciladores, filtro y envolvente" width="760">
 
+### Velo
+
+<img src="docs/velo.png" alt="Pad armónico con 16 barras para dibujar" width="760">
+
+### Efectos
+
+<img src="docs/efectos.png" alt="Dos efectos por máquina" width="760">
+
+### Automatización
+
+<img src="docs/automatizacion.png" alt="Curva del filtro bajo las notas" width="760">
+
 ### Mezcla
 
 <img src="docs/mezcla.png" alt="Un canal por máquina" width="760">
@@ -76,7 +95,10 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 
 ## 🚀 Guía de uso
 
-1. Descarga el APK desde [kadmiel.cl/AuroraLab](https://kadmiel.cl/AuroraLab) y ábrelo. Android pedirá permiso para instalar apps de ese origen.
+1. Descarga AuroraLab para tu sistema desde [kadmiel.cl/AuroraLab](https://kadmiel.cl/AuroraLab) y ábrelo.
+   - **Android** pedirá permiso para instalar apps de ese origen.
+   - **Windows** mostrará un aviso porque el instalador no está firmado: **Más información > Ejecutar de todas formas**. También hay un `.zip` que no se instala.
+   - **Linux**: `sudo apt install ./AuroraLab-Linux.deb`, o descomprime el `.tar.gz` y abre `bin/auroralab`.
 2. Pulsa **Reproducir**, mueve las perillas y elige otros presets con las flechas.
 3. Entra en **Editar** para cambiar las notas.
 
@@ -89,6 +111,23 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 | Arrastrar una nota, o su borde derecho | Moverla, o cambiar su largo |
 | Doble toque en una nota | Borrarla |
 | Arrastrar la columna de notas | Subir o bajar la vista |
+
+### ⌨️ Teclado del computador
+
+| Tecla | Acción |
+| --- | --- |
+| **Z** a **M**, y **Q** a **I** | Tocar dos octavas, con las teclas negras en la fila de arriba |
+| **Espacio** | Reproducir o detener |
+| **Ctrl + Z** | Deshacer |
+
+### 📈 Automatizar una perilla
+
+- **En vivo**: con **Patrón** sonando, pulsa grabar y mueve la perilla. Queda con una marca ámbar.
+- **A mano**: en **Editar**, toca **Fuerza**, elige la perilla y dibuja su curva bajo las notas.
+
+### 📤 Exportar
+
+Abre **Menú > Exportar o compartir**, elige WAV, MIDI o proyecto y qué parte quieres. El WAV se calcula más rápido que en vivo y sin cortes.
 
 ### 📥 Importar un MIDI
 
@@ -123,11 +162,12 @@ Un archivo `.aurora` es texto JSON. Cada parámetro va de 0 a 1 y los que falten
 - [x] Motor de audio, Ácida, patrones, controlador USB y presets
 - [x] Pulso, Prisma, mezcla, máster y canciones
 - [x] Importar canciones desde archivos MIDI
-- [ ] Exportar a WAV y a MIDI
-- [ ] Velo (acordes) y efectos por máquina
-- [ ] Automatización de perillas
-- [ ] Versiones para Windows y Linux
-- [ ] Inglés, francés, portugués, alemán y ruso
+- [x] Exportar a WAV y a MIDI
+- [x] Velo y efectos por máquina
+- [x] Automatización de perillas
+- [x] Versiones para Windows y Linux
+- [x] Inglés, francés, portugués, alemán y ruso
+- [ ] Ajustes según el uso real, y versión 1.0
 
 ## 🛠️ Desarrollo
 
@@ -139,7 +179,17 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-**La app**, con JDK 17 y el SDK de Android:
+**El programa para Windows o Linux**, con JDK 17:
+
+```bash
+cmake -S app/src/desktopMain/cpp -B build/motor -DCMAKE_BUILD_TYPE=Release
+cmake --build build/motor --config Release
+mkdir -p app/src/desktopMain/resources/nativo
+cp build/motor/libauroralab.so app/src/desktopMain/resources/nativo/    # auroralab.dll en Windows
+./gradlew :app:run
+```
+
+**La app de Android**, con JDK 17 y el SDK de Android:
 
 ```bash
 ./gradlew :app:assemblePrueba     # APK en app/build/outputs/apk/prueba
@@ -147,7 +197,7 @@ ctest --test-dir build --output-on-failure
 ./gradlew :app:capturas           # dibuja las pantallas en docs/
 ```
 
-En cada cambio, GitHub Actions prueba el motor en Linux y Windows, compila el APK y lo usa en Android 11, 14 y 15 emulados: exporta e importa presets, importa una canción MIDI y conecta un controlador virtual.
+En cada cambio, GitHub Actions prueba el motor en Linux y Windows, compila el APK y lo usa en Android 11, 14 y 15 emulados: cambia de idioma, pone efectos, exporta a WAV y MIDI, importa canciones y presets y conecta un controlador virtual. También instala el programa en Windows y Linux, lo hace sonar y exporta una canción.
 
 > `gradle/prueba.jks` es una clave **pública**, solo para que las versiones de prueba se actualicen entre sí. No firmes con ella nada que vayas a distribuir como definitivo.
 
@@ -156,13 +206,14 @@ En cada cambio, GitHub Actions prueba el motor en Linux y Windows, compila el AP
 ```text
 engine/                 Motor en C++17, sin dependencias
   include/auroralab/    API pública
-  src/                  Ácida, Pulso, Prisma, efectos, secuenciador y mezcla
+  src/                  Ácida, Pulso, Prisma, Velo, efectos, secuenciador y mezcla
   web/                  El mismo motor en WebAssembly, para tocar Ácida en el navegador
   tests/                Afinación, aliasing, ritmo, MIDI e hilos
 app/src/
   commonMain/           Estado e interfaz (Compose Multiplatform)
-  androidMain/          Oboe, MIDI USB, archivos y puente JNI
-  desktopMain/          Capturas de la interfaz
+  nativoMain/           Puente JNI con el motor, común a los tres sistemas
+  androidMain/          Oboe, MIDI USB y archivos
+  desktopMain/          Programa para Windows y Linux, con miniaudio
 herramientas/           Prueba en Android y controlador virtual
 ```
 
@@ -174,6 +225,6 @@ herramientas/           Prueba en Android y controlador virtual
 
 Copyright © 2026 [Kadmiel Software](https://kadmiel.cl). AuroraLab es software libre bajo la [GPL-3.0](LICENSE): puedes usarlo, estudiarlo, modificarlo y compartirlo, manteniendo la misma licencia.
 
-Usa [Oboe](https://github.com/google/oboe) y [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) (Apache 2.0) y la tipografía [Saira](https://github.com/Omnibus-Type/Saira) ([OFL](docs/LICENCIA-Saira.txt)).
+Usa [Oboe](https://github.com/google/oboe) y [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) (Apache 2.0), [miniaudio](https://github.com/mackron/miniaudio) (dominio público o MIT-0) y las tipografías [Saira](https://github.com/Omnibus-Type/Saira) ([OFL](docs/LICENCIA-Saira.txt)) y, en ruso, [Roboto Condensed](https://github.com/googlefonts/roboto-classic) ([OFL](docs/LICENCIA-Roboto.txt)).
 
 AuroraLab es un proyecto independiente. Todo su código, sonidos y gráficos son propios.

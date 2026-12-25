@@ -544,7 +544,7 @@ private fun Menu(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920)
                 if (a[4] != "-1") Dato("Cortes", a[4]); Dato("Uso del motor", "${(e.carga * 100).roundToInt()} %")
             } else Texto("Sin salida de audio", 15.sp, C.lila)
             Spacer(Modifier.weight(1f))
-            Texto("AuroraLab ${e.version}, GPL-3.0. kadmiel.cl/AuroraLab", 12.sp, C.lila, ancho = Ancho.ANGOSTA)
+            Texto("${e.version}, GPL-3.0, kadmiel.cl/AuroraLab", 12.sp, C.lila, ancho = Ancho.ANGOSTA)
             Row(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(9.dp))) { Idioma.lista.forEachIndexed { i, (c, n) -> Boton(c.uppercase(), Modifier.weight(1f).fillMaxHeight(), i == Idioma.actual, etiqueta = n, forma = RoundedCornerShape(0.dp)) { e.elegirIdioma(c) } } }
         }
     }

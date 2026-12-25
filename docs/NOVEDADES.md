@@ -1,10 +1,17 @@
-Tres máquinas, canciones completas e importación de MIDI.
+AuroraLab llega a Windows y Linux, y completa todo lo planeado.
 
-- **Importar MIDI**: un archivo .mid entra como canción, con cada instrumento en su máquina. También puedes abrirlo desde el explorador o un chat con AuroraLab.
-- **Pulso**, una caja de ritmos de ocho golpes, y **Prisma**, un sintetizador de ocho voces. Hasta 14 máquinas a la vez.
-- **Mezcla**: ecualizador, eco, espacio, lado, volumen, silencio y solo por máquina. **Máster** con eco a tempo, reverberación y volumen final.
-- **Canción**: línea de tiempo para poner, mover, alargar y repetir patrones.
-- **Guardar, abrir, exportar y compartir** canciones.
-- El controlador USB maneja cualquier perilla, también las de Mezcla y Máster.
+- **Windows y Linux**: el mismo programa y las mismas canciones que en Android. El teclado del computador sirve de piano.
+- **Exportar a WAV y a MIDI**: la canción, una zona o un patrón.
+- **Velo**, un pad armónico para acordes: dibujas sus 16 armónicos con el dedo.
+- **Efectos**: distorsión, compresor, coro, autofiltro, trémolo y pérdida. Dos por máquina y dos en el máster.
+- **Automatización**: graba el movimiento de una perilla o dibuja su curva en el editor.
+- **Seis idiomas**: español, inglés, francés, portugués, alemán y ruso. Usa el de tu equipo y se cambia en Menú.
 
-Se actualiza sobre la 0.1.0 y conserva tu trabajo. Para Android 8 o superior.
+| Sistema | Archivo |
+| --- | --- |
+| Android 8 o superior | `AuroraLab-Android.apk` |
+| Windows 10 u 11 | `AuroraLab-Windows.msi`, o el `.zip` sin instalar |
+| Debian, Ubuntu y derivados | `AuroraLab-Linux.deb` |
+| Otras distribuciones de Linux | `AuroraLab-Linux.tar.gz` |
+
+Windows mostrará un aviso porque el instalador no está firmado. En Android se actualiza sobre la versión anterior y conserva tu trabajo.

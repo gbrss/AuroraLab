@@ -57,10 +57,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cl.kadmiel.auroralab.recursos.Res
 import cl.kadmiel.auroralab.recursos.saira_ancha_bold
-import cl.kadmiel.auroralab.recursos.sofia_400
-import cl.kadmiel.auroralab.recursos.sofia_600
-import cl.kadmiel.auroralab.recursos.sofia_700
-import cl.kadmiel.auroralab.recursos.sofia_800
+import cl.kadmiel.auroralab.recursos.roboto_400
+import cl.kadmiel.auroralab.recursos.roboto_600
+import cl.kadmiel.auroralab.recursos.roboto_700
+import cl.kadmiel.auroralab.recursos.roboto_800
 import cl.kadmiel.auroralab.recursos.saira_angosta_medium
 import cl.kadmiel.auroralab.recursos.saira_angosta_semibold
 import cl.kadmiel.auroralab.recursos.saira_bold
@@ -90,11 +90,11 @@ fun ConLetras(contenido: @Composable () -> Unit) {
         FontFamily(FuenteRes(Res.font.saira_angosta_medium, FontWeight.Normal), FuenteRes(Res.font.saira_angosta_semibold, FontWeight.SemiBold)),
         FontFamily(FuenteRes(Res.font.saira_ancha_bold, FontWeight.Bold))
     )
-    // Saira no tiene letras cirílicas: el ruso va entero en Sofia Sans Condensed.
+    // Saira no tiene letras cirílicas: el ruso va entero en Roboto Condensed.
     val r = Letras(
-        FontFamily(FuenteRes(Res.font.sofia_400, FontWeight.Normal), FuenteRes(Res.font.sofia_600, FontWeight.SemiBold), FuenteRes(Res.font.sofia_700, FontWeight.Bold)),
-        FontFamily(FuenteRes(Res.font.sofia_400, FontWeight.Normal), FuenteRes(Res.font.sofia_600, FontWeight.SemiBold)),
-        FontFamily(FuenteRes(Res.font.sofia_800, FontWeight.Bold))
+        FontFamily(FuenteRes(Res.font.roboto_400, FontWeight.Normal), FuenteRes(Res.font.roboto_600, FontWeight.SemiBold), FuenteRes(Res.font.roboto_700, FontWeight.Bold)),
+        FontFamily(FuenteRes(Res.font.roboto_400, FontWeight.Normal), FuenteRes(Res.font.roboto_600, FontWeight.SemiBold)),
+        FontFamily(FuenteRes(Res.font.roboto_800, FontWeight.Bold))
     )
     CompositionLocalProvider(LocalLetras provides if (Idioma.codigo == "ru") r else l, content = contenido)
 }

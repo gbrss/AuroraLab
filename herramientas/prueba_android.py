@@ -91,6 +91,27 @@ def elegir(archivo):
     return aparece
 
 
+def riel(nombre):
+    """Abre una pantalla desde la columna de la izquierda, que se desliza."""
+    for dy in (0, -1, 1):
+        if dy:
+            sh(f"input swipe {int(33 * E)} {int((230 + 130 * -dy) * E)} {int(33 * E)} {int((230 + 130 * dy) * E)} 300")
+            time.sleep(1.2)
+        sh("uiautomator dump /sdcard/v.xml")
+        for a, b, c, d in re.findall(rf'content-desc="{nombre}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("cat /sdcard/v.xml")):
+            if int(c) < 72 * E and int(d) - int(b) > 24 * E:
+                sh(f"input tap {(int(a) + int(c)) // 2} {(int(b) + int(d)) // 2}")
+                time.sleep(1.5)
+                return True
+    return False
+
+
+def guardar_en_sistema():
+    ok = hay("documentsui", 25) and buscar(r"(?i)^\s*(save|guardar)\s*$")
+    time.sleep(3)
+    return ok
+
+
 def al_frente():
     return APP in sh("dumpsys activity activities | grep -E 'ResumedActivity'")
 
@@ -108,12 +129,18 @@ pistas = sh("dumpsys media.audio_flinger")
 pid = sh(f"pidof {APP}").strip()
 revisar("proceso vivo", bool(pid), pid)
 revisar("salida de audio abierta", bool(pid) and re.search(rf"\b{pid}\b", pistas) is not None or "AAudio" in sh("dumpsys media.aaudio"))
+revisar("parte en el idioma del teléfono", hay('"Rack"') and hay("Edit"))
+revisar("abre el menú", ir(32, 32, "Close"))
+for idioma, palabra in (("Deutsch", "Schließen"), ("Русский", "Закрыть"), ("Español", "Cerrar")):
+    revisar("idioma " + idioma, buscar(f"^\\s*{idioma}\\s*$") and hay(palabra))
+    foto("2-" + idioma[:2])
+foto("3-menu")
+sh("input keyevent 4")
+time.sleep(1.5)
 tocar(-37, 40, 2)
 foto("2-sonando")
-tocar(32, 32, 1.5)
-foto("3-menu")
 tocar(-37, 40)
-revisar("abre el menú", ir(32, 32, "Cerrar"))
+revisar("abre el menú en español", ir(32, 32, "Cerrar"))
 sh("input keyevent 4")
 time.sleep(1.5)
 revisar("Atrás vuelve sin cerrar", al_frente() and hay("Editar"))
@@ -124,8 +151,30 @@ foto("5-nota-nueva")
 sh("input keyevent 4")
 time.sleep(1.5)
 
+# Efectos: poner una distorsión a la primera máquina.
+revisar("abre los efectos", riel("Efectos") and hay("Dos por máquina"))
+revisar("ofrece los efectos", buscar("^\\s*Agregar efecto a Ácida") and hay("Compresor"))
+buscar("^\\s*Distorsión")
+revisar("pone el efecto", hay("Distorsión de Ácida"))
+foto("5-efectos")
+
+# Exportar a WAV y a MIDI, y mirar los archivos.
+sh("rm -f /sdcard/Download/*.wav /sdcard/Download/*.mid /sdcard/Download/*.aurora")
+for formato, firma, minimo in (("WAV", "RIFF", 5_000_000), ("MIDI", "MThd", 1_000)):
+    ir(32, 32, "Exportar o compartir")
+    buscar("Exportar o compartir")
+    hay("Audio para escuchar")
+    if formato == "MIDI":
+        tocar(420, 160, 1)
+    foto("5-exportar-" + formato)
+    buscar("Guardar archivo")
+    revisar("guarda " + formato, guardar_en_sistema())
+    f = sh(f"ls /sdcard/Download/*.{'wav' if formato == 'WAV' else 'mid'}").strip().splitlines()[0]
+    peso = int((re.findall(r"^\d+$", sh(f"stat -c %s '{f}'").strip()) or ["0"])[0])
+    revisar(formato + " correcto", firma in sh(f"head -c 4 '{f}'") and peso > minimo, f"{f} {peso}")
+riel("Ácida")
+
 # Presets: exportar, encontrar el archivo y volver a importarlo.
-sh("rm -f /sdcard/Download/*.aurora")
 revisar("abre los presets", ir(400, 28, "Exportar el actual"))
 revisar("abre la ventana de guardar", ir(450, 380, "documentsui"))
 foto("6-exportar")
@@ -169,7 +218,8 @@ pid = sh(f"pidof {APP}").strip()
 ir(400, 28, "Exportar el actual")
 if importa:
     revisar("conserva los presets al cerrarse", hay("Preset Neblina 2"))
-ir(32, 384, "Asignar una perilla")
+riel("MIDI")
+hay("Asignar una perilla")
 hay("Suena", 15)
 foto("10-controlador")
 revisar("reconoce el controlador", hay("Controlador de prueba"))
@@ -181,6 +231,7 @@ revisar("suelta las teclas al desconectar", hay("Toca una tecla"))
 
 # Importar una canción MIDI con el mismo selector.
 revisar("se ofrece para abrir archivos MIDI", APP in sh("cmd package query-activities --brief -a android.intent.action.VIEW -t audio/midi"))
+sh("rm -f /sdcard/Download/*.mid")
 adb("push", cancion, "/sdcard/Download/prueba.mid")
 sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/prueba.mid")
 revisar("abre el menú de archivos", ir(32, 29, "Importar MIDI"))
