@@ -14,12 +14,18 @@ internal object Red {
         try { check(c.responseCode == 200) { "respuesta ${c.responseCode}" }; return usar(c) } finally { c.disconnect() }
     }
 
-    /** Una red lenta puede fallar una vez: se intenta hasta tres. */
-    fun texto(url: String): String? {
-        repeat(3) { k ->
-            if (k > 0) Thread.sleep(1500L * k)
-            runCatching { abrir(url) { c -> c.inputStream.use { e -> val b = e.readNBytesDe(200_000); String(b, Charsets.UTF_8) } } }.getOrNull()?.let { return it }
+    /** Por qué no resultó la última consulta. */
+    @Volatile var causa = ""; private set
+
+    /** Pregunta en cada dirección hasta que una responda, y da una segunda vuelta por si la red falló un momento. */
+    fun texto(urls: List<String>): String? {
+        val causas = ArrayList<String>()
+        repeat(2) { k ->
+            if (k > 0) Thread.sleep(2500)
+            for (u in urls) runCatching { abrir(u) { c -> c.inputStream.use { e -> String(e.readNBytesDe(200_000), Charsets.UTF_8) } } }
+                .onFailure { causas += "${URL(u).host}: $it" }.getOrNull()?.let { causa = causas.joinToString("; "); return it }
         }
+        causa = causas.joinToString("; ")
         return null
     }
 

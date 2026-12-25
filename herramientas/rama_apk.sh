@@ -20,6 +20,8 @@ jq --rawfile sumas "$D/sumas" --slurpfile resumen "$R/docs/resumen.json" '
 ' "$D/v" > "$D/version.json"
 rm "$D/v" "$D/sumas"
 jq -e '[.archivos[] | .sha256, .bytes] | all' "$D/version.json" > /dev/null
+# La misma copia va junto a los archivos de la versión, por si la rama no responde.
+gh release upload "$V" "$D/version.json" --clobber
 cd "$D"
 git init -q -b apk
 git config user.name "github-actions[bot]"

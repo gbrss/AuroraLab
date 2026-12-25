@@ -14,7 +14,8 @@ class Publicada(val version: String, val url: String, val huella: String, val by
 
 /** Lee version.json, que se publica junto a cada versión. */
 object Actualizacion {
-    const val FUENTE = "https://raw.githubusercontent.com/gbrss/AuroraLab/apk/version.json"
+    /** El mismo archivo en dos lugares, por si uno no responde. */
+    val FUENTES = listOf("https://raw.githubusercontent.com/gbrss/AuroraLab/apk/version.json", "https://github.com/gbrss/AuroraLab/releases/latest/download/version.json")
     const val PAGINA = "https://kadmiel.cl/AuroraLab"
     /** Solo se aceptan archivos de las versiones publicadas en el repositorio. */
     private const val ORIGEN = "https://github.com/gbrss/AuroraLab/releases/download/"

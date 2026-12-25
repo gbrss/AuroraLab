@@ -90,7 +90,7 @@ class SistemaEscritorio : Sistema {
     private val instalador = Instalador(File(datos, "actualizar"))
     var salir: () -> Unit = {}
     override val paquete get() = instalador.paquete
-    override fun consultar(listo: (String?) -> Unit) { thread(isDaemon = true, name = "version") { val t = Red.texto(Actualizacion.FUENTE); EventQueue.invokeLater { listo(t) } } }
+    override fun consultar(listo: (String?) -> Unit) { thread(isDaemon = true, name = "version") { val t = Red.texto(Actualizacion.FUENTES); EventQueue.invokeLater { listo(t) } } }
     override fun actualizar(n: Publicada, sigue: (Float) -> Boolean, fin: (String) -> Unit) {
         if (n.url.isEmpty()) { fin(""); runCatching { Desktop.getDesktop().browse(URI(Actualizacion.PAGINA)) }; return }
         thread(name = "descarga") {
@@ -210,8 +210,11 @@ private fun pruebaActualizar(e: Estudio, sistema: SistemaEscritorio, carpeta: Fi
     thread(isDaemon = true) { Thread.sleep(300_000); ver("FALLA se pasó el tiempo"); Runtime.getRuntime().halt(3) }
     abrirVentana(e, sistema) { v ->
         thread(isDaemon = true) {
-            repeat(60) { if (e.consulta == Estudio.Consulta.NINGUNA || e.consulta == Estudio.Consulta.BUSCANDO) Thread.sleep(500) }
-            ver("${e.version} ${sistema.paquete}: ${e.consulta}, ${e.nueva?.version} ${e.nueva?.url}")
+            fun esperar() = repeat(120) { if (e.consulta == Estudio.Consulta.NINGUNA || e.consulta == Estudio.Consulta.BUSCANDO) Thread.sleep(500) }
+            esperar()
+            // Si la red de la máquina de pruebas no responde, se anota la causa y se vuelve a buscar.
+            for (k in 1..3) if (e.consulta == Estudio.Consulta.SIN_RESPUESTA) { ver("sin respuesta: ${Red.causa}"); Thread.sleep(15_000); EventQueue.invokeAndWait { e.buscarVersion() }; esperar() }
+            ver("${e.version} ${sistema.paquete}: ${e.consulta}, ${e.nueva?.version} ${e.nueva?.url} ${Red.causa}")
             EventQueue.invokeAndWait { e.vista = Vista.ACTUALIZAR }
             Thread.sleep(1500)
             runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "actualizar-${sistema.paquete}.png")) }

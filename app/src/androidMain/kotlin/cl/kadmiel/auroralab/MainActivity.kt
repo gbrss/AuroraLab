@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity(), Sistema {
     private val permitir = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (packageManager.canRequestPackageInstalls()) instalar() else estudio.decir("Falta tu permiso para instalar")
     }
-    override fun consultar(listo: (String?) -> Unit) { thread(name = "version") { val t = Red.texto(Actualizacion.FUENTE); runOnUiThread { listo(t) } } }
+    override fun consultar(listo: (String?) -> Unit) { thread(name = "version") { val t = Red.texto(Actualizacion.FUENTES); runOnUiThread { listo(t) } } }
     override fun actualizar(n: Publicada, sigue: (Float) -> Boolean, fin: (String) -> Unit) {
         if (n.url.isEmpty()) { fin(""); runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Actualizacion.PAGINA))) }; return }
         thread(name = "descarga") {
