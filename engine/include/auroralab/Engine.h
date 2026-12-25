@@ -20,7 +20,7 @@ constexpr int kMaster = kMaxPistas;  // como pista: eco, espacio y volumen final
 constexpr int kMaxCompases = 999;    // un patrón usa hasta 8; una canción entera, lo que haga falta
 constexpr int kPasosPorCompas = 16;
 
-enum class Tipo : int { Ninguna, Acida, Pulso, Prisma, Total };
+enum class Tipo : int { Ninguna, Acida, Pulso, Prisma, Velo, Total };
 
 // Cada pista tiene 64 parámetros: los primeros 48 son de su máquina y los
 // siguientes, de su canal en la mezcla. Todos van de 0 a 1.
@@ -47,12 +47,18 @@ enum class Prisma : int {
     Total
 };
 
-enum class Canal : int { Volumen = kCanal, Pan, Graves, Medios, Agudos, Eco, Espacio, Mudo, Total };
+// Velo: los primeros dieciséis son la fuerza de cada armónico.
+enum class Velo : int { Armonico1 = 0, Ataque = 16, Soltar, Vaiven, Anchura, Brillo, Aire, Volumen, Total };
+
+enum class Canal : int { Volumen = kCanal, Pan, Graves, Medios, Agudos, Eco, Espacio, Mudo, Efecto1, Efecto2 = Efecto1 + 4, Total = kParams };
+
+// Cada espacio de efecto usa cuatro parámetros: tipo (en décimos), dos perillas y encendido.
+enum class Efecto : int { Ninguno, Compresor, Distorsion, Bits, Autofiltro, Coro, Tremolo, Total };
 
 enum class Master : int {
     EcoTiempo, EcoRepeticion, EcoApagado, EcoMezcla,
     EspacioTamano, EspacioDistancia, EspacioApagado, EspacioMezcla,
-    Volumen, Total
+    Volumen, Efecto1, Efecto2 = Efecto1 + 4, Total = Efecto2 + 4
 };
 
 float valorInicial(Tipo tipo, int param);
@@ -65,9 +71,17 @@ struct Nota {
     float fuerza = 0.8f;
 };
 
+// Automatización: desde ese paso, el parámetro toma ese valor.
+struct Punto {
+    float inicio = 0;
+    int32_t param = 0;
+    float valor = 0;
+};
+
 struct Patron {
     int compases = 1;
     std::vector<Nota> notas;
+    std::vector<Punto> puntos;
 };
 
 enum class TipoEvento : int32_t { NotaOn = 1, NotaOff = 2, Control = 3, Aprendido = 4, FinToma = 5, FinCancion = 6 };
@@ -122,6 +136,7 @@ public:
     void ponerTipo(int pista, Tipo tipo);    // deja los valores iniciales de esa máquina
     void ponerParam(int pista, int param, float valor);  // pista kMaster: salida final
     float leerParam(int pista, int param) const;
+    float leerVivo(int pista, int param) const;  // con la automatización aplicada
     void ponerPatron(int pista, const Patron& p);
     void ponerTempo(float bpm);
     void ponerShuffle(float cantidad, bool semicorcheas);
@@ -167,6 +182,7 @@ private:
     float desfase(double paso) const noexcept;
     void fijar(int pista, int param, float v) noexcept;
     void cortarNotas() noexcept;
+    void perseguir(Pista& p) noexcept;
     void vaciarBasura();
 
     double fs_ = 48000;
