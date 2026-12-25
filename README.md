@@ -178,6 +178,7 @@ Un archivo `.aurora` es texto JSON. Cada parámetro va de 0 a 1 y los que falten
 - [x] Versiones para Windows y Linux
 - [x] Inglés, francés, portugués, alemán y ruso
 - [ ] Ajustes según el uso real, y versión 1.0
+- [ ] [Comunidad](docs/COMUNIDAD.md): compartir sonidos, skins y canciones, remixes y colaboraciones
 
 ## 🛠️ Desarrollo
 
