@@ -46,13 +46,14 @@ fun main(args: Array<String>) {
     val dir = File(args.firstOrNull() ?: ".").apply { mkdirs() }
     fun foto(nombre: String, ancho: Int = 1830, alto: Int = 824, preparar: Estudio.() -> Unit) {
         val e = Estudio(MotorMudo, SistemaMudo).apply(preparar)
-        ImageComposeScene(ancho, alto, Density(2f)) { App(e, animar = false) }.use { s ->
+        ImageComposeScene(ancho, alto, Density(2f)) { App(e, animar = false) }.let { s ->
             // Las tipografías se cargan en segundo plano: se dibuja hasta que estén.
             var t = 0L
             repeat(40) { s.render(t); t += 16_000_000; Thread.sleep(25) }
             e.latido()
             s.render(t)
             File(dir, "$nombre.png").writeBytes(s.render(t + 16_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            s.close()
         }
         println("$nombre listo")
     }

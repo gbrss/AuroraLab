@@ -15,21 +15,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
       - name: Pruebas y capturas
         run: |
-          set -o pipefail
-          ./gradlew :app:desktopTest :app:capturas --stacktrace 2>&1 | tee salida.txt
+          ./gradlew :app:desktopTest :app:capturas --stacktrace
       - name: Compilar APK
         run: |
-          set -o pipefail
-          ./gradlew :app:assemblePrueba 2>&1 | tee -a salida.txt
-      - name: Mostrar errores
-        if: failure()
-        run: |
-          grep -E "^e: |error:|FAILED|What went wrong|Caused by|^> |AssertionError" -A2 salida.txt | grep -v "^--" | head -60 | cut -c1-400 | while IFS= read -r l; do echo "::error::$l"; done
+          ./gradlew :app:assemblePrueba
       - name: Guardar capturas
         if: github.event_name == 'push'
         run: |

@@ -258,7 +258,7 @@ fun Teclado(e: Estudio, modifier: Modifier = Modifier) {
             drawRoundRect(if (on) Brush.verticalGradient(listOf(C.acida, C.calipso)) else Brush.verticalGradient(0f to Color(0xFF9B94D2), .72f to Color(0xFFDAD6F6), 1f to Color(0xFFB7B1E6)), Offset(i * k + u, 4 * u), Size(k - 2 * u, size.height - 4 * u), r)
             if (i % 7 == 0) {
                 val m = medidor.measure(nombreNota(n), TextStyle(Color(0xFF2A2550), 11.sp, FontWeight.Bold, fontFamily = l.normal))
-                drawText(m, Offset(i * k + (k - m.size.width) / 2, size.height - m.size.height - 5 * u))
+                drawText(m, topLeft = Offset(i * k + (k - m.size.width) / 2, size.height - m.size.height - 5 * u))
             }
         }
         for (i in 0 until 14) {
