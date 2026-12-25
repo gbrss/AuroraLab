@@ -8,7 +8,7 @@ namespace auroralab {
 
 class CajaPulso final : public Maquina {
 public:
-    void preparar(double fs) override { fs_ = fs; dt_ = float(1.0 / fs); callar(); }
+    void preparar(double fs) override { fs_ = fs; dt_ = float(1.0 / fs); ruido_ = escalaRuido(fs); callar(); }
     void callar() override { for (auto& g : g_) g = {}; }
     void param(int p, float v) override { if (p < int(v_.size())) v_[size_t(p)] = v; }
     void flexion(float) override {}
@@ -108,7 +108,7 @@ private:
     }
 
     float golpe(Golpe i, Voz& g) {
-        const float ru = azar_();
+        const float ru = azar_() * ruido_;
         float y = 0;
         switch (i) {
             case Golpe::Bombo: {
@@ -156,7 +156,7 @@ private:
     }
 
     double fs_ = 48000;
-    float dt_ = 1.f / 48000;
+    float dt_ = 1.f / 48000, ruido_ = 1;
     std::array<Voz, 8> g_{};
     std::array<float, 32> v_{};
     Azar azar_;

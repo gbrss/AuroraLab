@@ -88,7 +88,7 @@ private:
         if (faltan_ > 0) { acercarTablas(faltan_ > 1 ? 0.07f : 1.f); --faltan_; }
         const auto c2 = [&](Velo x, double a, double b) { return coeficiente(a + double(q_[x] * q_[x]) * b, fs_); };
         ataque_ = c2(Velo::Ataque, 0.004, 1.4); soltar_ = c2(Velo::Soltar, 0.03, 2.2);
-        ancho_ = q_[Velo::Anchura]; aire_ = q_[Velo::Aire] * q_[Velo::Aire] * 1.6f;
+        ancho_ = q_[Velo::Anchura]; aire_ = q_[Velo::Aire] * q_[Velo::Aire] * 1.6f * escalaRuido(fs_);
         tapa_ = 1.f - float(std::exp(-2 * kPi * std::min(fs_ * 0.45, 900.0 * std::pow(2.0, double(q_[Velo::Brillo]) * 4.6)) / fs_));
         gan_.meta = q_[Velo::Volumen] * q_[Velo::Volumen] * 0.335f;
         lfo_ += dt * (0.18f + 0.5f * q_[Velo::Vaiven]); if (lfo_ >= 64) lfo_ -= 64;

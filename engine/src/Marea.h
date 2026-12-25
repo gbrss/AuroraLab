@@ -55,7 +55,7 @@ private:
         for (size_t i = 0; i < 7; ++i) { const float g = (i == 3 ? centro : lados) * k, p = lado[i] * an; gl_[i] = g * (1 - p); gr_[i] = g * (1 + p); }
         const auto c2 = [&](Marea x, double a, double b) { return coeficiente(a + double(q_[x] * q_[x]) * b, fs_); };
         ataque_ = c2(Marea::Ataque, 0.001, 1.4); caida_ = c2(Marea::Caida, 0.015, 1.6); soltar_ = c2(Marea::Soltar, 0.008, 1.8); sosten_ = q_[Marea::Sosten];
-        sub_ = q_[Marea::Sub] * q_[Marea::Sub] * 0.7f; ruido_ = q_[Marea::Ruido] * q_[Marea::Ruido] * 0.7f;
+        sub_ = q_[Marea::Sub] * q_[Marea::Sub] * 0.7f; ruido_ = q_[Marea::Ruido] * q_[Marea::Ruido] * 0.7f * escalaRuido(fs_);
         const float v = q_[Marea::Volumen], ri = q_[Marea::VaivenRitmo]; gan_.meta = v * v * 0.52f;
         lfo_ += dt * (0.08f + ri * ri * 9.f); if (lfo_ >= 1) lfo_ -= 1;
         vaiven_ = seno_(lfo_) * q_[Marea::VaivenFondo] * 2.4f;

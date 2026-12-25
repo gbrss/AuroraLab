@@ -78,7 +78,7 @@ private:
         lfo_ += 6.8f * dt; if (lfo_ >= 1) lfo_ -= 1;
         tono_ = std::pow(2.f, (flexion_ + vib * vib * 0.55f * seno_(lfo_)) / 12.f);
         percNivel_ = q_[Giro::Percusion] * q_[Giro::Percusion] * 1.6f; percBaja_ = coeficiente(0.04 + double(q_[Giro::PercusionCaida]) * 0.7, fs_);
-        clicNivel_ = q_[Giro::Clic] * q_[Giro::Clic] * 1.1f; clicBaja_ = coeficiente(0.0025, fs_);
+        clicNivel_ = q_[Giro::Clic] * q_[Giro::Clic] * 1.1f * escalaRuido(fs_); clicBaja_ = coeficiente(0.0025, fs_);
         const float s = q_[Giro::Saturacion], v = q_[Giro::Volumen];
         empuje_ = 0.6f + s * s * 6.f; empujeC_ = std::pow(empuje_, 0.72f); gan_.meta = v * v * 0.8f;
         // La bocina cambia de velocidad rápido y el tambor, más pesado, tarda.

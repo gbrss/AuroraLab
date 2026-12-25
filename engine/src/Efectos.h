@@ -3,6 +3,7 @@
 #pragma once
 
 #include "Maquina.h"
+#include "Red.h"
 
 namespace auroralab {
 
@@ -100,51 +101,44 @@ private:
     float largo_ = 0, meta_ = 0, lpL_ = 0, lpR_ = 0, re_ = 0.4f, ap_ = 0.4f, me_ = 0.7f;
 };
 
-// Red de ocho retardos realimentados con matriz de Householder.
+// La sala grande que comparten todas las máquinas.
 class Espacio {
 public:
     void preparar(double fs) {
-        fs_ = fs;
-        static constexpr double ms[8] = {29.7, 37.1, 41.1, 43.7, 53.3, 61.9, 71.3, 79.1};
-        for (size_t i = 0; i < 8; ++i) { d_[i].assign(size_t(ms[i] * fs / 1000), 0); p_[i] = 0; lp_[i] = 0; }
-        for (size_t i = 0; i < 4; ++i) { static constexpr double a[4] = {4.7, 7.9, 11.3, 5.9}; dif_[i].assign(size_t(a[i] * fs / 1000), 0); q_[i] = 0; }
-        pre_.assign(size_t(fs * 0.13) + 2, 0); wp_ = 0; quieto_ = 1 << 30;
-        poner(tam_, dis_, apa_);
+        fs_ = fs; memoria_.assign(Red::pide(fs, 1), 0.f); red_.preparar(fs, 1, memoria_.data());
+        pre_.assign(size_t(fs * 0.13) + 4, 0); wp_ = 0; quieto_ = 1 << 30; antes_ = -1; bajo_ = 1.f - float(std::exp(-2 * kPi * 70 / fs)); gl_ = gr_ = 0; me_ = mezcla;
+        poner(tam_, dis_, apa_); red_.saltar(); antes_ = metaAntes_;
     }
     void poner(float tam, float dis, float apa) {
         tam_ = tam; dis_ = dis; apa_ = apa;
-        const double rt = 0.35 + double(tam * tam) * 7.5;
-        for (size_t i = 0; i < 8; ++i) if (!d_[i].empty()) g_[i] = float(std::pow(10.0, -3.0 * double(d_[i].size()) / fs_ / rt));
-        c_ = 0.92f - apa * 0.8f;
-        antes_ = size_t(double(dis) * 0.12 * fs_);
-        limite_ = int(fs_ * (rt + 0.3));
+        const float rt = 0.35f + tam * tam * 7.5f;
+        red_.poner(1, rt, 0.95f - apa * 0.85f);
+        metaAntes_ = float(double(dis) * 0.12 * fs_); limite_ = int(fs_ * (double(rt) + 0.3));
     }
     float mezcla = 0.7f;
     void paso(float xl, float xr, float& l, float& r) {
         if (std::fabs(xl) + std::fabs(xr) > 1e-5f) quieto_ = 0; else if (quieto_ > limite_) return; else ++quieto_;
-        pre_[wp_] = (xl + xr) * 0.5f;
-        size_t k = wp_ + pre_.size() - antes_; if (k >= pre_.size()) k -= pre_.size();
-        float x = pre_[k]; if (++wp_ == pre_.size()) wp_ = 0;
-        for (size_t i = 0; i < 4; ++i) { float& z = dif_[i][q_[i]]; const float y = z - x * 0.6f; z = x + y * 0.6f; x = y; if (++q_[i] == dif_[i].size()) q_[i] = 0; }
-        std::array<float, 8> o;
-        float suma = 0;
-        for (size_t i = 0; i < 8; ++i) { lp_[i] += (d_[i][p_[i]] - lp_[i]) * c_ + 1e-20f; o[i] = lp_[i] * g_[i]; suma += o[i]; }
-        suma *= 0.25f;
-        for (size_t i = 0; i < 8; ++i) { d_[i][p_[i]] = x * 0.5f + o[i] - suma; if (++p_[i] == d_[i].size()) p_[i] = 0; }
-        l += (o[0] - o[2] + o[4] - o[6]) * mezcla * 0.8f; r += (o[1] - o[3] + o[5] - o[7]) * mezcla * 0.8f;
+        me_ += (mezcla - me_) * 0.001f; antes_ += (metaAntes_ - antes_) * 0.0005f;
+        // Los graves profundos se quedan afuera: en una sala solo ensucian.
+        gl_ += (xl - gl_) * bajo_; gr_ += (xr - gr_) * bajo_; xl -= gl_; xr -= gr_;
+        pre_[wp_] = {xl, xr};
+        const size_t n = pre_.size(), k = size_t(antes_); const float f = antes_ - float(k);
+        const auto &p = pre_[(wp_ + n - k) % n], &q = pre_[(wp_ + n - k - 1) % n]; if (++wp_ == n) wp_ = 0;
+        // Un poco de cada lado pasa al otro.
+        const float a = p.l + (q.l - p.l) * f, b = p.r + (q.r - p.r) * f;
+        float u, v; red_.paso(a * 0.85f + b * 0.35f, b * 0.85f + a * 0.35f, u, v);
+        l += u * me_; r += v * me_;
     }
 
 private:
+    struct Par { float l = 0, r = 0; Par() = default; Par(float a, float b) : l(a), r(b) {} Par(int) {} };
     double fs_ = 48000;
-    std::array<std::vector<float>, 8> d_;
-    std::array<std::vector<float>, 4> dif_;
-    std::vector<float> pre_;
-    std::array<size_t, 8> p_{};
-    std::array<size_t, 4> q_{};
-    std::array<float, 8> lp_{}, g_{};
-    size_t wp_ = 0, antes_ = 0;
+    std::vector<float> memoria_;
+    std::vector<Par> pre_;
+    Red red_;
+    size_t wp_ = 0;
     int quieto_ = 1 << 30, limite_ = 0;
-    float c_ = 0.6f, tam_ = 0.45f, dis_ = 0.15f, apa_ = 0.4f;
+    float tam_ = 0.45f, dis_ = 0.15f, apa_ = 0.4f, antes_ = 0, metaAntes_ = 0, me_ = 0.7f, bajo_ = 0.01f, gl_ = 0, gr_ = 0;
 };
 
 }  // namespace auroralab

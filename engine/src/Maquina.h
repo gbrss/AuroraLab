@@ -102,6 +102,9 @@ struct Azar {
     uint32_t x = 0x9E3779B9u;
     float operator()() { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return float(int32_t(x)) * 4.6566e-10f; }
 };
+// Más muestras por segundo reparten el ruido en más frecuencias: esto lo compensa, para que
+// suene igual a cualquier frecuencia de muestreo.
+inline float escalaRuido(double fs) { return float(std::sqrt(fs / 48000)); }
 
 // Filtro de estado variable con topología conservada.
 struct Svf {
