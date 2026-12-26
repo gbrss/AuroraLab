@@ -243,7 +243,8 @@ private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
                 runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "cinta.png")) }
                 EventQueue.invokeAndWait { e.agregar(Tipo.VERBO); e.ponerLetra("Qué lindo es cantar") }
                 ver("separa la letra en sílabas", e.silabas(e.letra).size == 6, e.silabas(e.letra)); val voz = tocar(60); ver("canta la letra", voz > .02f, voz)
-                EventQueue.invokeAndWait { sistema.abrir(listOf(la)) }
+                // Desde "Tus grabaciones" va a Verbo; desde fuera iría a una máquina nueva.
+                EventQueue.invokeAndWait { e.vista = Vista.GRABACIONES; sistema.abrir(listOf(la)) }
                 ver("canta con una grabación", esperar { e.muestras.cargando.isEmpty() && !e.muestras.pensando && e.pista.tipo == Tipo.VERBO && e.pista.grabaciones?.zonas?.size == 1 && e.pista.valores[Vb.FUENTE] == .5f }, "${e.mensaje} ${e.pista.grabaciones?.zonas}"); val suya = tocar(60); ver("suena la voz grabada", suya > .02f, suya); Thread.sleep(300)
                 runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "verbo.png")) }
                 File("herramientas/prueba.mid").takeIf { it.isFile }?.let { mid ->
