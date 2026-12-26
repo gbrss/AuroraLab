@@ -1,0 +1,64 @@
+{
+  "version": "0.7.0",
+  "fecha": "2026-12-26",
+  "notas": "Llegó **Trama**: un sintetizador modular para armar tus propios instrumentos con cables.\n\n- **26 módulos**: osciladores, cuerda, ruido, filtros, envolventes, vaivenes, reloj, secuencia, escalas, eco y más.\n- **Doce lugares** por máquina, y los cables se tiran con el dedo.\n- **15 montajes listos** para tocar, desarmar y aprender: un bajo, colchones, campanas, un arpegio, una tormenta.\n- **Secuencias que siguen la tecla**: toca una nota y el montaje sigue solo, al tempo de tu canción.\n- **Todo se puede automatizar**, y manejar con un controlador USB.\n- **Mover un cable mientras suena** no corta la nota.\n- **Se guarda con la canción** y con tus presets, para compartir tus montajes.\n\nCon Trama, AuroraLab llega a doce máquinas propias.\n\n| Sistema | Archivo |\n| --- | --- |\n| Android 9 o superior | `AuroraLab-Android.apk` |\n| Windows 10 u 11 | `AuroraLab-Windows.msi`, o el `.zip` sin instalar |\n| Debian, Ubuntu y derivados | `AuroraLab-Linux.deb` |\n| Otras distribuciones de Linux | `AuroraLab-Linux.tar.gz` |\n\nWindows mostrará un aviso porque el instalador no está firmado.\n",
+  "resumen": {
+    "es": [
+      "Trama: un sintetizador modular con 26 módulos y cables",
+      "15 montajes listos para tocar y desarmar",
+      "Secuencias que siguen la tecla y el tempo"
+    ],
+    "en": [
+      "Trama: a modular synth with 26 modules and cables",
+      "15 patches ready to play and take apart",
+      "Sequences that follow the key and the tempo"
+    ],
+    "fr": [
+      "Trama : un synthé modulaire avec 26 modules et des câbles",
+      "15 montages prêts à jouer et à démonter",
+      "Des séquences qui suivent la touche et le tempo"
+    ],
+    "pt": [
+      "Trama: um sintetizador modular com 26 módulos e cabos",
+      "15 montagens prontas para tocar e desmontar",
+      "Sequências que seguem a tecla e o tempo"
+    ],
+    "de": [
+      "Trama: ein modularer Synthesizer mit 26 Modulen und Kabeln",
+      "15 fertige Aufbauten zum Spielen und Zerlegen",
+      "Sequenzen, die Taste und Tempo folgen"
+    ],
+    "ru": [
+      "Trama: модульный синтезатор с 26 модулями и кабелями",
+      "15 готовых схем: играй и разбирай",
+      "Секвенции следуют за клавишей и темпом"
+    ]
+  },
+  "archivos": {
+    "android": {
+      "url": "https://github.com/gbrss/AuroraLab/releases/download/v0.7.0/AuroraLab-Android.apk",
+      "sha256": "e4e425ed278390415e3a453a1de7555e0b14e186cb27c6b9a43abf9aea1f903c",
+      "bytes": 33497508
+    },
+    "msi": {
+      "url": "https://github.com/gbrss/AuroraLab/releases/download/v0.7.0/AuroraLab-Windows.msi",
+      "sha256": "7a517e84f53fa2850119fae76bed557f3bc2faa305a8f6fe223c78256fe58406",
+      "bytes": 64078222
+    },
+    "zip": {
+      "url": "https://github.com/gbrss/AuroraLab/releases/download/v0.7.0/AuroraLab-Windows.zip",
+      "sha256": "040aa58707f35d9ba4870beacc621252b70b0de8317494b7dc4b8b80c55de8c5",
+      "bytes": 61772648
+    },
+    "deb": {
+      "url": "https://github.com/gbrss/AuroraLab/releases/download/v0.7.0/AuroraLab-Linux.deb",
+      "sha256": "1a663f21c6cda22553f5ba5f06cd6a3874d6151a4be8e5ae25f99c5ff15f6648",
+      "bytes": 60615340
+    },
+    "tar": {
+      "url": "https://github.com/gbrss/AuroraLab/releases/download/v0.7.0/AuroraLab-Linux.tar.gz",
+      "sha256": "49530087a25fd7e4cc1b7cf5792edb8c1ca6e1ca7a7e3266edcf440551c28ef7",
+      "bytes": 69765009
+    }
+  }
+}
