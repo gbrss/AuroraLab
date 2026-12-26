@@ -1,0 +1,17 @@
+Linux 6.8.0-1077-azure, idioma en
+bien  audio PulseAudio|24.000000|0|48000|-1
+bien  suena 0.75613517
+bien  avanza 120.73386666666926
+bien  exporta 5778628 bytes, 20 veces más rápido que en vivo
+bien  carga un instrumento grabado 44
+bien  suena el piano 0.31803462
+bien  recibe un sonido y reconoce su nota Ready: play the keyboard [Zona(audio=#0939036c41bcbdf900a3cc114e3833c8, nombre=propio, desde=0, hasta=127, suave=1, fuerte=127, raiz=57, afinar=0.0, volumen=0.0, lado=0.0, inicio=0, fin=0, bucle=0, bucleA=0, bucleB=0, cruce=0.0, alReves=false, vuelta=0, vueltas=1, grupo=0, caida=0.0)]
+bien  suena el propio 0.07712327
+bien  separa la letra en sílabas [Qué, lin, do, es, can, tar]
+bien  canta la letra 0.36361662
+bien  suena Trama 0.15307283
+bien  sin el cable de salida calla 1.8047032E-4
+bien  canta con una grabación Ready: each key sings the next syllable [Zona(audio=#0939036c41bcbdf900a3cc114e3833c8, nombre=propio, desde=0, hasta=127, suave=1, fuerte=127, raiz=57, afinar=0.0, volumen=0.0, lado=0.0, inicio=0, fin=0, bucle=0, bucleA=0, bucleB=0, cruce=0.0, alReves=false, vuelta=0, vueltas=1, grupo=0, caida=0.0)]
+bien  suena la voz grabada 0.39508864
+bien  importa la canción [Bass, Piano, Strings, Guitar, Flute, Drums]
+bien  se exporta con sus instrumentos 0.10249790209972183

@@ -1,0 +1,6 @@
+0.2.9 deb: HAY, 0.6.0 https://github.com/gbrss/AuroraLab/releases/download/v0.6.0/AuroraLab-Linux.deb 
+descargada
+deb quedó en 0.6.0
+0.2.9 tar: HAY, 0.6.0 https://github.com/gbrss/AuroraLab/releases/download/v0.6.0/AuroraLab-Linux.tar.gz 
+descargada
+tar.gz quedó en 0.6.0
