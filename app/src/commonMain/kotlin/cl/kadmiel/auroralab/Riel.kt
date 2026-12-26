@@ -97,7 +97,8 @@ internal fun Riel(e: Estudio) {
             val c = ojo?.takeIf { !esquina }?.let { it.y.value - MENU }; val r = ojo?.radio?.value ?: 0f
             val arriba = if (c == null) total else (floor((c - r - 3 + 4) / ALTO) * ALTO).coerceAtLeast(0f)
             val hueco = if (c == null) 0f else max(40f, c + r + 4 - arriba)
-            Lista(e, lista, arriba, hueco, max(0f, total - arriba - hueco - 4), ojo?.let { it.copy(x = it.x - 5.dp) })
+            // Con la cámara en la esquina, lo que sobra abajo no alcanza para un botón.
+            Lista(e, lista, arriba, hueco, (total - arriba - hueco - 4).let { if (it < 24f) 0f else it }, ojo?.let { it.copy(x = it.x - 5.dp) })
         }
     }
 }

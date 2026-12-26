@@ -379,7 +379,7 @@ if hueco in sh("cmd overlay list"):
     time.sleep(7)
     foto("14-camara")
     print("Recorte:", re.findall(r"boundingRect[^\n]{0,160}", sh("dumpsys display"))[:2])
-    for nombre in ("MIDI", "Ácida", "Efectos"):
+    for nombre in ("MIDI", "Rack", "Canción"):
         revisar(f"con cámara, llega a {nombre}", riel(nombre))
     foto("14-camara-2")
     sh(f"cmd overlay disable {hueco}")
