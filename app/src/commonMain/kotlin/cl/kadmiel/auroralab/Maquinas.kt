@@ -177,7 +177,7 @@ private fun ColumnScope.EditorFormulas(e: Estudio) {
     fun pon(k: Int, t: String) { textos = textos.toMutableList().also { it[k] = t.filter { c -> c in ' '..'~' }.take(200) }; e.ponerFormulas(textos[0], textos[1]) }
     // Al deshacer o cambiar de preset, el texto vuelve a ser el que suena.
     val suena = e.pista.formulas
-    LaunchedEffect(suena) { if (suena != null && e.errorFormula == null) textos = suena.toList() }
+    LaunchedEffect(suena) { val f = e.pista.formulas; if (f != null && e.errorFormula == null) textos = f.toList() }   // la de ahora, no la de este cuadro
     for (k in 0..1) Row(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(9.dp)).background(C.fondo).then(if (cual == k) Modifier.border(1.5.dp, if (e.errorFormula?.first == k) C.rojo else Tipo.PIXEL.color, RoundedCornerShape(9.dp)) else Modifier).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Texto("${k + 1}", 16.sp, C.lila, FontWeight.Bold, modifier = Modifier.width(24.dp))
         BasicTextField(textos[k], { pon(k, it) }, Modifier.weight(1f).onFocusChanged { if (it.isFocused) cual = k }.semantics { contentDescription = tr("Fórmula {0}", k + 1) }, singleLine = true, textStyle = TextStyle(C.claro, 17.sp, fontFamily = FontFamily.Monospace), cursorBrush = SolidColor(Tipo.PIXEL.color))

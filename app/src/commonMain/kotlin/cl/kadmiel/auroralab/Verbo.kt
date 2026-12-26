@@ -155,7 +155,7 @@ private fun OtraMaquina(e: Estudio, modifier: Modifier) {
 private fun EditorDeLetra(e: Estudio) = Placa(Tipo.VERBO.placa) {
     val foco = LocalFocusManager.current; val c = Tipo.VERBO.color; val propia = e.letraPropia
     var texto by remember(e.p.sel, e.pista.actual, propia) { mutableStateOf(e.letra) }
-    val suena = e.letra; LaunchedEffect(suena) { if (suena != texto) texto = suena }
+    val suena = e.letra; LaunchedEffect(suena) { if (e.letra != texto) texto = e.letra }   // la de ahora: escribiendo rápido, `suena` ya quedó atrás
     Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         Texto("Letra", 20.sp, C.claro, FontWeight.Bold, Ancho.ANCHA, modifier = Modifier.width(92.dp).padding(start = 4.dp))
         Boton("Para todos los patrones", Modifier.weight(1f).fillMaxHeight(), !propia, c, 14.sp) { e.apartarLetra(false) }
