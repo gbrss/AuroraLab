@@ -113,6 +113,8 @@ fun main(args: Array<String>) {
     foto("verbo") { verbo(); tocar() }
     // Con la cámara a un lado y al otro, como en un teléfono.
     foto("camara") { camara = Camara(52f, 412f, 30f, true); mensajeN = 0; tocar() }
+    foto("camara-alta") { camara = Camara(52f, 385f, 40f, true); mensajeN = 0; tocar() }
+    foto("camara-baja") { camara = Camara(52f, 470f, 34f, true); mensajeN = 0; tocar() }
     foto("camara-derecha") { camara = Camara(92f, 412f, 30f, false); mensajeN = 0; tocar() }
     foto("trama-arpegio") { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Cascada")); mensajeN = 0; camara = Camara(52f, 412f, 30f, true); editandoTrama = true; tocar() }
     foto("trama") { agregar(Tipo.TRAMA); mensajeN = 0; tocar() }

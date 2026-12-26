@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity(), SistemaJvm {
             App(estudio)
         }
         // Cambia al girar el teléfono al otro lado.
-        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, i -> estudio.camara = buscarCamara(v, i); ViewCompat.onApplyWindowInsets(v, i) }
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, i -> estudio.camara = buscarCamara(v, i); if (i.isVisible(WindowInsetsCompat.Type.statusBars())) v.postDelayed(::pantallaCompleta, 1200); ViewCompat.onApplyWindowInsets(v, i) }
         getSystemService(NotificationManager::class.java)?.cancel(Renovada.AVISO)
         if (savedInstanceState == null) {
             abrirDesde(intent)
@@ -103,7 +103,12 @@ class MainActivity : ComponentActivity(), SistemaJvm {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus) return
+        pantallaCompleta()
+    }
+
+    /** Esconde las barras de Android. Algunos teléfonos las devuelven solas al girar o al cerrar un aviso, y tapaban el título. */
+    private fun pantallaCompleta() {
+        if (!hasWindowFocus()) return
         WindowCompat.getInsetsController(window, window.decorView).run {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())

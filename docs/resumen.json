@@ -1,8 +1,8 @@
 {
-  "es": ["Módulo Arpegio en Trama: mantén un acorde y lo toca nota por nota", "Diez presets de arpegio", "La barra izquierda ya no queda bajo la cámara"],
-  "en": ["Arpeggio module in Trama: hold a chord and it plays it note by note", "Ten arpeggio presets", "The left bar no longer hides under the camera"],
-  "fr": ["Module Arpège dans Trama : tiens un accord et il le joue note par note", "Dix presets d’arpège", "La barre de gauche n’est plus cachée par la caméra"],
-  "pt": ["Módulo Arpejo na Trama: segure um acorde e ele toca nota por nota", "Dez presets de arpejo", "A barra esquerda não fica mais sob a câmera"],
-  "de": ["Arpeggio-Modul in Trama: Akkord halten, er spielt ihn Note für Note", "Zehn Arpeggio-Presets", "Die linke Leiste liegt nicht mehr unter der Kamera"],
-  "ru": ["Модуль «Арпеджио» в Trama: держи аккорд, и он сыграет его по нотам", "Десять пресетов арпеджио", "Левая панель больше не прячется под камерой"]
+  "es": ["El espacio de la cámara queda centrado en la barra izquierda", "La barra de estado se vuelve a esconder si aparece sola"],
+  "en": ["The camera gap is now centered in the left bar", "The status bar hides again if it shows up by itself"],
+  "fr": ["L’espace de la caméra est centré dans la barre de gauche", "La barre d’état se cache à nouveau si elle réapparaît seule"],
+  "pt": ["O espaço da câmera fica centralizado na barra esquerda", "A barra de status volta a se esconder se aparecer sozinha"],
+  "de": ["Die Aussparung für die Kamera sitzt mittig in der linken Leiste", "Die Statusleiste blendet sich wieder aus, wenn sie von selbst erscheint"],
+  "ru": ["Место под камеру на левой панели теперь по центру", "Строка состояния снова скрывается, если появилась сама"]
 }

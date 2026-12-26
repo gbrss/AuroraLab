@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -69,8 +70,29 @@ internal data class Ojo(val x: Dp, val y: Dp, val radio: Dp)
 internal fun ojo(e: Estudio, izquierda: Boolean): Ojo? { val c = e.camara?.takeIf { it.izquierda == izquierda } ?: return null; return with(LocalDensity.current) { Ojo(c.x.toDp(), c.y.toDp(), c.radio.toDp()) } }
 
 private class Ir(val nombre: String, val si: Boolean, val fondo: List<Color>, val luz: Color, val nivel: () -> Float, val accion: () -> Unit)
-private const val ALTO = 44f   // cada botón con su espacio
+internal const val ALTO = 44f   // cada botón con su espacio
 private const val MENU = 58f   // lo que ocupa el botón de Menú
+
+/** Cómo se reparte la lista cuando hay una cámara: lo que mide cada botón, y el tramo de arriba, el espacio y el tramo de abajo. */
+internal class Corte(val alto: Float, val arriba: Float, val hueco: Float, val abajo: Float) {
+    companion object {
+        private const val AIRE = 9f    // entre el borde de la cámara y el del espacio
+        private const val MINIMO = 38f; private const val MAXIMO = 56f
+
+        /** El espacio queda centrado en la cámara, y los botones crecen o se achican un poco para llenar justo lo que hay antes. */
+        fun de(total: Float, camara: Float?, radio: Float): Corte {
+            if (camara == null) return Corte(ALTO, total, 0f, 0f)
+            val medio = max(20f, radio + AIRE); val antes = (camara - medio).coerceAtLeast(0f)
+            val caben = floor(antes / MINIMO).toInt()
+            val alto = if (caben == 0) ALTO else (antes / caben).coerceAtMost(MAXIMO)
+            val arriba = caben * alto
+            // Si aún sobra, el espacio crece igual hacia los dos lados.
+            val hueco = (2 * (camara - arriba).coerceAtLeast(medio)).coerceAtMost(total - arriba)
+            // Con la cámara en la esquina, lo que sobra abajo no alcanza para un botón.
+            return Corte(alto, arriba, hueco, (total - arriba - hueco - 4).let { if (it < 24f) 0f else it })
+        }
+    }
+}
 
 /** La barra izquierda: Menú arriba, fijo, y una sola lista que se desliza. Si la cámara está de este lado, la lista pasa por detrás del diseño que la rodea. */
 @Composable
@@ -93,21 +115,18 @@ internal fun Riel(e: Estudio) {
             Ir("MIDI", e.vista == Vista.MIDI, listOf(Color(0xFF33206E), Color(0xFF100A2A)), C.fucsia, { if (e.controladores.isEmpty()) 0f else 1f }) { e.vista = Vista.MIDI })
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val total = maxHeight.value
-            // Cuántos botones enteros caben antes de la cámara, y cuánto hay que saltar para librarla.
-            val c = ojo?.takeIf { !esquina }?.let { it.y.value - MENU }; val r = ojo?.radio?.value ?: 0f
-            val arriba = if (c == null) total else (floor((c - r - 3 + 4) / ALTO) * ALTO).coerceAtLeast(0f)
-            val hueco = if (c == null) 0f else max(40f, c + r + 4 - arriba)
-            // Con la cámara en la esquina, lo que sobra abajo no alcanza para un botón.
-            Lista(e, lista, arriba, hueco, (total - arriba - hueco - 4).let { if (it < 24f) 0f else it }, ojo?.let { it.copy(x = it.x - 5.dp) })
+            val c = Corte.de(total, ojo?.takeIf { !esquina }?.let { it.y.value - MENU }, ojo?.radio?.value ?: 0f)
+            Lista(e, lista, c, ojo?.let { it.copy(x = it.x - 5.dp) })
         }
     }
 }
 
 @Composable
-private fun Lista(e: Estudio, lista: List<Ir>, arriba: Float, hueco: Float, abajo: Float, ojo: Ojo?) {
-    val u = LocalDensity.current.density; val paso = ALTO * u
+private fun Lista(e: Estudio, lista: List<Ir>, corte: Corte, ojo: Ojo?) {
+    val alto = corte.alto; val arriba = corte.arriba; val hueco = corte.hueco; val abajo = corte.abajo
+    val u = LocalDensity.current.density; val paso = alto * u
     // El final también cae en un botón entero.
-    val tope by rememberUpdatedState(kotlin.math.ceil((lista.size * ALTO - 4 - arriba - abajo).coerceAtLeast(0f) / ALTO - .02f).coerceAtLeast(0f) * paso)
+    val tope by rememberUpdatedState(kotlin.math.ceil((lista.size * alto - 4 - arriba - abajo).coerceAtLeast(0f) / alto - .02f).coerceAtLeast(0f) * paso)
     var va by remember { mutableFloatStateOf(0f) }
     if (va > tope) va = tope
     val estado = rememberScrollableState { d -> val antes = va; va = (va - d).coerceIn(0f, tope); antes - va }
@@ -120,33 +139,33 @@ private fun Lista(e: Estudio, lista: List<Ir>, arriba: Float, hueco: Float, abaj
         }
     } }
     // La rueda del mouse no tiene impulso: se acomoda al terminar.
-    LaunchedEffect(estado.isScrollInProgress, tope) { if (!estado.isScrollInProgress) { val meta = ((va / paso).roundToInt() * paso).coerceIn(0f, tope); if (abs(meta - va) > .5f) { kotlinx.coroutines.delay(120); estado.animateScrollBy(va - meta) } } }
+    LaunchedEffect(estado.isScrollInProgress, tope, paso) { if (!estado.isScrollInProgress) { val meta = ((va / paso).roundToInt() * paso).coerceIn(0f, tope); if (abs(meta - va) > .5f) { kotlinx.coroutines.delay(120); estado.animateScrollBy(va - meta) } } }
     // La máquina que se elige o se agrega queda a la vista.
     val elegido = lista.indexOfFirst { it.si }
-    LaunchedEffect(elegido, lista.size) {
+    LaunchedEffect(elegido, lista.size, paso, arriba) {
         if (elegido < 0) return@LaunchedEffect
         val y = elegido * paso; val ve = (arriba + abajo + 4) * u - paso; val meta = if (y < va) y else if (y > va + ve) kotlin.math.ceil((y - ve) / paso - .02f) * paso else va
         if (meta != va) estado.animateScrollBy(va - meta.coerceIn(0f, tope))
     }
     Column(Modifier.fillMaxWidth().fillMaxHeight().scrollable(estado, Orientation.Vertical, flingBehavior = impulso)) {
-        Tramo(e, lista, Modifier.fillMaxWidth().height(arriba.dp)) { va }
+        Tramo(e, lista, alto, Modifier.fillMaxWidth().height(arriba.dp)) { va }
         if (hueco > 0) {
             Diafragma(e, ojo!!, MENU + arriba, Modifier.fillMaxWidth().height(hueco.dp))
-            Spacer(Modifier.height(4.dp)); Tramo(e, lista, Modifier.fillMaxWidth().height(abajo.dp)) { va + arriba * u }
+            Spacer(Modifier.height(4.dp)); Tramo(e, lista, alto, Modifier.fillMaxWidth().height(abajo.dp)) { va + arriba * u }
         }
     }
 }
 
 /** Una ventana hacia la lista. Las dos miran la misma, cada una su parte. */
 @Composable
-private fun Tramo(e: Estudio, lista: List<Ir>, modifier: Modifier, desde: () -> Float) = Layout({ lista.forEach { Ficha(e, it) } }, modifier.clipToBounds()) { l, c ->
-    val alto = 40.dp.roundToPx(); val p = l.map { it.measure(Constraints.fixed(c.maxWidth, alto)) }
-    layout(c.maxWidth, c.maxHeight) { val d = desde(); p.forEachIndexed { i, x -> val y = (i * ALTO * density - d).roundToInt(); if (y > -alto && y < c.maxHeight) x.place(0, y) } }
+private fun Tramo(e: Estudio, lista: List<Ir>, paso: Float, modifier: Modifier, desde: () -> Float) = Layout({ lista.forEach { Ficha(e, it) } }, modifier.clipToBounds()) { l, c ->
+    val alto = (paso - 4).dp.roundToPx(); val p = l.map { it.measure(Constraints.fixed(c.maxWidth, alto)) }
+    layout(c.maxWidth, c.maxHeight) { val d = desde(); p.forEachIndexed { i, x -> val y = (i * paso * density - d).roundToInt(); if (y > -alto && y < c.maxHeight) x.place(0, y) } }
 }
 
 @Composable
 private fun Ficha(e: Estudio, b: Ir) { val forma = RoundedCornerShape(8.dp)
-    Column(Modifier.fillMaxWidth().height(40.dp).clip(forma).background(Brush.verticalGradient(if (b.si) listOf(C.activo, Color(0xFF241F52)) else b.fondo)).then(if (b.si) Modifier.border(2.dp, C.calipso, forma) else Modifier).tocable(b.nombre, accion = b.accion).padding(horizontal = 6.dp), Arrangement.Center) {
+    Column(Modifier.fillMaxSize().clip(forma).background(Brush.verticalGradient(if (b.si) listOf(C.activo, Color(0xFF241F52)) else b.fondo)).then(if (b.si) Modifier.border(2.dp, C.calipso, forma) else Modifier).tocable(b.nombre, accion = b.accion).padding(horizontal = 6.dp), Arrangement.Center) {
         Texto(b.nombre, 13.sp, if (b.si) C.claro else C.lila, FontWeight.SemiBold, Ancho.ANGOSTA)
         Spacer(Modifier.height(3.dp))
         Canvas(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x73000000))) { e.pulso; drawRect(b.luz, size = Size(size.width * b.nivel().coerceIn(.04f, 1f), size.height)) }

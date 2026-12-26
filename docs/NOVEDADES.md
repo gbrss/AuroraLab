@@ -1,11 +1,7 @@
-**Trama** ahora toca arpegios, y la barra izquierda deja libre la cámara del teléfono.
+Correcciones de la pantalla en Android.
 
-- **Módulo Arpegio**: mantienes un acorde y lo toca nota por nota, al tempo de la canción. No necesita cables.
-- **Seis formas de recorrerlo**: sube, baja, ida y vuelta, azar, como lo tocas, o el acorde completo. Hasta cuatro octavas.
-- **Diez presets de arpegio**: Cascada, Escalador, Cristales, Arpista, Autopista, Fichas, Estadio, Galaxia, Ráfaga y Dados.
-- **La cámara ya no tapa botones**: la lista pasa por detrás de un diseño que la rodea y se mueve con la música. También funciona con el teléfono girado al otro lado.
-- **La lista se detiene con los botones enteros**, y la máquina que agregas queda siempre a la vista.
-- **Al actualizar en Android**, la app avisa con su ícono cuando terminó, y al tocar el aviso se abre. Se nota desde la próxima actualización.
+- **El espacio de la cámara queda centrado**: en la barra izquierda sobraba lugar arriba del círculo. Ahora los botones se ajustan un poco para que quede lo mismo a cada lado.
+- **La barra de estado de Android se vuelve a esconder** si aparece sola, por ejemplo al girar el teléfono, y no tapa el título.
 
 | Sistema | Archivo |
 | --- | --- |
