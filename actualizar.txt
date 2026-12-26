@@ -1,0 +1,4 @@
+0.2.9 msi: HAY, 0.6.0 https://github.com/gbrss/AuroraLab/releases/download/v0.6.0/AuroraLab-Windows.msi 
+descargada
+0.2.9 zip: HAY, 0.6.0 https://github.com/gbrss/AuroraLab/releases/download/v0.6.0/AuroraLab-Windows.zip 
+descargada
