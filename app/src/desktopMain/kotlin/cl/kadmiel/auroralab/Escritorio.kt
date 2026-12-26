@@ -244,6 +244,7 @@ private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
                 EventQueue.invokeAndWait { e.agregar(Tipo.VERBO); e.ponerLetra("Qué lindo es cantar") }
                 ver("separa la letra en sílabas", e.silabas(e.letra).size == 6, e.silabas(e.letra)); val voz = tocar(60); ver("canta la letra", voz > .02f, voz)
                 EventQueue.invokeAndWait { e.agregar(Tipo.TRAMA) }; val modulos = tocar(60); ver("suena Trama", modulos > .02f, modulos)
+                EventQueue.invokeAndWait { e.cargar(Fabrica.preset(Tipo.TRAMA, "Cascada")) }; val arpegio = tocar(60); ver("suena un arpegio", arpegio > .02f, arpegio); EventQueue.invokeAndWait { e.cargar(Montajes.todos[0]) }
                 EventQueue.invokeAndWait { e.unir(BORDE, 0, -1) }; val suelta = tocar(60); ver("sin el cable de salida calla", suelta < .002f, suelta); EventQueue.invokeAndWait { e.deshacer(); e.editandoTrama = true }; Thread.sleep(800)
                 runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "trama.png")) }; EventQueue.invokeAndWait { e.quitarPista(); e.elegirPista(e.p.pistas.last { it.tipo == Tipo.VERBO }.id) }
                 // Desde "Tus grabaciones" va a Verbo; desde fuera iría a una máquina nueva.

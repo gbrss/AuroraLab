@@ -61,6 +61,9 @@ interface MotorAparte : Motor {
     fun cerrar()
 }
 
+/** El hueco de la cámara en la pantalla, en píxeles de la ventana y con x contada desde el borde de su barra. */
+data class Camara(val x: Float, val y: Float, val radio: Float, val izquierda: Boolean)
+
 /** Lo que cambia entre Android, Windows y Linux. */
 interface Sistema {
     fun leer(nombre: String): String?

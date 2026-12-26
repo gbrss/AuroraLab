@@ -251,6 +251,8 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     }
 
     // Trama
+    /** Dónde está la cámara frontal, si la pantalla la tiene a un lado. */
+    var camara by mutableStateOf<Camara?>(null)
     var editandoTrama by mutableStateOf(false)
     /** El módulo cuyas perillas se ven. */
     var lugar by mutableIntStateOf(0)

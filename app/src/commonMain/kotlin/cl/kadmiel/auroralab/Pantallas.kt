@@ -159,42 +159,22 @@ fun Logo(modifier: Modifier) = Canvas(modifier) {
 }
 
 @Composable
-private fun Riel(e: Estudio) = Column(Modifier.width(66.dp).fillMaxHeight().background(C.riel).padding(5.dp, 5.dp, 5.dp, 0.dp), Arrangement.spacedBy(5.dp)) {
-    val forma = RoundedCornerShape(8.dp)
-    Column(Modifier.fillMaxWidth().height(48.dp).clip(forma).background(if (e.vista == Vista.MENU) C.activo else Color.Transparent).tocable("Menú") { e.vista = Vista.MENU }, Arrangement.Center, Alignment.CenterHorizontally) {
-        Box { Logo(Modifier.size(24.dp)); if (e.nueva != null) Box(Modifier.align(Alignment.TopEnd).offset(5.dp, (-2).dp).size(10.dp).clip(CircleShape).background(C.ambar)) }
-        Texto("Menú", 12.sp, C.claro, FontWeight.SemiBold)
-    }
-    @Composable fun Ficha(t: String, on: Boolean, fondo: List<Color>, luz: Color, nivel: () -> Float, accion: () -> Unit) =
-        Column(Modifier.fillMaxWidth().height(40.dp).clip(forma).background(Brush.verticalGradient(if (on) listOf(C.activo, Color(0xFF241F52)) else fondo)).then(if (on) Modifier.border(2.dp, C.calipso, forma) else Modifier).tocable(t, accion = accion).padding(horizontal = 6.dp), Arrangement.Center) {
-            Texto(t, 13.sp, if (on) C.claro else C.lila, FontWeight.SemiBold, Ancho.ANGOSTA)
-            Spacer(Modifier.height(3.dp))
-            Canvas(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x73000000))) { e.pulso; drawRect(luz, size = Size(size.width * nivel().coerceIn(.04f, 1f), size.height)) }
-        }
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 5.dp), Arrangement.spacedBy(4.dp)) {
-        e.p.pistas.forEach { q -> Ficha(q.nombre, (e.vista == Vista.MAQUINA || e.vista == Vista.PRESETS || e.vista == Vista.GRABACIONES) && e.p.sel == q.id, q.tipo.placa, q.tipo.color, { e.niveles[q.id] }) { e.elegirPista(q.id) } }
-        Ficha("Rack", e.vista == Vista.AGREGAR, listOf(Color(0xFF1D1940), C.riel), C.lila, { 0f }) { e.vista = Vista.AGREGAR }
-        Ficha("Efectos", e.vista == Vista.EFECTOS, listOf(Color(0xFF17445E), Color(0xFF0A1424)), C.acida, { 0f }) { e.vista = Vista.EFECTOS }
-        Ficha("Mezcla", e.vista == Vista.MEZCLA, listOf(Color(0xFF231E5C), Color(0xFF0F0C28)), C.calipso, { e.nivel }) { e.vista = Vista.MEZCLA }
-        Ficha("Máster", e.vista == Vista.MASTER, listOf(Color(0xFF3B1C6B), Color(0xFF120A26)), C.calipso, { e.nivel }) { e.vista = Vista.MASTER }
-        Ficha("Canción", e.vista == Vista.CANCION, listOf(Color(0xFF1B3A63), Color(0xFF0A1024)), C.calipso, { if (e.p.cancion && e.posicion >= 0) (e.posicion / 16 / e.p.compases.coerceAtLeast(1)).toFloat() else 0f }) { e.vista = Vista.CANCION }
-        Ficha("MIDI", e.vista == Vista.MIDI, listOf(Color(0xFF33206E), Color(0xFF100A2A)), C.fucsia, { if (e.controladores.isEmpty()) 0f else 1f }) { e.vista = Vista.MIDI }
-    }
-}
-
-@Composable
 private fun Transporte(e: Estudio) = Column(Modifier.width(74.dp).fillMaxHeight().background(C.riel).padding(6.dp), Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally) {
     val f = RoundedCornerShape(12.dp); val ancho = Modifier.fillMaxWidth()
-    Box(ancho.height(66.dp).clip(f).background(if (e.sonando) C.claro else C.acida).tocable(if (e.sonando) "Detener" else "Reproducir") { e.tocar() }, Alignment.Center) {
+    // Con el teléfono girado al otro lado, la cámara cae aquí, entre los modos y el compás.
+    val ojo = ojo(e, false)?.takeIf { it.y.value in 176f..236f }; val junto = ojo != null
+    Box(ancho.height(if (junto) 54.dp else 66.dp).clip(f).background(if (e.sonando) C.claro else C.acida).tocable(if (e.sonando) "Detener" else "Reproducir") { e.tocar() }, Alignment.Center) {
         Icono(if (e.sonando) "M6 6h12v12H6z" else "M7 4.5v15l12.5-7.5z", C.fondo, Modifier.size(34.dp), relleno = true)
     }
-    Box(ancho.height(46.dp).clip(f).background(if (e.grabando) C.rojo else C.tecla).tocable(if (e.grabando) "Dejar de grabar" else "Grabar lo que tocas") { e.grabar() }, Alignment.Center) {
+    Box(ancho.height(if (junto) 40.dp else 46.dp).clip(f).background(if (e.grabando) C.rojo else C.tecla).tocable(if (e.grabando) "Dejar de grabar" else "Grabar lo que tocas") { e.grabar() }, Alignment.Center) {
         Box(Modifier.size(20.dp).background(if (e.grabando) Color.White else if (e.p.cancion) C.apagado else C.rojo, RoundedCornerShape(10.dp)))
     }
     Column(ancho.clip(f)) {
-        Boton("Patrón", ancho.height(38.dp), !e.p.cancion, etiqueta = "Sonar el patrón", forma = RoundedCornerShape(0.dp)) { e.modoCancion(false) }
-        Boton("Canción", ancho.height(38.dp), e.p.cancion, etiqueta = "Sonar la canción", forma = RoundedCornerShape(0.dp)) { e.modoCancion(true) }
+        Boton("Patrón", ancho.height(if (junto) 33.dp else 38.dp), !e.p.cancion, etiqueta = "Sonar el patrón", forma = RoundedCornerShape(0.dp)) { e.modoCancion(false) }
+        Boton("Canción", ancho.height(if (junto) 33.dp else 38.dp), e.p.cancion, etiqueta = "Sonar la canción", forma = RoundedCornerShape(0.dp)) { e.modoCancion(true) }
     }
+    // Lo de arriba ocupa 181 unidades: el diseño llega hasta pasada la cámara.
+    if (ojo != null) Diafragma(e, ojo.copy(x = ojo.x - 6.dp), 181f, ancho.height((ojo.y.value + ojo.radio.value + 5 - 181).coerceIn(34f, 52f).dp))
     Column(ancho.clip(RoundedCornerShape(10.dp)).background(C.fondo).padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val compas by remember(e) { derivedStateOf { val p = if (e.posicion < 0) (if (e.p.cancion) e.partir * 16.0 else 0.0) else if (e.p.cancion) e.posicion else e.posicion % e.patron.pasos; "${(p / 16).toInt() + 1}.${(p / 4).toInt() % 4 + 1}" } }
         Texto(compas, 19.sp, peso = FontWeight.SemiBold); Texto("Compás", 11.sp, C.apagado)

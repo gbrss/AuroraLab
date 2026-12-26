@@ -476,7 +476,7 @@ void Motor::tramo(float* out, int n) noexcept {
     for (auto& pp : pistas_) {
         Pista& p = *pp;
         if (!p.m) { p.nivel.store(0, std::memory_order_relaxed); p.suena.fill(0); continue; }
-        p.m->ritmo(porMuestra);
+        p.m->ritmo(porMuestra, sonando_ ? pos_ : -1);
         // Quien escucha a una pista posterior la oye un tramo tarde: poco más de un milisegundo.
         { const int q = p.m->escucha(); p.m->oir(q >= 0 && q < int(pistas_.size()) && pistas_[size_t(q)].get() != &p ? pistas_[size_t(q)]->suena.data() : nullptr, n); }
         std::array<Suceso, 32> s;

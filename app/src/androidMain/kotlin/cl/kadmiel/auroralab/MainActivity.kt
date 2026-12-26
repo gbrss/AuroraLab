@@ -1,16 +1,22 @@
 package cl.kadmiel.auroralab
 
 import android.Manifest
+import android.app.ActivityOptions
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -19,11 +25,16 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
+import java.util.UUID
 import kotlin.concurrent.thread
+import kotlin.math.abs
+
+private const val INSTALA = "cl.kadmiel.auroralab.INSTALA"
 
 class MainActivity : ComponentActivity(), SistemaJvm {
     private lateinit var estudio: Estudio
@@ -56,16 +67,31 @@ class MainActivity : ComponentActivity(), SistemaJvm {
             }
             App(estudio)
         }
+        // Cambia al girar el teléfono al otro lado.
+        ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, i -> estudio.camara = buscarCamara(v, i); ViewCompat.onApplyWindowInsets(v, i) }
+        getSystemService(NotificationManager::class.java)?.cancel(Renovada.AVISO)
         if (savedInstanceState == null) {
             abrirDesde(intent)
             estudio.buscarAlAbrir()
         }
     }
 
+    /** El recorte que cae sobre alguna de las dos barras de la interfaz. */
+    private fun buscarCamara(v: View, i: WindowInsetsCompat): Camara? {
+        val w = v.width; val h = v.height; if (w <= h || h == 0) return null
+        val barra = h * 74f / 412
+        return i.displayCutout?.boundingRects?.mapNotNull { r ->
+            val izquierda = r.exactCenterX() < barra
+            // Algunos teléfonos informan el recorte hasta el borde: la cámara es redonda, así que vale su lado menor.
+            if (!izquierda && r.exactCenterX() < w - barra) null else Camara(if (izquierda) r.exactCenterX() else r.exactCenterX() - (w - barra), r.exactCenterY(), minOf(r.width(), r.height(), h / 9) / 2f, izquierda)
+        }?.minByOrNull { abs(it.y - h / 2f) }
+    }
+
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); abrirDesde(intent) }
 
     /** Un MIDI, una canción o un sonido que llega desde otra app, como el explorador, la grabadora o un chat. */
     private fun abrirDesde(i: Intent?) {
+        if (i?.action == INSTALA) { respuesta(i); return }
         val l = when (i?.action) {
             Intent.ACTION_VIEW -> listOfNotNull(i.data)
             Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java))
@@ -148,12 +174,54 @@ class MainActivity : ComponentActivity(), SistemaJvm {
             }
         }
     }
+    /**
+     * Hay teléfonos cuyo instalador pierde el ícono en su última ventana, la de "Se instaló la app". Por sesión esa ventana no
+     * aparece, y al terminar avisa la propia app. Si no puede avisar, se usa el instalador de siempre, que trae el botón Abrir.
+     */
     private fun instalar() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) avisar.launch(Manifest.permission.POST_NOTIFICATIONS) else sigueInstalando()
+    }
+    private val avisar = registerForActivityResult(ActivityResultContracts.RequestPermission()) { sigueInstalando() }
+    private fun sigueInstalando() {
+        if (getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() != true) { estudio.guardar(); instalarAfuera(); return }
         estudio.guardar()
+        thread(name = "instala") {
+            val clave = UUID.randomUUID().toString(); ajustes.edit().putString("clave", clave).putString("idioma", estudio.idiomaElegido.ifEmpty { idioma }).commit()
+            val bien = runCatching {
+                val pi = packageManager.packageInstaller; pi.mySessions.forEach { runCatching { pi.abandonSession(it.sessionId) } }
+                val id = pi.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                    setAppPackageName(packageName); setSize(apk.length()); setAppLabel("AuroraLab"); setInstallReason(PackageManager.INSTALL_REASON_USER)
+                    setAppIcon(Renovada.icono(this@MainActivity, 192))
+                })
+                pi.openSession(id).use { q ->
+                    q.openWrite("AuroraLab.apk", 0, apk.length()).use { sale -> apk.inputStream().use { it.copyTo(sale, 1 shl 16) }; q.fsync(sale) }
+                    val abre = if (Build.VERSION.SDK_INT >= 34) ActivityOptions.makeBasic().setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null
+                    q.commit(PendingIntent.getActivity(this, id, Intent(this, MainActivity::class.java).setAction(INSTALA).putExtra("clave", clave), PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0), abre).intentSender)
+                }
+            }.isSuccess
+            if (!bien) runOnUiThread { instalarAfuera() }
+        }
+    }
+    private val ajustes by lazy { getSharedPreferences("instalar", MODE_PRIVATE) }
+    /** El camino de siempre, por si el teléfono no acepta sesiones. */
+    private fun instalarAfuera() {
         runCatching {
             val uri = FileProvider.getUriForFile(this, "$packageName.archivos", apk)
             startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         }.onFailure { estudio.decir("No se instaló la actualización") }
+    }
+    /** Lo que responde Android sobre la instalación: pide confirmarla, terminó o falló. */
+    private fun respuesta(i: Intent) {
+        // Esta pantalla la puede abrir cualquier app: solo se obedece a quien trae la clave que se le dio al instalador.
+        val clave = ajustes.getString("clave", null); if (clave == null || i.getStringExtra("clave") != clave) return
+        val estado = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        if (estado != PackageInstaller.STATUS_PENDING_USER_ACTION) ajustes.edit().remove("clave").apply()
+        when (estado) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> IntentCompat.getParcelableExtra(i, Intent.EXTRA_INTENT, Intent::class.java)?.let { q -> runCatching { startActivity(q) }.onFailure { instalarAfuera() } }
+            PackageInstaller.STATUS_SUCCESS -> { apk.delete(); estudio.decir(tr("AuroraLab {0} instalada", BuildConfig.VERSION_NAME.substringBefore('-'))) }
+            PackageInstaller.STATUS_FAILURE_ABORTED -> estudio.decir("No se instaló la actualización")
+            else -> if (apk.isFile) instalarAfuera()
+        }
     }
 
     // Micrófono

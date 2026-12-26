@@ -82,7 +82,7 @@ enum class Trama : int { Perilla1 = 0, Soltar = kLugares * kPerillas, Voces, Des
 // El orden es parte del formato: solo se agregan al final.
 enum class Modulo : int {
     Vacio, Oscilador, Enjambre, Operador, Ruido, Cuerda, Filtro, Escalera, Vocal, Envolvente, Golpe, Vaiven, Azar, Reloj, Secuencia,
-    Nivel, Mezcla, Anillo, Pliegue, Eco, Coro, Lados, Cruce, Control, Escala, Bits, Logica, Total
+    Nivel, Mezcla, Anillo, Pliegue, Eco, Coro, Lados, Cruce, Control, Escala, Bits, Logica, Arpegio, Total
 };
 struct Montaje {
     std::array<int32_t, size_t(kLugares)> modulos{};

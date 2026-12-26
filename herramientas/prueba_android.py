@@ -369,6 +369,22 @@ if malos:
 print("Memoria:", re.findall(r"TOTAL PSS:\s+\d+", sh(f"dumpsys meminfo {APP}")))
 print("Cuadros:", re.findall(r"(?:Total frames rendered|Janky frames|50th percentile|90th percentile): .*", sh(f"dumpsys gfxinfo {APP}"))[:4])
 
+# Con una cámara simulada en la pantalla, la barra la esquiva y se sigue llegando a todos los botones.
+hueco = "com.android.internal.display.cutout.emulation.hole"
+if hueco in sh("cmd overlay list"):
+    sh(f"cmd overlay enable {hueco}")
+    time.sleep(4)
+    sh(f"am force-stop {APP}")
+    sh(f"am start -W -n {APP}/cl.kadmiel.auroralab.MainActivity")
+    time.sleep(7)
+    foto("14-camara")
+    print("Recorte:", re.findall(r"boundingRect[^\n]{0,160}", sh("dumpsys display"))[:2])
+    for nombre in ("MIDI", "Ácida", "Efectos"):
+        revisar(f"con cámara, llega a {nombre}", riel(nombre))
+    foto("14-camara-2")
+    sh(f"cmd overlay disable {hueco}")
+    time.sleep(4)
+
 # Una copia que se cree más antigua debe encontrar la última versión publicada e instalarla.
 if len(sys.argv) > 5:
     def version():
@@ -398,6 +414,8 @@ if len(sys.argv) > 5:
         if not al_frente() and hay("com.android.settings", 1):
             sh("input keyevent 4")
         time.sleep(4)
+    if android >= 33:
+        revisar("pide permiso para avisar", buscar(r"(?i)^\s*(allow|permitir)\s*$", 40))
     revisar("abre el instalador del sistema", hay("packageinstaller", 60))
     foto("18-instalador")
     buscar(r"(?i)^\s*(update|actualizar|install|instalar)\s*$")

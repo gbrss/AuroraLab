@@ -1,14 +1,11 @@
-Llegó **Trama**: un sintetizador modular para armar tus propios instrumentos con cables.
+**Trama** ahora toca arpegios, y la barra izquierda deja libre la cámara del teléfono.
 
-- **26 módulos**: osciladores, cuerda, ruido, filtros, envolventes, vaivenes, reloj, secuencia, escalas, eco y más.
-- **Doce lugares** por máquina, y los cables se tiran con el dedo.
-- **15 montajes listos** para tocar, desarmar y aprender: un bajo, colchones, campanas, un arpegio, una tormenta.
-- **Secuencias que siguen la tecla**: toca una nota y el montaje sigue solo, al tempo de tu canción.
-- **Todo se puede automatizar**, y manejar con un controlador USB.
-- **Mover un cable mientras suena** no corta la nota.
-- **Se guarda con la canción** y con tus presets, para compartir tus montajes.
-
-Con Trama, AuroraLab llega a doce máquinas propias.
+- **Módulo Arpegio**: mantienes un acorde y lo toca nota por nota, al tempo de la canción. No necesita cables.
+- **Seis formas de recorrerlo**: sube, baja, ida y vuelta, azar, como lo tocas, o el acorde completo. Hasta cuatro octavas.
+- **Diez presets de arpegio**: Cascada, Escalador, Cristales, Arpista, Autopista, Fichas, Estadio, Galaxia, Ráfaga y Dados.
+- **La cámara ya no tapa botones**: la lista pasa por detrás de un diseño que la rodea y se mueve con la música. También funciona con el teléfono girado al otro lado.
+- **La lista se detiene con los botones enteros**, y la máquina que agregas queda siempre a la vista.
+- **Al actualizar en Android**, la app avisa con su ícono cuando terminó, y al tocar el aviso se abre. Se nota desde la próxima actualización.
 
 | Sistema | Archivo |
 | --- | --- |

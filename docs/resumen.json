@@ -1,8 +1,8 @@
 {
-  "es": ["Trama: un sintetizador modular con 26 módulos y cables", "15 montajes listos para tocar y desarmar", "Secuencias que siguen la tecla y el tempo"],
-  "en": ["Trama: a modular synth with 26 modules and cables", "15 patches ready to play and take apart", "Sequences that follow the key and the tempo"],
-  "fr": ["Trama : un synthé modulaire avec 26 modules et des câbles", "15 montages prêts à jouer et à démonter", "Des séquences qui suivent la touche et le tempo"],
-  "pt": ["Trama: um sintetizador modular com 26 módulos e cabos", "15 montagens prontas para tocar e desmontar", "Sequências que seguem a tecla e o tempo"],
-  "de": ["Trama: ein modularer Synthesizer mit 26 Modulen und Kabeln", "15 fertige Aufbauten zum Spielen und Zerlegen", "Sequenzen, die Taste und Tempo folgen"],
-  "ru": ["Trama: модульный синтезатор с 26 модулями и кабелями", "15 готовых схем: играй и разбирай", "Секвенции следуют за клавишей и темпом"]
+  "es": ["Módulo Arpegio en Trama: mantén un acorde y lo toca nota por nota", "Diez presets de arpegio", "La barra izquierda ya no queda bajo la cámara"],
+  "en": ["Arpeggio module in Trama: hold a chord and it plays it note by note", "Ten arpeggio presets", "The left bar no longer hides under the camera"],
+  "fr": ["Module Arpège dans Trama : tiens un accord et il le joue note par note", "Dix presets d’arpège", "La barre de gauche n’est plus cachée par la caméra"],
+  "pt": ["Módulo Arpejo na Trama: segure um acorde e ele toca nota por nota", "Dez presets de arpejo", "A barra esquerda não fica mais sob a câmera"],
+  "de": ["Arpeggio-Modul in Trama: Akkord halten, er spielt ihn Note für Note", "Zehn Arpeggio-Presets", "Die linke Leiste liegt nicht mehr unter der Kamera"],
+  "ru": ["Модуль «Арпеджио» в Trama: держи аккорд, и он сыграет его по нотам", "Десять пресетов арпеджио", "Левая панель больше не прячется под камерой"]
 }

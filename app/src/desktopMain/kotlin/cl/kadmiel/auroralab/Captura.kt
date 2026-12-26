@@ -111,6 +111,10 @@ fun main(args: Array<String>) {
     for (t in listOf(Tipo.COBRE, Tipo.GIRO, Tipo.FIBRA, Tipo.MAREA, Tipo.PIXEL)) foto(t.clave) { agregar(t); mensajeN = 0; tocar() }
     fun Estudio.verbo() { agregar(Tipo.VERBO); mensajeN = 0; notas { listOf(60, 64, 67, 65, 64, 62, 64, 62).mapIndexed { i, n -> Nota(900 + i, i * 2f, n, 1.8f, .85f) } } }
     foto("verbo") { verbo(); tocar() }
+    // Con la cámara a un lado y al otro, como en un teléfono.
+    foto("camara") { camara = Camara(52f, 412f, 30f, true); mensajeN = 0; tocar() }
+    foto("camara-derecha") { camara = Camara(92f, 412f, 30f, false); mensajeN = 0; tocar() }
+    foto("trama-arpegio") { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Cascada")); mensajeN = 0; camara = Camara(52f, 412f, 30f, true); editandoTrama = true; tocar() }
     foto("trama") { agregar(Tipo.TRAMA); mensajeN = 0; tocar() }
     foto("trama-cables") { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Luciérnaga")); mensajeN = 0; lugar = 3; editandoTrama = true; tocar() }
     foto("verbo-letra") { verbo(); editandoLetra = true }

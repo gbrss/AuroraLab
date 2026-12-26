@@ -3,6 +3,8 @@
     <!-- Solo para buscar versiones nuevas e instalarlas. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Solo para avisar que terminó de actualizarse, y abrirla desde ahí. Se pide recién al actualizar. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Para hacer instrumentos con tu voz o con lo que suene cerca. Se pide recién al usarlo. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -45,6 +47,11 @@
                 <data android:mimeType="audio/*" />
             </intent-filter>
         </activity>
+        <receiver android:name=".Renovada" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.archivos"
