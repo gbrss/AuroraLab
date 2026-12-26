@@ -113,6 +113,7 @@ private fun Marco(e: Estudio, animar: Boolean) {
                         Tipo.PIXEL -> Pixel(e)
                         Tipo.CINTA -> Cinta(e)
                         Tipo.VERBO -> Verbo(e)
+                        Tipo.TRAMA -> Trama(e)
                     }
                     Vista.GRABACIONES -> Grabaciones(e)
                     Vista.PRESETS -> Presets(e)

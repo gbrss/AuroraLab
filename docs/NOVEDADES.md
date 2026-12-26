@@ -1,14 +1,14 @@
-Llegó **Verbo**: escribes una letra y la canta.
+Llegó **Trama**: un sintetizador modular para armar tus propios instrumentos con cables.
 
-- **Escribe y toca**: cada nota canta una sílaba, y en el editor la ves escrita sobre la nota.
-- **Siete voces** para empezar: mujer, hombre, niño, robot, coro, gigante y susurro. Con las perillas de boca, timbre, humano y aire haces las tuyas.
-- **Una letra para cada patrón**, o la misma para todos.
-- **Una nota, una frase**: en el modo Frase, cada nota dice una línea completa.
-- **Tu voz en cualquier nota**: graba una frase con el micrófono o importa un audio, y Verbo la canta con la melodía que toques.
-- **Vocoder con otra máquina**: Verbo toma el sonido de otra, como una batería o una voz puesta en Cinta, y lo lleva a las notas que toques.
-- **Se guarda con la canción** y con tus presets.
+- **26 módulos**: osciladores, cuerda, ruido, filtros, envolventes, vaivenes, reloj, secuencia, escalas, eco y más.
+- **Doce lugares** por máquina, y los cables se tiran con el dedo.
+- **15 montajes listos** para tocar, desarmar y aprender: un bajo, colchones, campanas, un arpegio, una tormenta.
+- **Secuencias que siguen la tecla**: toca una nota y el montaje sigue solo, al tempo de tu canción.
+- **Todo se puede automatizar**, y manejar con un controlador USB.
+- **Mover un cable mientras suena** no corta la nota.
+- **Se guarda con la canción** y con tus presets, para compartir tus montajes.
 
-La letra se pronuncia en español. En las notas muy agudas se entiende menos, como pasa con cualquier voz.
+Con Trama, AuroraLab llega a doce máquinas propias.
 
 | Sistema | Archivo |
 | --- | --- |

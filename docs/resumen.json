@@ -1,8 +1,8 @@
 {
-  "es": ["Verbo: escribes una letra y la canta, con siete voces", "Graba tu voz y tócala con la melodía que quieras", "Vocoder: lleva el sonido de otra máquina a tus notas"],
-  "en": ["Verbo: type lyrics in Spanish and it sings them, with seven voices", "Record your voice and play it with any melody", "Vocoder: carry another machine’s sound onto your notes"],
-  "fr": ["Verbo : écris des paroles en espagnol et il les chante, avec sept voix", "Enregistre ta voix et joue-la sur la mélodie que tu veux", "Vocoder : porte le son d’une autre machine sur tes notes"],
-  "pt": ["Verbo: escreva uma letra em espanhol e ele canta, com sete vozes", "Grave sua voz e toque-a com a melodia que quiser", "Vocoder: leve o som de outra máquina para suas notas"],
-  "de": ["Verbo: schreib einen spanischen Text und er singt ihn, mit sieben Stimmen", "Nimm deine Stimme auf und spiele sie mit jeder Melodie", "Vocoder: bring den Klang einer anderen Maschine auf deine Noten"],
-  "ru": ["Verbo: напиши текст на испанском, и он споёт его семью голосами", "Запиши свой голос и играй им любую мелодию", "Вокодер: перенеси звук другой машины на свои ноты"]
+  "es": ["Trama: un sintetizador modular con 26 módulos y cables", "15 montajes listos para tocar y desarmar", "Secuencias que siguen la tecla y el tempo"],
+  "en": ["Trama: a modular synth with 26 modules and cables", "15 patches ready to play and take apart", "Sequences that follow the key and the tempo"],
+  "fr": ["Trama : un synthé modulaire avec 26 modules et des câbles", "15 montages prêts à jouer et à démonter", "Des séquences qui suivent la touche et le tempo"],
+  "pt": ["Trama: um sintetizador modular com 26 módulos e cabos", "15 montagens prontas para tocar e desmontar", "Sequências que seguem a tecla e o tempo"],
+  "de": ["Trama: ein modularer Synthesizer mit 26 Modulen und Kabeln", "15 fertige Aufbauten zum Spielen und Zerlegen", "Sequenzen, die Taste und Tempo folgen"],
+  "ru": ["Trama: модульный синтезатор с 26 модулями и кабелями", "15 готовых схем: играй и разбирай", "Секвенции следуют за клавишей и темпом"]
 }

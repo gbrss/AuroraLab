@@ -18,7 +18,7 @@ constexpr double kPi = 3.14159265358979323846;
 // Lo que una máquina necesita además de sus perillas: fórmulas, muestras, conexiones.
 // Se arma fuera del hilo de audio y se entrega ya listo.
 struct Recurso {
-    enum Clase { kFormulas, kZonas, kLetra, kVoz };
+    enum Clase { kFormulas, kZonas, kLetra, kVoz, kMontaje };
     const Clase clase;
     explicit Recurso(Clase c) : clase(c) {}
     virtual ~Recurso() = default;
@@ -40,6 +40,8 @@ public:
     // Se llama en cada tramo, también cuando la máquina está callada.
     virtual int escucha() const { return -1; }
     virtual void oir(const float*, int) {}
+    // Cuántos pasos avanza la canción en cada muestra. Se llama en cada tramo.
+    virtual void ritmo(double) {}
     virtual void off(int altura) = 0;
     virtual void soltarTodo() = 0;
     virtual bool activa() const = 0;

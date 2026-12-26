@@ -12,6 +12,7 @@ internal object Jni {
     external fun patron(h: Long, pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray, silabas: IntArray)
     external fun letra(h: Long, pista: Int, texto: ByteArray)
     external fun silabas(texto: ByteArray): ByteArray
+    external fun montaje(h: Long, pista: Int, numeros: IntArray)
     external fun formulas(h: Long, pista: Int, una: String, otra: String): Int
     external fun zonas(h: Long, pista: Int, audios: LongArray, datos: DoubleArray)
     external fun tempo(h: Long, v: Float)
@@ -58,6 +59,7 @@ class MotorNativo internal constructor(private val h: Long) : MotorAparte {
     override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray, silabas: IntArray) = Jni.patron(h, pista, compases, notas, puntos, silabas)
     override fun letra(pista: Int, texto: String) = Jni.letra(h, pista, texto.encodeToByteArray())
     override fun silabas(texto: String) = Jni.silabas(texto.encodeToByteArray()).decodeToString().let { if (it.isEmpty()) emptyList() else it.split('\n') }
+    override fun montaje(pista: Int, numeros: IntArray) = Jni.montaje(h, pista, numeros)
     override fun formulas(pista: Int, una: String, otra: String) = Jni.formulas(h, pista, una, otra)
     override fun zonas(pista: Int, audios: LongArray, datos: DoubleArray) = Jni.zonas(h, pista, audios, datos)
     override fun tempo(v: Float) = Jni.tempo(h, v)

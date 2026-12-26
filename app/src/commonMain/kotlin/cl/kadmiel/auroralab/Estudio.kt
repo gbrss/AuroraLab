@@ -110,7 +110,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     internal fun poner(n: Proyecto) {
         val antes = p.pistas; val q = antes.find { it.id == p.sel }
         p = n; sincronizar()
-        if (q != null && (pista.id != q.id || pista.tipo != q.tipo)) { editandoFormula = false; editandoLetra = false; muestras.olvidar() }
+        if (q != null && (pista.id != q.id || pista.tipo != q.tipo)) { editandoFormula = false; editandoLetra = false; editandoTrama = false; lugar = 0; muestras.olvidar() }
         if (q != null && (pista.id != q.id || pista.formulas != q.formulas)) errorFormula = null
         if (antes !== n.pistas) automatizados = n.pistas.mapNotNull { q -> q.automatizados.takeIf { it.isNotEmpty() }?.let { q.id to it } }.toMap()
     }
@@ -167,8 +167,10 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     fun param(pista: Int, par: Par, v: Float) {
         val x = v.coerceIn(0f, 1f)
         poner(conMovimiento(conValor(p, pista, par.i, x), pista, par.i, x, motor.posicion()))
-        pantalla = (if (par.i >= primerEfecto(pista)) nombreDeEfecto(pista, par.i - primerEfecto(pista)) else tr(par.nombre)) + "  " + (lectura(pista, par.i, x) ?: if (par.centrado) firmado(x) else "${(x * 100).roundToInt()}")
+        pantalla = (if (par.i >= primerEfecto(pista)) nombreDeEfecto(pista, par.i - primerEfecto(pista)) else tr(nombreDe(pista, par))) + "  " + (lectura(pista, par.i, x) ?: if (par.centrado || perillaDe(pista, par.i)?.centrada == true) firmado(x) else "${(x * 100).roundToInt()}")
     }
+    fun perillaDe(pista: Int, i: Int) = if (pista == MASTER) null else p.pistas.find { it.id == pista }?.montaje?.perilla(i)
+    private fun nombreDe(pista: Int, par: Par) = perillaDe(pista, par.i)?.nombre ?: par.nombre
     // Con Grabar encendido, mover una perilla escribe su curva en el patrón que suena.
     private val movidas = HashMap<Int, Float>()
     fun soltarPerilla() { pantalla = null; movidas.clear() }
@@ -193,13 +195,14 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     }
     fun borrarCurva(i: Int) { marcar(); cambiar { it.copy(curvas = it.curvas - i) }; decir("Curva borrada") }
     private fun nombreDeEfecto(pista: Int, j: Int): String { val x = EFECTOS.getOrNull(efecto(pista, j / POR_EFECTO) - 1) ?: return tr("Efecto"); return tr(x.nombre) + (x.perillas.getOrNull(j % POR_EFECTO - 1)?.let { ": " + tr(it.nombre) } ?: "") }
+    private fun deMaquina(q: Pista, i: Int): String { val x = q.montaje?.perilla(i) ?: return deMaquina(q.tipo, i); return tr(q.montaje.modulo(i / POR_LUGAR)!!.nombre) + " ${i / POR_LUGAR + 1}: " + tr(x.nombre) }
     private fun deMaquina(t: Tipo, i: Int): String = when (t) { Tipo.PULSO -> tr(GOLPES[i / 4]) + ": "; Tipo.COBRE -> if (i < 16) tr("Operador {0}", i / 4 + 1) + ": " else ""; else -> "" } + tr(t.params[i].nombre) + if ((t == Tipo.VELO && i < 16) || (t == Tipo.GIRO && i < 9)) " ${i + 1}" else ""
-    fun nombreParam(i: Int): String = if (i >= Ca.EFECTO) nombreDeEfecto(p.sel, i - Ca.EFECTO) else if (i >= CANAL) tr("Mezcla") + ": " + tr(Mezcla.canal[i - CANAL].nombre) else deMaquina(pista.tipo, i)
+    fun nombreParam(i: Int): String = if (i >= Ca.EFECTO) nombreDeEfecto(p.sel, i - Ca.EFECTO) else if (i >= CANAL) tr("Mezcla") + ": " + tr(Mezcla.canal[i - CANAL].nombre) else deMaquina(pista, i)
     /** Lo que se lee al mover una perilla por pasos. */
     private fun lectura(pista: Int, i: Int, v: Float): String? {
         val base = primerEfecto(pista)
         if (i >= base) { val j = i - base; val q = EFECTOS.getOrNull(efecto(pista, j / POR_EFECTO) - 1)?.perillas?.getOrNull(j % POR_EFECTO - 1)?.lectura ?: return null; return tr(q[(v * (q.size - 1)).roundToInt()]) }
-        return if (pista == MASTER || i >= CANAL) null else p.pistas.find { it.id == pista }?.tipo?.lectura(i, v)
+        return if (pista == MASTER || i >= CANAL) null else p.pistas.find { it.id == pista }?.let { q -> q.montaje?.perilla(i)?.leer(v)?.let { tr(it) } ?: q.tipo.lectura(i, v) }
     }
 
     // Efectos
@@ -247,16 +250,43 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         return n.indices.associate { n[it].id to l[t[it] % l.size] }
     }
 
+    // Trama
+    var editandoTrama by mutableStateOf(false)
+    /** El módulo cuyas perillas se ven. */
+    var lugar by mutableIntStateOf(0)
+    private fun montar(f: (Montaje) -> Montaje, valores: Map<Int, Float> = emptyMap()) {
+        val antes = pista.montaje ?: return; val m = f(antes); if (m == antes && valores.isEmpty()) return
+        marcar(); poner(p.cambiar(p.sel) { it.con(valores).copy(montaje = m) })
+    }
+    /** Las curvas y controles de un lugar que cambia de módulo ya no significan nada. */
+    fun ponerModulo(i: Int, n: Int) {
+        val m = MODULOS.getOrNull(n); val suyas = i * POR_LUGAR until (i + 1) * POR_LUGAR
+        montar({ it.poner(i, n) }, suyas.associateWith { m?.perillas?.getOrNull(it % POR_LUGAR)?.inicial ?: .5f })
+        poner(p.cambiar(p.sel) { x -> if (x.automatizados.none { it in suyas }) x else x.copy(patrones = x.patrones.mapValues { (_, q) -> q.copy(curvas = q.curvas - suyas.toSet()) }) })
+        if (carril in suyas) carril = null
+        lugar = i
+    }
+    /** Une una salida con una entrada, o la deja libre con -1. */
+    fun unir(destino: Int, entrada: Int, origen: Int) = montar({ it.unir(destino, entrada, origen) })
+    /** Lleva un cable de una entrada a otra, en un solo paso de deshacer. */
+    fun mudar(entrada: Int, a: Int) = montar({ val o = it.cables[entrada]; it.unir(entrada / 4, entrada % 4, -1).unir(a / 4, a % 4, o) })
+    /** Dos módulos cambian de lugar con sus cables, perillas y curvas: suena igual. */
+    fun permutar(a: Int, b: Int) {
+        fun va(i: Int) = if (i >= LUGARES * POR_LUGAR) i else (i / POR_LUGAR).let { if (it == a) b else if (it == b) a else it } * POR_LUGAR + i % POR_LUGAR
+        val x = pista; marcar()
+        poner(p.cambiar(p.sel) { q -> q.con((0 until LUGARES * POR_LUGAR).associateWith { x.valores[va(it)] }).copy(montaje = q.montaje?.permutar(a, b), patrones = q.patrones.mapValues { (_, r) -> r.copy(curvas = r.curvas.mapKeys { va(it.key) }) }) }); lugar = b
+    }
+
     // Presets
     fun presets(t: Tipo) = Fabrica.de(t) + propios.filter { it.tipo == t }
     fun cargar(q: Preset) {
         marcar()
         // El teclado va al registro del instrumento, salvo que ya se haya corrido a mano.
         val octava = if (pista.tipo == Tipo.CINTA && pista.octava == Fabrica.octava(pista.grabaciones)) Fabrica.octava(q.grabaciones) else pista.octava
-        poner(p.cambiar(p.sel) { it.con(q.todos()).copy(preset = q.nombre, formulas = q.formulas, grabaciones = q.grabaciones ?: it.grabaciones.takeIf { _ -> it.tipo == Tipo.VERBO }, letra = q.letra ?: it.letra, octava = octava) }); pantalla = null; muestras.elegir(0)
+        poner(p.cambiar(p.sel) { it.con(q.todos()).copy(preset = q.nombre, formulas = q.formulas, montaje = q.montaje, grabaciones = q.grabaciones ?: it.grabaciones.takeIf { _ -> it.tipo == Tipo.VERBO }, letra = q.letra ?: it.letra, octava = octava) }); pantalla = null; muestras.elegir(0)
     }
     fun presetVecino(d: Int) { val l = presets(pista.tipo); val i = l.indexOfFirst { it.nombre == pista.preset }; cargar(l[if (i < 0) 0 else (i + d + l.size) % l.size]) }
-    private fun actual() = Preset(pista.tipo, pista.preset, pista.tipo.params.associate { it.i to pista.valores[it.i] }, pista.formulas, pista.grabaciones, pista.letra.takeIf { pista.tipo == Tipo.VERBO })
+    private fun actual() = Preset(pista.tipo, pista.preset, pista.tipo.params.associate { it.i to pista.valores[it.i] }, pista.formulas, pista.grabaciones, pista.letra.takeIf { pista.tipo == Tipo.VERBO }, pista.montaje)
     fun guardarPreset(nombre: String) {
         val n = Archivos.limpiar(nombre); val t = pista.tipo
         if (n.isEmpty()) return decir("Escribe un nombre para el preset")
@@ -324,7 +354,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     private fun abrirProyecto(q: Proyecto) {
         parar(); marcar(); callar()
         enMotor?.pistas?.forEach { motor.tipo(it.id, 0) }; enMotor = null  // nada del proyecto anterior sigue sonando
-        editando = false; editandoFormula = false; editandoLetra = false; errorFormula = null; carril = null; muestras.olvidar(); partir = 0; verDesde = 0; desde = 0; pantalla = null
+        editando = false; editandoFormula = false; editandoLetra = false; editandoTrama = false; lugar = 0; errorFormula = null; carril = null; muestras.olvidar(); partir = 0; verDesde = 0; desde = 0; pantalla = null
         poner(q); verCompases = listOf(16, 32, 64, 128).firstOrNull { it >= q.compases } ?: 128; ajustarVista(); guardar()
     }
     fun nuevo() {
@@ -537,7 +567,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         if (t == MASTER) return tr("Máster") + ", " + (if (i < 4) tr("Eco") + ": " else if (i < 8) tr("Espacio") + ": " else "") + (if (i >= Ma.EFECTO) nombreDeEfecto(t, i - Ma.EFECTO) else tr(Mezcla.master[i].nombre))
         val q = p.pistas.find { it.id == t } ?: return tr("Pista {0}", t + 1)
         if (i >= CANAL) return tr(q.nombre) + ", " + if (i >= Ca.EFECTO) nombreDeEfecto(t, i - Ca.EFECTO) else tr("Mezcla") + ": " + tr(Mezcla.canal[i - CANAL].nombre)
-        return tr(q.nombre) + ", " + if (i < q.tipo.params.size) deMaquina(q.tipo, i) else "$i"
+        return tr(q.nombre) + ", " + if (i < q.tipo.params.size) deMaquina(q, i) else "$i"
     }
 
     fun elegirApi(v: Int) { api = v; sistema.audio(v); guardar() }
@@ -614,6 +644,7 @@ fun enviar(motor: Motor, n: Proyecto, a: Proyecto?, grabaciones: (Int, Grabacion
         val canto = if (x.tipo == Tipo.VERBO) Canto.de(n, x, motor::silabas) else null
         val otraLetra = canto != null && (nueva || a == null || y == null || canto != Canto.de(a, y, motor::silabas))
         if (canto != null && otraLetra) motor.letra(s, canto.texto)
+        if (x.montaje != null && (nueva || y?.montaje != x.montaje)) motor.montaje(s, x.montaje.numeros())
         if (x.formulas != null && (nueva || y?.formulas != x.formulas)) motor.formulas(s, x.formulas.first, x.formulas.second)
         if (nueva || y?.grabaciones != x.grabaciones) grabaciones(s, x.grabaciones)
         if (nueva || y == null || callada(x, solo) != callada(y, soloA)) motor.param(s, Ca.MUDO, if (callada(x, solo)) 1f else 0f)

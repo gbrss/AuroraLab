@@ -313,7 +313,7 @@ static void poner(Motor& m, int pista, Tipo t) {
 
 static void nuevas() {
     std::puts("máquinas nuevas");
-    static const char* n[] = {"", "Ácida", "Pulso", "Prisma", "Velo", "Cobre", "Giro", "Fibra", "Marea", "Píxel", "Cinta", "Verbo"};
+    static const char* n[] = {"", "Ácida", "Pulso", "Prisma", "Velo", "Cobre", "Giro", "Fibra", "Marea", "Píxel", "Cinta", "Verbo", "Trama"};
     for (int t = int(Tipo::Cobre); t < int(Tipo::Total); ++t) {
         for (double fs : {44100.0, 48000.0, 96000.0}) for (int nota : {33, 45, 57, 69, 81}) {
             Motor m; m.prepararSalida(fs); poner(m, 0, Tipo(t));
@@ -596,9 +596,46 @@ static void verbo() {
       for (int n = 50; n < 70; ++n) m.notaOff(0, n); sacar(m, 48000, 3); EXIGIR(pico(sacar(m, 48000, .3), 0) < 1e-4f, "quedó una nota sonando"); }
 }
 
+static void trama() {
+    std::puts("Trama");
+    const auto pon = [](Montaje& m, int lugar, Modulo t) { m.modulos[size_t(lugar)] = int(t); };
+    const auto une = [](Montaje& m, int de, int sale, int a, int entra) { m.cables[size_t(a)][size_t(entra)] = de * 4 + sale; };
+    const auto perilla = [](Motor& m, int lugar, int k, float v) { m.ponerParam(0, lugar * kPerillas + k, v); };
+    // Cada fuente afina, en todas las frecuencias de muestreo.
+    for (double fs : {44100.0, 48000.0, 96000.0}) for (Modulo t : {Modulo::Oscilador, Modulo::Enjambre, Modulo::Cuerda}) for (int sale = 0; sale < (t == Modulo::Oscilador ? 4 : 1); ++sale) for (int nota : {33, 45, 57, 69, 81}) {
+        Motor m; m.prepararSalida(fs); m.ponerTipo(0, Tipo::Trama); Montaje q; pon(q, 0, t); une(q, 0, sale, kLugares, 0); m.ponerMontaje(0, q);
+        if (t == Modulo::Enjambre) { perilla(m, 0, 2, 0); perilla(m, 0, 3, 0); } if (t == Modulo::Cuerda) { perilla(m, 0, 1, 1); perilla(m, 0, 2, .8f); perilla(m, 0, 3, 1); }
+        m.notaOn(0, nota, .8f); const auto x = sacar(m, fs, 1.4); const double f0 = 440 * std::pow(2, (nota - 69) / 12.0), c = desviacion(x, fs, f0, size_t(fs * .3), size_t(fs));
+        EXIGIR(std::fabs(c) <= 3, "módulo %d salida %d nota %d a %.0f Hz: %.1f cents", int(t), sale, nota, fs, c);
+    }
+    // Cada módulo, alimentado por todos lados: suena algo distinto de cero en alguna salida, no se dispara, y al soltar se calla.
+    for (int t = 1; t < int(Modulo::Total); ++t) for (int sale = 0; sale < 3; ++sale) {
+        Motor m; m.ponerTipo(0, Tipo::Trama); Montaje q; pon(q, 0, Modulo::Oscilador); pon(q, 1, Modulo::Ruido); pon(q, 2, Modulo::Vaiven); pon(q, 3, Modulo(t)); pon(q, 4, Modulo::Nivel);
+        une(q, 0, 0, 3, 0); une(q, 1, 0, 3, 1); une(q, 2, 1, 3, 2); une(q, 0, 0, 4, 0); une(q, 3, sale, 4, 2); if (t >= int(Modulo::Envolvente) && t <= int(Modulo::Secuencia)) { q.cables[3].fill(-1); une(q, 4, 0, kLugares, 0); } else une(q, 3, sale, kLugares, 0); m.ponerMontaje(0, q);
+        for (int k = 0; k < 6; ++k) perilla(m, 3, k, t == int(Modulo::Golpe) ? .3f : .6f);
+        m.notaOn(0, 57, .9f); const auto x = sacar(m, 48000, 1); EXIGIR(sale > 0 || pico(x) > .003f, "módulo %d mudo", t); EXIGIR(pico(x) <= 1, "módulo %d se pasa", t); m.notaOff(0, 57); sacar(m, 48000, 14); EXIGIR(pico(sacar(m, 48000, .1)) < 1e-3f, "módulo %d queda sonando", t);
+    }
+    // Un círculo que se alimenta a sí mismo satura, pero no revienta ni queda pegado.
+    { Motor m; m.ponerTipo(0, Tipo::Trama); Montaje q; pon(q, 0, Modulo::Mezcla); pon(q, 1, Modulo::Filtro); pon(q, 2, Modulo::Oscilador); une(q, 2, 0, 0, 0); une(q, 1, 0, 0, 1); une(q, 0, 0, 1, 0); une(q, 1, 1, 2, 1); une(q, 0, 0, kLugares, 0); m.ponerMontaje(0, q); for (int k = 0; k < 12; ++k) perilla(m, k / 6, k % 6, 1); for (int n : {40, 52, 64, 76}) m.notaOn(0, n, 1); const auto x = sacar(m, 48000, 2); EXIGIR(pico(x) > .1f && pico(x) <= 1, "círculo %f", double(pico(x))); m.silencio(); sacar(m, 48000, 14); EXIGIR(pico(sacar(m, 48000, .1)) < 1e-3f, "el círculo queda sonando"); }
+    // Mover un cable con la nota apretada no chasquea ni corta el sonido.
+    { Motor m; m.ponerTipo(0, Tipo::Trama); Montaje q; pon(q, 0, Modulo::Oscilador); une(q, 0, 3, kLugares, 0); m.ponerMontaje(0, q); m.notaOn(0, 45, .9f); sacar(m, 48000, .5); const auto a = sacar(m, 48000, .1); float paso = 0; for (size_t i = 1; i < a.size(); ++i) paso = std::max(paso, std::fabs(a[i] - a[i - 1]));
+      float peor = 0; std::vector<float> y; for (int v = 0; v < 12; ++v) { q.cables[size_t(kLugares)][0] = v % 2 ? 3 : 2; m.ponerMontaje(0, q); const auto b = sacar(m, 48000, .0313); y.insert(y.end(), b.begin(), b.end()); } for (size_t i = 1; i < y.size(); ++i) peor = std::max(peor, std::fabs(y[i] - y[i - 1]));
+      EXIGIR(peor < paso * 2.5f && pico(y) > pico(a) * .6f, "al cambiar un cable salta %f, y la onda %f", double(peor), double(paso)); }
+    // La secuencia va con el tempo: seis alturas, una por semicorchea.
+    { Motor m; m.ponerTipo(0, Tipo::Trama); m.ponerTempo(120); Montaje q; pon(q, 0, Modulo::Secuencia); pon(q, 1, Modulo::Oscilador); une(q, 0, 0, 1, 0); une(q, 1, 3, kLugares, 0); m.ponerMontaje(0, q); const int st[] = {0, 12, -12, 7, 0, 5}; for (int k = 0; k < 6; ++k) perilla(m, 0, k, float(st[k] + 12) / 24.f); for (int k = 0; k < 3; ++k) perilla(m, 1, k, .5f); sacar(m, 48000, .1); m.notaOn(0, 60, .8f); const auto x = sacar(m, 48000, 1.5);
+      for (int k = 0; k < 12; ++k) { const double f = 440 * std::pow(2, (60 + st[k % 6] - 69) / 12.0); const size_t a = size_t((k * .125 + .02) * 48000), b = 4700; double mejor = 0, otra = 0; for (int s : {-12, 0, 5, 7, 12}) { const double g = 440 * std::pow(2, (60 + s - 69) / 12.0), n = energia(x, 48000, g, a, b); if (std::fabs(g - f) < .1) mejor = n; else otra = std::max(otra, n); } EXIGIR(mejor > otra * 2, "paso %d de la secuencia: %f contra %f", k, mejor, otra); } }
+    // Una sola voz: liga, y al soltar vuelve a la nota que sigue apretada.
+    { Motor m; m.ponerTipo(0, Tipo::Trama); Montaje q; pon(q, 0, Modulo::Oscilador); une(q, 0, 3, kLugares, 0); m.ponerMontaje(0, q); m.ponerParam(0, int(Trama::Voces), 1); const auto suena = [&](int n) { sacar(m, 48000, .05); const auto x = sacar(m, 48000, .3); return std::fabs(desviacion(x, 48000, 440 * std::pow(2, (n - 69) / 12.0), 0, 14000)) < 3; };
+      m.notaOn(0, 60, .8f); EXIGIR(suena(60), "una voz"); m.notaOn(0, 67, .8f); EXIGIR(suena(67), "liga"); m.notaOff(0, 67); EXIGIR(suena(60), "vuelve"); m.notaOff(0, 60); sacar(m, 48000, 14); EXIGIR(pico(sacar(m, 48000, .1)) < 1e-4f, "se calla"); }
+    // Lo que gasta un montaje completo con todas las voces.
+    { Motor m; m.ponerTipo(0, Tipo::Trama); Montaje q; const Modulo t[] = {Modulo::Oscilador, Modulo::Oscilador, Modulo::Enjambre, Modulo::Mezcla, Modulo::Escalera, Modulo::Filtro, Modulo::Pliegue, Modulo::Eco, Modulo::Envolvente, Modulo::Envolvente, Modulo::Vaiven, Modulo::Nivel}; for (int i = 0; i < 12; ++i) pon(q, i, t[i]);
+      une(q, 10, 0, 0, 1); une(q, 0, 0, 3, 0); une(q, 1, 1, 3, 1); une(q, 2, 0, 3, 2); une(q, 3, 0, 4, 0); une(q, 8, 0, 4, 1); une(q, 4, 0, 5, 0); une(q, 10, 0, 5, 1); une(q, 5, 0, 6, 0); une(q, 6, 0, 11, 0); une(q, 9, 0, 11, 2); une(q, 11, 0, 7, 0); une(q, 7, 0, kLugares, 0); m.ponerMontaje(0, q); for (int n : {48, 52, 55, 59, 62, 65}) m.notaOn(0, n, .8f);
+      const auto t0 = std::chrono::steady_clock::now(); sacar(m, 48000, 5); std::printf("  doce módulos y seis voces: %.1f %% de un núcleo\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() * 20); }
+}
+
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // si algo se cae, que se vea hasta dónde llegó
-    verbo(); afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); lecturaJusta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); hilos(); rendimiento();
+    trama(); verbo(); afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); lecturaJusta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); hilos(); rendimiento();
     std::printf(fallas ? "%d fallas\n" : "todo en orden\n", fallas);
     return fallas ? 1 : 0;
 }

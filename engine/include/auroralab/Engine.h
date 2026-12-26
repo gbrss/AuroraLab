@@ -23,7 +23,7 @@ constexpr int kMaster = kMaxPistas;  // como pista: eco, espacio y volumen final
 constexpr int kMaxCompases = 999;    // un patrón usa hasta 8; una canción entera, lo que haga falta
 constexpr int kPasosPorCompas = 16;
 
-enum class Tipo : int { Ninguna, Acida, Pulso, Prisma, Velo, Cobre, Giro, Fibra, Marea, Pixel, Cinta, Verbo, Total };
+enum class Tipo : int { Ninguna, Acida, Pulso, Prisma, Velo, Cobre, Giro, Fibra, Marea, Pixel, Cinta, Verbo, Trama, Total };
 
 // Cada pista tiene 128 parámetros: los primeros 96 son de su máquina y los
 // siguientes, de su canal en la mezcla. Todos van de 0 a 1.
@@ -74,6 +74,24 @@ enum class Cinta : int { Afinar, Fino, Inicio, Deslizar, Filtro, Corte, Resonanc
 // Humano: de una voz exacta, de robot, a una con respiración y pequeñas imperfecciones.
 // Fuente: la letra, una grabación u otra máquina. Modo: una sílaba por nota o la frase entera. Voces: varias o una.
 enum class Verbo : int { Fuente, Modo, Voces, Formante, Timbre, Humano, Aire, Consonantes, Articulacion, Coro, Sub, Deslizar, VaivenRitmo, VaivenFondo, Ataque, Soltar, Velocidad, Bandas, Oido, Anchura, Volumen, Total };
+
+// Trama: seis perillas por cada uno de sus doce lugares (lugar * 6 + perilla) y las de la salida.
+// Qué módulo hay en cada lugar y cómo se unen se entrega aparte, con ponerMontaje.
+constexpr int kLugares = 12, kPerillas = 6;
+enum class Trama : int { Perilla1 = 0, Soltar = kLugares * kPerillas, Voces, Deslizar, Volumen, Total };
+// El orden es parte del formato: solo se agregan al final.
+enum class Modulo : int {
+    Vacio, Oscilador, Enjambre, Operador, Ruido, Cuerda, Filtro, Escalera, Vocal, Envolvente, Golpe, Vaiven, Azar, Reloj, Secuencia,
+    Nivel, Mezcla, Anillo, Pliegue, Eco, Coro, Lados, Cruce, Control, Escala, Bits, Logica, Total
+};
+struct Montaje {
+    std::array<int32_t, size_t(kLugares)> modulos{};
+    // De dónde viene cada entrada: lugar * 4 + salida, o -1. El lugar doce como origen es el teclado
+    // (nota, puerta, fuerza y azar), y como destino, la salida (izquierda y derecha).
+    std::array<std::array<int32_t, 4>, size_t(kLugares + 1)> cables;
+    Montaje() { for (auto& c : cables) c.fill(-1); }
+};
+Montaje montajeInicial();
 
 enum class Canal : int { Volumen = kCanal, Pan, Graves, Medios, Agudos, Eco, Espacio, Mudo, Efecto1, Efecto2 = Efecto1 + kPorEfecto, Total = kParams };
 
@@ -212,6 +230,8 @@ public:
     void ponerLetra(int pista, const std::string& texto);
     // O una voz grabada, para que las notas canten con ella. Los puntos van en cuadros; cero a cero es entera.
     void ponerVoz(int pista, const Audio& voz, size_t desde = 0, size_t hasta = 0);
+    // Los módulos y cables de Trama. Lo que no calza se ignora.
+    void ponerMontaje(int pista, const Montaje& m);
     void ponerTempo(float bpm);
     void ponerShuffle(float cantidad, bool semicorcheas);
     void ponerMetronomo(bool activo, float volumen);
