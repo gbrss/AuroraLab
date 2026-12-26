@@ -1,11 +1,13 @@
 cmake_minimum_required(VERSION 3.21)
 project(auroralab_motor LANGUAGES CXX)
 
-add_library(auroralab_motor STATIC src/Engine.cpp src/Analisis.cpp)
+add_library(auroralab_motor STATIC src/Engine.cpp src/Analisis.cpp src/Habla.cpp src/Gestos.cpp)
 target_include_directories(auroralab_motor PUBLIC include)
 target_compile_features(auroralab_motor PUBLIC cxx_std_17)
 set_target_properties(auroralab_motor PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_EXTENSIONS OFF)
 target_compile_options(auroralab_motor PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra>)
+# Los archivos están en UTF-8; sin esto, el compilador de Microsoft no entiende las letras con tilde.
+target_compile_options(auroralab_motor PUBLIC $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
 if(PROJECT_IS_TOP_LEVEL)
   if(NOT CMAKE_BUILD_TYPE)

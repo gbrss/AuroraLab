@@ -35,7 +35,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -162,7 +165,7 @@ private enum class Gesto { NUEVA, MOVER, LARGO, LAZO }
 
 @Composable
 private fun Rejilla(e: Estudio, modifier: Modifier) {
-    var lazo by remember { mutableStateOf<Rect?>(null) }
+    var lazo by remember { mutableStateOf<Rect?>(null) }; val medidor = rememberTextMeasurer(); val letra = LocalLetras.current.normal; val dicen = e.dichas()
     Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF231E50)).semantics { contentDescription = tr("Rejilla de notas") }.pointerInput(e.p.sel) {
         var ultima = -1; var cuando = -1000L
         awaitEachGesture {
@@ -245,6 +248,8 @@ private fun Rejilla(e: Estudio, modifier: Modifier) {
             drawRoundRect(e.pista.tipo.color, o, t, r, alpha = if (n.elegida) 1f else .42f + n.fuerza * .5f)
             if (t.width > 14 * u) drawRoundRect(Color(0x8CE9FFFB), Offset(o.x + t.width - 6 * u, o.y), Size(6 * u, t.height), CornerRadius(3 * u))
             if (n.elegida) drawRoundRect(Color.White, o, t, r, Stroke(2 * u))
+            // En Verbo, cada nota lleva escrita su sílaba.
+            dicen[n.id]?.let { s -> if (t.width > 12 * u && t.height > 11 * u) medidor.measure(s, TextStyle(C.fondo, 12.sp, FontWeight.Bold, fontFamily = letra), maxLines = 1, softWrap = false).let { m -> if (m.size.width < t.width - 2 * u) drawText(m, topLeft = Offset(o.x + 4 * u, o.y + (t.height - m.size.height) / 2)) } }
         }
         lazo?.let { drawRect(Color(0x1FE9FFFB), Offset((it.left - desde) * px, it.top * alto), Size(it.width * px, it.height * alto)); drawRect(C.claro, Offset((it.left - desde) * px, it.top * alto), Size(it.width * px, it.height * alto), style = Stroke(2 * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * u, 4 * u)))) }
         if (e.posicion >= 0 && !e.p.cancion) { val q = (e.posicion % e.patron.pasos).toFloat() - desde; if (q >= 0 && q < ver) drawLine(C.claro, Offset(q * px, 0f), Offset(q * px, size.height), 2 * u) }

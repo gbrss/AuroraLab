@@ -314,7 +314,7 @@ private const val DESDE = 24; private const val HASTA = 108
 @Composable
 internal fun Grabaciones(e: Estudio) = Placa(e.pista.tipo.placa) {
     val u = e.muestras; val color = e.pista.tipo.color; val van = u.grabando
-    Cabecera(e, "Sonidos", "Tus grabaciones", if (e.pista.tipo == Tipo.PULSO) tr("Toca una para usarla en {0}", tr(GOLPES[u.golpe])) else if (e.pista.tipo == Tipo.CINTA) "Toca una para agregarla a Cinta" else "Toca una para hacer un instrumento") { Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { if (van != null) u.grabar() else e.vista = Vista.MAQUINA } }
+    Cabecera(e, "Sonidos", "Tus grabaciones", if (e.pista.tipo == Tipo.PULSO) tr("Toca una para usarla en {0}", tr(GOLPES[u.golpe])) else if (e.pista.tipo == Tipo.CINTA) "Toca una para agregarla a Cinta" else if (e.pista.tipo == Tipo.VERBO) "Toca una para que Verbo cante con ella" else "Toca una para hacer un instrumento") { Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { if (van != null) u.grabar() else e.vista = Vista.MAQUINA } }
     if (van != null) Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)).background(MARCO), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Texto("${(van / 60).toInt()}:${((van % 60).toInt()).toString().padStart(2, '0')}", 40.sp, C.claro, FontWeight.Bold, Ancho.ANCHA)
         Box(Modifier.width(420.dp).height(16.dp).clip(RoundedCornerShape(8.dp)).background(C.fondo)) { Box(Modifier.fillMaxHeight().fillMaxWidth(sqrt(u.nivel).coerceIn(0f, 1f)).background(Brush.horizontalGradient(listOf(C.acida, if (u.nivel > .95f) C.rojo else C.claro)))) }

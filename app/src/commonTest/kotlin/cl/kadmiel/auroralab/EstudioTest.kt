@@ -12,7 +12,10 @@ class MotorFalso : MotorAparte {
     val cola = ArrayDeque<DoubleArray>()
     override fun tipo(pista: Int, tipo: Int) { tipos[pista] = tipo; params[pista].fill(-1f); zonas[pista] = null }
     override fun param(pista: Int, p: Int, v: Float) { params[pista][p] = v; enviados++ }
-    override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray) { this.compases[pista] = compases; this.notas[pista] = notas; this.puntos[pista] = puntos; enviados++ }
+    val letras = Array(PISTAS) { "" }; val dicen = Array(PISTAS) { IntArray(0) }
+    override fun letra(pista: Int, texto: String) { letras[pista] = texto; enviados++ }
+    override fun silabas(texto: String) = texto.split(' ', '-', '\n').filter { it.isNotBlank() }
+    override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray, silabas: IntArray) { dicen[pista] = silabas; this.compases[pista] = compases; this.notas[pista] = notas; this.puntos[pista] = puntos; enviados++ }
     val formulas = arrayOfNulls<Pair<String, String>>(PISTAS)
     override fun formulas(pista: Int, una: String, otra: String): Int { if ("!!" in una) return 1; formulas[pista] = una to otra; return -1 }
     val zonas = arrayOfNulls<Pair<List<Long>, List<List<Double>>>>(PISTAS)

@@ -181,7 +181,7 @@ revisar("pone el efecto", hay("Distorsión de Ácida"))
 foto("5-efectos")
 
 # Las máquinas nuevas: agregar cada una, tocar una nota y mirar que siga viva.
-for maquina in ("Cobre", "Giro", "Fibra", "Marea", "Píxel", "Cinta"):
+for maquina in ("Cobre", "Giro", "Fibra", "Marea", "Píxel", "Verbo", "Cinta"):
     revisar("abre el rack", riel("Rack") and hay("Agregar " + maquina))
     revisar("agrega " + maquina, buscar(f"^\\s*Agregar {maquina}") and hay("Editar"))
     sh(f"input swipe {int(400 * E)} {int(370 * E)} {int(400 * E)} {int(370 * E)} 600")
@@ -218,6 +218,19 @@ buscar("^\\s*Terminar")
 revisar("guarda lo grabado", hay("Grabación 1", 12))
 foto("5-grabado")
 buscar("^\\s*Listo")
+
+# Verbo: escribir la letra con el teclado del teléfono, y que se vea mientras se escribe.
+riel("Verbo")
+revisar("abre la letra", buscar("^\\s*Escribir la letra") and hay("Para todos los patrones"))
+tocar(420, 130, 2)
+sh("input text luna%snueva")
+time.sleep(1)
+foto("5-letra")
+revisar("escribe la letra", hay("luna nueva"))
+buscar("^\\s*Listo")
+revisar("vuelve a la voz", hay("Escribir la letra"))
+sh(f"input swipe {int(400 * E)} {int(370 * E)} {int(400 * E)} {int(370 * E)} 600")
+foto("5-verbo")
 riel("Píxel")
 if buscar("^\\s*Fórmula 1, editar"):
     revisar("ofrece fórmulas", buscar(r"^\s*Usar sin\(t\)\s*$"))

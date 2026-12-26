@@ -1,8 +1,8 @@
 {
-  "es": ["Cinta: un sampler con 36 instrumentos grabados de verdad", "Importa tus propios sonidos o grábalos con el micrófono", "Tus canciones MIDI suenan con los instrumentos nuevos"],
-  "en": ["Cinta: a sampler with 36 real recorded instruments", "Import your own sounds or record them with the microphone", "Your MIDI songs play with the new instruments"],
-  "fr": ["Cinta : un sampler avec 36 instruments réellement enregistrés", "Importe tes propres sons ou enregistre-les au micro", "Tes morceaux MIDI jouent avec les nouveaux instruments"],
-  "pt": ["Cinta: um sampler com 36 instrumentos gravados de verdade", "Importe seus próprios sons ou grave com o microfone", "Suas músicas MIDI tocam com os novos instrumentos"],
-  "de": ["Cinta: ein Sampler mit 36 echt aufgenommenen Instrumenten", "Importiere eigene Klänge oder nimm sie mit dem Mikrofon auf", "Deine MIDI-Songs spielen mit den neuen Instrumenten"],
-  "ru": ["Cinta: сэмплер с 36 живыми инструментами", "Импортируй свои звуки или запиши их с микрофона", "Твои MIDI-песни звучат новыми инструментами"]
+  "es": ["Verbo: escribes una letra y la canta, con siete voces", "Graba tu voz y tócala con la melodía que quieras", "Vocoder: lleva el sonido de otra máquina a tus notas"],
+  "en": ["Verbo: type lyrics in Spanish and it sings them, with seven voices", "Record your voice and play it with any melody", "Vocoder: carry another machine’s sound onto your notes"],
+  "fr": ["Verbo : écris des paroles en espagnol et il les chante, avec sept voix", "Enregistre ta voix et joue-la sur la mélodie que tu veux", "Vocoder : porte le son d’une autre machine sur tes notes"],
+  "pt": ["Verbo: escreva uma letra em espanhol e ele canta, com sete vozes", "Grave sua voz e toque-a com a melodia que quiser", "Vocoder: leve o som de outra máquina para suas notas"],
+  "de": ["Verbo: schreib einen spanischen Text und er singt ihn, mit sieben Stimmen", "Nimm deine Stimme auf und spiele sie mit jeder Melodie", "Vocoder: bring den Klang einer anderen Maschine auf deine Noten"],
+  "ru": ["Verbo: напиши текст на испанском, и он споёт его семью голосами", "Запиши свой голос и играй им любую мелодию", "Вокодер: перенеси звук другой машины на свои ноты"]
 }

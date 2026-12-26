@@ -18,7 +18,7 @@ constexpr double kPi = 3.14159265358979323846;
 // Lo que una máquina necesita además de sus perillas: fórmulas, muestras, conexiones.
 // Se arma fuera del hilo de audio y se entrega ya listo.
 struct Recurso {
-    enum Clase { kFormulas, kZonas };
+    enum Clase { kFormulas, kZonas, kLetra, kVoz };
     const Clase clase;
     explicit Recurso(Clase c) : clase(c) {}
     virtual ~Recurso() = default;
@@ -34,6 +34,12 @@ public:
     virtual void param(int p, float v) = 0;
     virtual void flexion(float semitonos) = 0;
     virtual void on(int altura, float fuerza) = 0;
+    // Justo antes de una nota del secuenciador: qué sílaba le toca (-1: la que siga) y cuánto dura.
+    virtual void cantar(int, double) {}
+    // Qué otra pista quiere escuchar (-1: ninguna), y lo que suena en ella: una muestra por cada "siguiente".
+    // Se llama en cada tramo, también cuando la máquina está callada.
+    virtual int escucha() const { return -1; }
+    virtual void oir(const float*, int) {}
     virtual void off(int altura) = 0;
     virtual void soltarTodo() = 0;
     virtual bool activa() const = 0;

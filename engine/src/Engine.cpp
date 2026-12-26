@@ -21,6 +21,7 @@
 #include "Prisma.h"
 #include "Pulso.h"
 #include "Velo.h"
+#include "Verbo.h"
 #include "VozAcida.h"
 
 namespace auroralab {
@@ -35,6 +36,7 @@ constexpr float kFibra0[] = {0.55f, 0.6f, 0.7f, 0.72f, 0.1f, 0.4f, 0, 0.2f, 0.25
 constexpr float kMarea0[] = {0.45f, 0.7f, 0.75f, 0.25f, 0, 0.62f, 0.15f, 0.25f, 0.03f, 0.5f, 0.75f, 0.35f, 0.3f, 0, 0, 0.75f};
 constexpr float kPixel0[] = {0.5f, 0.25f, 0.5f, 0, 1, 1, 0.5f, 0.3f, 0, 0.6f, 0, 0.4f, 0.7f, 0.15f, 0.75f};
 constexpr float kCinta0[] = {0.5f, 0.5f, 0, 0, 0, 1, 0, 0, 0, 0.5f, 1, 0.3f, 0.5f, 0, 0, 0.7f, 0.5f, 0, 0.75f};
+constexpr float kVerbo0[] = {0, 0, 0, 0.5f, 0.5f, 0.5f, 0.12f, 0.5f, 0.5f, 0, 0, 0.12f, 0.45f, 0.35f, 0.02f, 0.18f, 0.5f, 1, 0, 0.5f, 0.75f};
 constexpr float kMaster0[] = {4 / 7.f, 0.4f, 0.4f, 0.7f, 0.45f, 0.15f, 0.4f, 0.7f, 0.8f};
 constexpr int kMaxSonando = 64;
 constexpr int kTramo = 64;
@@ -81,6 +83,7 @@ float valorInicial(Tipo t, int p) {
     if (t == Tipo::Marea && p < int(Marea::Total)) return kMarea0[p];
     if (t == Tipo::Pixel && p < int(Pixel::Total)) return kPixel0[p];
     if (t == Tipo::Cinta && p < int(Cinta::Total)) return kCinta0[p];
+    if (t == Tipo::Verbo && p < int(Verbo::Total)) return kVerbo0[p];
     if (t == Tipo::Pulso && p < 32) return p % 4 == int(Pulso::Nivel) ? 0.75f : 0.5f;
     return 0;
 }
@@ -99,6 +102,7 @@ static Maquina* crear(Tipo t, double fs) {
         case Tipo::Marea: m = new SinteMarea(); break;
         case Tipo::Pixel: m = new SintePixel(); break;
         case Tipo::Cinta: m = new MaquinaCinta(); break;
+        case Tipo::Verbo: m = new MaquinaVerbo(); break;
         default: return nullptr;
     }
     m->preparar(fs);
@@ -118,6 +122,7 @@ struct Motor::Pista {
     std::array<Pendiente, kMaxSonando> sonando{};
     int nSonando = 0;
     std::array<std::atomic<float>, size_t(kParams)> valores{}, vivos{};  // lo elegido y lo que suena
+    std::array<float, size_t(kTramo)> suena{};  // lo último que sonó, para quien la escuche
     std::bitset<size_t(kParams)> movidos;  // parámetros que ahora maneja la automatización
     std::array<Inserto, 2> fx;
     std::atomic<float> nivel{0};
@@ -216,6 +221,7 @@ static bool paramValido(int pista, int param) { return param >= 0 && ((pistaVali
 
 void Motor::ponerTipo(int pista, Tipo t) {
     if (!pistaValida(pista) || int(t) < 0 || t >= Tipo::Total) return;
+    tipos_[size_t(pista)].store(t, std::memory_order_relaxed);
     { std::lock_guard<std::mutex> l(estudio_); preparadas_[size_t(pista)].reset(); }
     double fs; { std::lock_guard<std::mutex> l(entrada_); fs = fs_; }
     Orden o{Op::Tipo, pista, int(t)}; o.m = crear(t, fs); enviar(o);
@@ -228,12 +234,22 @@ int Motor::ponerFormulas(int pista, const std::string& una, const std::string& o
     Orden o{Op::Recurso, pista}; o.r = f.release(); enviar(o);
     return -1;
 }
+void Motor::ponerLetra(int pista, const std::string& texto) {
+    if (!pistaValida(pista)) return;
+    Orden o{Op::Recurso, pista}; o.r = prepararLetra(texto).release(); enviar(o);
+}
+void Motor::ponerVoz(int pista, const Audio& voz, size_t desde, size_t hasta) {
+    if (!pistaValida(pista)) return;
+    Orden o{Op::Recurso, pista}; o.r = estudiarVoz(voz, desde, hasta).release(); enviar(o);
+}
 Audio crearGrabacion(const float* x, size_t n, int canales, double fs) { return Grabacion::crear(x, n, canales, fs); }
 Audio juntarGrabacion(const Fuente& leer, int canales, double fs, size_t maximo) { return Grabacion::crear(leer, canales, fs, maximo); }
 // Lo último que se preparó en cada pista: al mover un punto de una zona, las demás no se rehacen.
 struct Motor::Preparadas { std::vector<Preparada> v; };
 void Motor::ponerZonas(int pista, const std::vector<Zona>& zonas) {
     if (!pistaValida(pista)) return;
+    // Verbo canta con la primera: la estudia entera, o el pedazo que se marcó.
+    if (tipos_[size_t(pista)].load(std::memory_order_relaxed) == Tipo::Verbo) { if (zonas.empty()) ponerVoz(pista, nullptr); else ponerVoz(pista, zonas[0].grabacion, size_t(std::max<int64_t>(0, zonas[0].inicio)), size_t(std::max<int64_t>(0, zonas[0].fin))); return; }
     double fs; { std::lock_guard<std::mutex> l(entrada_); fs = fs_; }
     std::lock_guard<std::mutex> l(estudio_);
     auto r = std::make_unique<ParZonas>();
@@ -436,13 +452,15 @@ float Motor::desfase(double paso) const noexcept {
 }
 
 void Motor::tramo(float* out, int n) noexcept {
-    struct Suceso { int cuadro; int altura; float fuerza; double largo; };
+    struct Suceso { int cuadro; int altura; float fuerza; double largo; int silaba; };
     const double porMuestra = double(bpm_) / 15.0 / fs_;
     float izq[kTramo] = {}, der[kTramo] = {}, ecoL[kTramo] = {}, ecoR[kTramo] = {}, espL[kTramo] = {}, espR[kTramo] = {};
 
     for (auto& pp : pistas_) {
         Pista& p = *pp;
-        if (!p.m) { p.nivel.store(0, std::memory_order_relaxed); continue; }
+        if (!p.m) { p.nivel.store(0, std::memory_order_relaxed); p.suena.fill(0); continue; }
+        // Quien escucha a una pista posterior la oye un tramo tarde: poco más de un milisegundo.
+        { const int q = p.m->escucha(); p.m->oir(q >= 0 && q < int(pistas_.size()) && pistas_[size_t(q)].get() != &p ? pistas_[size_t(q)]->suena.data() : nullptr, n); }
         std::array<Suceso, 32> s;
         int ns = 0;
         if (sonando_ && p.patron) {
@@ -455,7 +473,7 @@ void Motor::tramo(float* out, int n) noexcept {
                 for (; it != nn.end() && double(it->inicio) + suma < fin; ++it) {
                     const double t = it->inicio + double(desfase(it->inicio)) + suma;
                     if (t < base || t >= fin || ns == int(s.size())) continue;
-                    s[size_t(ns++)] = {std::clamp(int((t - base) / porMuestra), 0, n - 1), it->altura, it->fuerza, it->largo / porMuestra};
+                    s[size_t(ns++)] = {std::clamp(int((t - base) / porMuestra), 0, n - 1), it->altura, it->fuerza, it->largo / porMuestra, it->silaba};
                 }
             };
             mirar(0);
@@ -476,7 +494,7 @@ void Motor::tramo(float* out, int n) noexcept {
         if (!viva && !cola) {
             p.env *= 0.9f; if (p.env < 1e-4f) p.env = 0;
             p.gL = p.mL; p.gR = p.mR; p.gEco = p.mEco; p.gEsp = p.mEsp;
-            p.nivel.store(p.env, std::memory_order_relaxed);
+            p.nivel.store(p.env, std::memory_order_relaxed); p.suena.fill(0);
             continue;
         }
         const bool eq = !p.eq.plano(), f1 = p.fx[0].usa(), f2 = p.fx[1].usa();
@@ -492,6 +510,7 @@ void Motor::tramo(float* out, int n) noexcept {
             while (k < ns && s[size_t(k)].cuadro == i) {
                 const Suceso& e = s[size_t(k++)];
                 for (int j = 0; j < p.nSonando; ++j) if (p.sonando[size_t(j)].altura == e.altura) { p.m->off(e.altura); p.sonando[size_t(j)] = p.sonando[size_t(--p.nSonando)]; break; }
+                p.m->cantar(e.silaba, e.largo / fs_);
                 p.m->on(e.altura, e.fuerza);
                 // Si ya no caben más, sale la que está por terminar: ninguna queda sonando para siempre.
                 if (p.nSonando == kMaxSonando) {
@@ -505,6 +524,7 @@ void Motor::tramo(float* out, int n) noexcept {
             if (f1) p.fx[0].paso(l, r);
             if (f2) p.fx[1].paso(l, r);
             if (eq) p.eq.paso(l, r);
+            p.suena[size_t(i)] = 0.5f * (l + r);
             constexpr float c = 0.004f;
             p.gL += (p.mL - p.gL) * c; p.gR += (p.mR - p.gR) * c; p.gEco += (p.mEco - p.gEco) * c; p.gEsp += (p.mEsp - p.gEsp) * c;
             l *= p.gL; r *= p.gR;

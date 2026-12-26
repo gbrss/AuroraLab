@@ -241,6 +241,11 @@ private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
                 ver("recibe un sonido y reconoce su nota", esperar { enCinta() && e.pista.grabaciones?.zonas?.singleOrNull()?.raiz == 57 }, "${e.mensaje} ${e.pista.grabaciones?.zonas}"); val propio = tocar(57); ver("suena el propio", propio > .02f, propio)
                 EventQueue.invokeAndWait { e.muestras.editar(true) }; Thread.sleep(1200)
                 runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "cinta.png")) }
+                EventQueue.invokeAndWait { e.agregar(Tipo.VERBO); e.ponerLetra("Qué lindo es cantar") }
+                ver("separa la letra en sílabas", e.silabas(e.letra).size == 6, e.silabas(e.letra)); val voz = tocar(60); ver("canta la letra", voz > .02f, voz)
+                EventQueue.invokeAndWait { sistema.abrir(listOf(la)) }
+                ver("canta con una grabación", esperar { e.muestras.cargando.isEmpty() && !e.muestras.pensando && e.pista.tipo == Tipo.VERBO && e.pista.grabaciones?.zonas?.size == 1 && e.pista.valores[Vb.FUENTE] == .5f }, "${e.mensaje} ${e.pista.grabaciones?.zonas}"); val suya = tocar(60); ver("suena la voz grabada", suya > .02f, suya); Thread.sleep(300)
+                runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "verbo.png")) }
                 File("herramientas/prueba.mid").takeIf { it.isFile }?.let { mid ->
                     EventQueue.invokeAndWait { sistema.abrir(listOf(mid)) }; ver("importa la canción", esperar { e.p.compases == 24 && e.muestras.cargando.isEmpty() }, e.p.pistas.map { it.nombre })
                     val q = e.p.paraArchivo(false); val x = sistema.motorAparte(48000); var suma = 0.0; var n = 0L

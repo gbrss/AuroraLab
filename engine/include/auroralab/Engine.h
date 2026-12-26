@@ -23,7 +23,7 @@ constexpr int kMaster = kMaxPistas;  // como pista: eco, espacio y volumen final
 constexpr int kMaxCompases = 999;    // un patrón usa hasta 8; una canción entera, lo que haga falta
 constexpr int kPasosPorCompas = 16;
 
-enum class Tipo : int { Ninguna, Acida, Pulso, Prisma, Velo, Cobre, Giro, Fibra, Marea, Pixel, Cinta, Total };
+enum class Tipo : int { Ninguna, Acida, Pulso, Prisma, Velo, Cobre, Giro, Fibra, Marea, Pixel, Cinta, Verbo, Total };
 
 // Cada pista tiene 128 parámetros: los primeros 96 son de su máquina y los
 // siguientes, de su canal en la mezcla. Todos van de 0 a 1.
@@ -70,6 +70,11 @@ enum class Pixel : int { A, B, C, Mezcla, Resolucion, Muestreo, Barrido, Barrido
 // Filtro: deja pasar graves, banda o agudos. Destino del vaivén: altura, filtro o volumen. Modo: normal, completa o una voz.
 enum class Cinta : int { Afinar, Fino, Inicio, Deslizar, Filtro, Corte, Resonancia, Envolvente, Ataque, Caida, Sosten, Soltar, VaivenRitmo, VaivenFondo, VaivenDestino, Toque, Anchura, Modo, Volumen, Total };
 
+// Verbo: su letra se entrega aparte, con ponerLetra.
+// Humano: de una voz exacta, de robot, a una con respiración y pequeñas imperfecciones.
+// Fuente: la letra, una grabación u otra máquina. Modo: una sílaba por nota o la frase entera. Voces: varias o una.
+enum class Verbo : int { Fuente, Modo, Voces, Formante, Timbre, Humano, Aire, Consonantes, Articulacion, Coro, Sub, Deslizar, VaivenRitmo, VaivenFondo, Ataque, Soltar, Velocidad, Bandas, Oido, Anchura, Volumen, Total };
+
 enum class Canal : int { Volumen = kCanal, Pan, Graves, Medios, Agudos, Eco, Espacio, Mudo, Efecto1, Efecto2 = Efecto1 + kPorEfecto, Total = kParams };
 
 // Cada espacio de efecto usa seis parámetros: tipo (en centésimos), cuatro perillas y encendido.
@@ -94,6 +99,7 @@ struct Nota {
     float largo = 1;    // en pasos
     int32_t altura = 60;
     float fuerza = 0.8f;
+    int32_t silaba = -1;  // en Verbo, cuál dice; -1: la que siga
 };
 
 // Automatización: desde ese paso, el parámetro toma ese valor.
@@ -113,6 +119,8 @@ struct Patron {
 // hilo de audio, con muestras intercaladas de -1 a 1.
 class Grabacion;
 using Audio = std::shared_ptr<const Grabacion>;
+// Cómo se corta una letra: una sílaba por línea. Las que alargan la anterior son un guion bajo.
+std::string silabasDe(const std::string& letra);
 Audio crearGrabacion(const float* muestras, size_t cuadros, int canales, double frecuencia);
 // Igual, pero pide el sonido de a trozos para no tenerlo dos veces en memoria. "leer" llena el
 // bloque y devuelve cuántos cuadros puso; cero cuando se acaba.
@@ -200,6 +208,10 @@ public:
     // raíz es el mismo número. Se preparan aquí mismo, así que la primera vez puede tardar. Las
     // que no cambiaron se reutilizan. Puede llamarse desde cualquier hilo menos el de audio.
     void ponerZonas(int pista, const std::vector<Zona>& zonas);
+    // Lo que canta Verbo. Cada nota dice una sílaba.
+    void ponerLetra(int pista, const std::string& texto);
+    // O una voz grabada, para que las notas canten con ella. Los puntos van en cuadros; cero a cero es entera.
+    void ponerVoz(int pista, const Audio& voz, size_t desde = 0, size_t hasta = 0);
     void ponerTempo(float bpm);
     void ponerShuffle(float cantidad, bool semicorcheas);
     void ponerMetronomo(bool activo, float volumen);
@@ -230,6 +242,7 @@ public:
     uint32_t perdidos() const { return perdidos_.load(std::memory_order_relaxed); }
 
 private:
+    std::array<std::atomic<Tipo>, size_t(kMaxPistas)> tipos_{};  // lo que se pidió poner en cada pista
     enum class Op : uint8_t { Param, Patron, Tempo, Shuffle, Metronomo, Tocar, Detener, Silencio,
                               NotaOn, NotaOff, Control, Flexion, PistaMidi, Aprender, Asignar,
                               Tipo, Zona, Cancion, Recurso };

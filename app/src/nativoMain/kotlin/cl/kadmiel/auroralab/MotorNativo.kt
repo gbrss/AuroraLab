@@ -9,7 +9,9 @@ internal object Jni {
     external fun midi(h: Long, datos: ByteArray, desde: Int, n: Int)
     external fun tipo(h: Long, pista: Int, tipo: Int)
     external fun param(h: Long, pista: Int, p: Int, v: Float)
-    external fun patron(h: Long, pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray)
+    external fun patron(h: Long, pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray, silabas: IntArray)
+    external fun letra(h: Long, pista: Int, texto: ByteArray)
+    external fun silabas(texto: ByteArray): ByteArray
     external fun formulas(h: Long, pista: Int, una: String, otra: String): Int
     external fun zonas(h: Long, pista: Int, audios: LongArray, datos: DoubleArray)
     external fun tempo(h: Long, v: Float)
@@ -53,7 +55,9 @@ internal object Jni {
 class MotorNativo internal constructor(private val h: Long) : MotorAparte {
     override fun tipo(pista: Int, tipo: Int) = Jni.tipo(h, pista, tipo)
     override fun param(pista: Int, p: Int, v: Float) = Jni.param(h, pista, p, v)
-    override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray) = Jni.patron(h, pista, compases, notas, puntos)
+    override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray, silabas: IntArray) = Jni.patron(h, pista, compases, notas, puntos, silabas)
+    override fun letra(pista: Int, texto: String) = Jni.letra(h, pista, texto.encodeToByteArray())
+    override fun silabas(texto: String) = Jni.silabas(texto.encodeToByteArray()).decodeToString().let { if (it.isEmpty()) emptyList() else it.split('\n') }
     override fun formulas(pista: Int, una: String, otra: String) = Jni.formulas(h, pista, una, otra)
     override fun zonas(pista: Int, audios: LongArray, datos: DoubleArray) = Jni.zonas(h, pista, audios, datos)
     override fun tempo(v: Float) = Jni.tempo(h, v)

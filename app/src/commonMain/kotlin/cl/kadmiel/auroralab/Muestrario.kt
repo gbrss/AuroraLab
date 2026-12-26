@@ -198,6 +198,11 @@ class Muestrario(private val e: Estudio, private val s: Sistema) {
         e.marcar(); sumar(l.nuevas)
         // Lo que llega desde el menú o desde otra app no reemplaza lo que ya suena: va a una máquina nueva.
         val aqui = editando || e.vista == Vista.GRABACIONES || e.vista == Vista.PRESETS
+        if (e.pista.tipo == Tipo.VERBO && l.nombre.isEmpty() && aqui) {
+            // Verbo canta con una sola grabación, y pasa a usarla de inmediato.
+            poner(listOf(l.zonas[0].copy(desde = 0, hasta = 127))); e.poner(e.p.cambiar(e.p.sel) { it.con(Vb.FUENTE, .5f) }); e.vista = Vista.MAQUINA; e.guardar()
+            return e.decir("Lista: cada tecla canta la sílaba que sigue")
+        }
         if (e.pista.tipo == Tipo.PULSO && l.nombre.isEmpty() && aqui) {
             // Cada sonido va a un golpe, partiendo por el que se está viendo.
             val nuevos = l.zonas.take(8 - golpe).mapIndexed { i, z -> (golpe + i).let { g -> z.copy(desde = g, hasta = g, raiz = g, afinar = 0f, bucle = 0, vuelta = 0, vueltas = 1) } }

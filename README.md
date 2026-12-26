@@ -12,7 +12,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 [![Linux](https://img.shields.io/badge/⬇_Linux-Debian_y_Ubuntu-e85fd9?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-linux)
 [![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
-![Versión](https://img.shields.io/badge/versión-0.5.0_de_prueba-a855f7)
+![Versión](https://img.shields.io/badge/versión-0.6.0_de_prueba-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
 ![C++17](https://img.shields.io/badge/motor-C++17-00599c?logo=cplusplus&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/interfaz-Kotlin-7f52ff?logo=kotlin&logoColor=white)
@@ -42,6 +42,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 | 🌊 **Marea** | Siete sierras por voz para acordes y melodías enormes |
 | 👾 **Píxel** | El sonido se escribe con fórmulas de 8 bits, y dos de ellas se mezclan |
 | 📼 **Cinta** | Sampler con 36 instrumentos grabados de verdad: piano, guitarras, cuerdas, vientos, percusión y batería. También toca tus propios sonidos |
+| 🎤 **Verbo** | Canta la letra que escribas, en español: mujer, hombre, niño, robot, coro, gigante o susurro. También es un vocoder que canta con tu voz grabada o con otra máquina |
 | 🎙️ **Tus sonidos** | Impórtalos en WAV, FLAC, MP3, OGG, AIFF o SFZ, o grábalos con el micrófono. AuroraLab reconoce la nota, busca el bucle y los corta en golpes |
 | ✨ **Efectos** | 24 distintos, con hasta cuatro perillas: distorsión, compresor, coro, flanger, fases, retardo, sala, ecualizador, cabina, vinilo, puerta y más. Dos por máquina y dos en el máster |
 | 📈 **Automatización** | Cualquier perilla se mueve sola: grábala en vivo o dibuja su curva |
@@ -110,6 +111,14 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 ### Editor de grabaciones
 
 <img src="docs/cinta-editor.png" alt="La onda con su comienzo, final y bucle, y el mapa de teclas" width="760">
+
+### Verbo
+
+<img src="docs/verbo.png" alt="Una boca que canta la letra, con las perillas de la voz" width="760">
+
+### La letra sobre las notas
+
+<img src="docs/verbo-notas.png" alt="Cada nota con la sílaba que canta" width="760">
 
 ### Tus sonidos
 
@@ -196,6 +205,23 @@ Al abrir, AuroraLab consulta el número de la última versión. Si hay una nueva
 - Los instrumentos **SFZ** se importan junto con sus sonidos, o en un ZIP.
 - Una canción o un preset con grabaciones propias se exporta con ellas dentro: en otro equipo suena igual.
 
+### 🎤 Hacer cantar a Verbo
+
+1. Toca la boca, escribe la letra y pulsa **Listo**. Puede ser una para todos los patrones o distinta en cada uno.
+2. Toca el teclado o pon notas en **Editar**: cada una canta la sílaba que sigue, y las que suenan juntas dicen la misma.
+3. Elige una voz con las flechas y ajústala con **Boca**, **Timbre**, **Humano** y **Aire**.
+
+| Escribes | Qué pasa |
+| --- | --- |
+| `lu_na` | La sílaba *lu* dura una nota más |
+| `can-ción` | El guion corta la sílaba donde tú digas |
+| `te'amo` | El apóstrofo une dos palabras en una nota |
+
+- **Modo Frase**: cada nota dice una línea completa de la letra.
+- **Canta: Tu voz**: graba o importa una frase, y Verbo la lleva a las notas que toques.
+- **Canta: Máquina**: Verbo toma el sonido de otra máquina de la canción, como un vocoder clásico.
+- La pronunciación es la del español. Se entiende mejor en notas graves y medias que en las muy agudas.
+
 ### 📥 Importar un MIDI
 
 1. Abre **Menú > Importar un archivo** y elige el archivo. También puedes abrirlo desde el explorador con AuroraLab.
@@ -236,7 +262,8 @@ Un archivo `.aurora` es texto JSON. Cada parámetro va de 0 a 1 y los que falten
 - [x] Inglés, francés, portugués, alemán y ruso
 - [x] Cobre, Giro, Fibra, Marea, Píxel y 24 efectos
 - [x] Cinta, un sampler con instrumentos grabados y tus propios sonidos, también en Pulso
-- [ ] Verbo, un vocoder, y Trama, una máquina modular
+- [x] Verbo, una voz que canta tu letra, y vocoder
+- [ ] Trama, una máquina modular con cables
 - [ ] Ajustes según el uso real, y versión 1.0
 - [ ] [Comunidad](docs/COMUNIDAD.md): compartir sonidos, skins y canciones, remixes y colaboraciones
 

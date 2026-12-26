@@ -1,18 +1,14 @@
-Llegó **Cinta**, el sampler: instrumentos grabados de verdad y tus propios sonidos.
+Llegó **Verbo**: escribes una letra y la canta.
 
-- **36 instrumentos y dos baterías**: piano, piano eléctrico, órgano, guitarras, bajos, cuerdas, maderas, bronces, láminas, percusión y más.
-- **Tus canciones MIDI los usan**: cada parte entra con su instrumento.
-- **Tus propios sonidos**: importa WAV, FLAC, MP3, OGG o AIFF, comparte un audio desde otra app o graba con el micrófono.
-- **AuroraLab ayuda**: reconoce la nota, busca un bucle que no se note y corta un ritmo en golpes, uno por tecla.
-- **Editor de grabaciones**: comienzo, final y bucle sobre la onda, y un mapa para decidir con qué teclas y fuerza suena cada una.
-- **Pulso acepta grabaciones**: toca el nombre de un golpe para cambiarlo por un sonido tuyo.
-- **Instrumentos SFZ**, sueltos o en un ZIP.
-- **Canciones y presets con tus sonidos dentro**, para abrirlos en otro equipo.
-- **Pedal de sostener** del controlador MIDI.
+- **Escribe y toca**: cada nota canta una sílaba, y en el editor la ves escrita sobre la nota.
+- **Siete voces** para empezar: mujer, hombre, niño, robot, coro, gigante y susurro. Con las perillas de boca, timbre, humano y aire haces las tuyas.
+- **Una letra para cada patrón**, o la misma para todos.
+- **Una nota, una frase**: en el modo Frase, cada nota dice una línea completa.
+- **Tu voz en cualquier nota**: graba una frase con el micrófono o importa un audio, y Verbo la canta con la melodía que toques.
+- **Vocoder con otra máquina**: Verbo toma el sonido de otra, como una batería o una voz puesta en Cinta, y lo lleva a las notas que toques.
+- **Se guarda con la canción** y con tus presets.
 
-El micrófono se pide recién cuando quieres grabar. Los instrumentos son de dominio público; [aquí están sus autores](https://github.com/gbrss/AuroraLab#-instrumentos-grabados).
-
-La descarga pesa unos 10 MB más que la anterior.
+La letra se pronuncia en español. En las notas muy agudas se entiende menos, como pasa con cualquier voz.
 
 | Sistema | Archivo |
 | --- | --- |

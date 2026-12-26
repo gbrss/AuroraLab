@@ -191,7 +191,7 @@ object Midi {
             }
             trozo(ArrayList<Byte>().apply {
                 nombre(q.nombre)?.let { b(0, 0xFF, 3); v(it.size); addAll(it.toList()) }
-                b(0, 0xC0 or canal, when (q.tipo) { Tipo.ACIDA -> 38; Tipo.PULSO -> 0; Tipo.PRISMA -> 81; Tipo.VELO -> 89; Tipo.COBRE -> 4; Tipo.GIRO -> 16; Tipo.FIBRA -> 24; Tipo.MAREA -> 90; Tipo.PIXEL -> 80; Tipo.CINTA -> PROGRAMAS[q.grabaciones?.instrumento] ?: 0 })
+                b(0, 0xC0 or canal, when (q.tipo) { Tipo.ACIDA -> 38; Tipo.PULSO -> 0; Tipo.PRISMA -> 81; Tipo.VELO -> 89; Tipo.COBRE -> 4; Tipo.GIRO -> 16; Tipo.FIBRA -> 24; Tipo.MAREA -> 90; Tipo.PIXEL -> 80; Tipo.VERBO -> 54; Tipo.CINTA -> PROGRAMAS[q.grabaciones?.instrumento] ?: 0 })
                 b(0, 0xB0 or canal, 7, (q.valores[Ca.VOLUMEN] / .75f * 100).roundToInt().coerceIn(0, 127), 0, 0xB0 or canal, 10, (q.valores[Ca.LADO] * 127 + .01f).roundToInt().coerceIn(0, 127))
                 var antes = 0
                 ev.sortedWith(compareBy({ it.first }, { it.second })).forEach { (t, _, m) -> v(t - antes); b(*m); antes = t }

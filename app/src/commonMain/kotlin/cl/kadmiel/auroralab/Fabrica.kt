@@ -154,8 +154,19 @@ object Fabrica {
         i("Timbales", "timbales", Ci.SOLTAR to .7f, Ci.TOQUE to .8f, Ci.VOLUMEN to .75f),
         i("Batería", "bateria", Ci.MODO to .5f, Ci.TOQUE to .85f, Ci.VOLUMEN to .75f)
     )
+    private fun canta(n: String, vararg v: Pair<Int, Float>) = Preset(Tipo.VERBO, n, mapOf(Vb.RAPIDEZ to .45f, *v))
+    private val verbo = listOf(
+        canta("Mujer", Vb.BOCA to .6f, Vb.TIMBRE to .4f, Vb.HUMANO to .85f, Vb.AIRE to .2f, Vb.FONDO to .42f),
+        canta("Hombre", Vb.BOCA to .46f, Vb.TIMBRE to .4f, Vb.HUMANO to .85f, Vb.AIRE to .13f, Vb.FONDO to .4f),
+        canta("Niño", Vb.BOCA to .72f, Vb.TIMBRE to .42f, Vb.HUMANO to 1f, Vb.AIRE to .18f, Vb.FONDO to .2f),
+        canta("Robot", Vb.BOCA to .5f, Vb.TIMBRE to .62f, Vb.HUMANO to 0f, Vb.AIRE to .03f, Vb.FONDO to 0f, Vb.DESLIZAR to 0f),
+        canta("Coral", Vb.BOCA to .53f, Vb.TIMBRE to .42f, Vb.HUMANO to .8f, Vb.AIRE to .18f, Vb.CORO to .7f, Vb.ANCHURA to 1f, Vb.FONDO to .35f, Vb.ATAQUE to .12f, Vb.SOLTAR to .35f),
+        canta("Gigante", Vb.BOCA to .3f, Vb.TIMBRE to .45f, Vb.HUMANO to .7f, Vb.AIRE to .1f, Vb.SUB to .3f, Vb.FONDO to .25f),
+        canta("Susurro", Vb.BOCA to .52f, Vb.HUMANO to 1f, Vb.AIRE to 1f),
+        canta("Vocoder", Vb.TIMBRE to .55f, Vb.HUMANO to 0f, Vb.AIRE to .04f, Vb.FONDO to 0f, Vb.CORO to .35f, Vb.ANCHURA to .8f, Vb.MODO to 1f)
+    )
     /** Desde qué do conviene mostrar el teclado para cada instrumento de Cinta. */
     fun octava(g: Grabaciones?) = when (g?.instrumento) { "bateria", "bajo", "contrabajo", "tuba", "timbales" -> 36; "chelos", "fagot", "trombon" -> 48; "glock", "xilofono" -> 72; else -> 60 }
-    fun de(t: Tipo) = when (t) { Tipo.ACIDA -> acida; Tipo.PULSO -> pulso; Tipo.PRISMA -> prisma; Tipo.VELO -> velo; Tipo.COBRE -> cobre; Tipo.GIRO -> giro; Tipo.FIBRA -> fibra; Tipo.MAREA -> marea; Tipo.PIXEL -> pixel; Tipo.CINTA -> cinta }
+    fun de(t: Tipo) = when (t) { Tipo.ACIDA -> acida; Tipo.PULSO -> pulso; Tipo.PRISMA -> prisma; Tipo.VELO -> velo; Tipo.COBRE -> cobre; Tipo.GIRO -> giro; Tipo.FIBRA -> fibra; Tipo.MAREA -> marea; Tipo.PIXEL -> pixel; Tipo.CINTA -> cinta; Tipo.VERBO -> verbo }
     fun preset(t: Tipo, nombre: String) = de(t).first { it.nombre == nombre }
 }

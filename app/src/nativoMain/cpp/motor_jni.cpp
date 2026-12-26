@@ -31,13 +31,15 @@ JNI(void, render)(JNIEnv* e, jobject, jlong h, jfloatArray destino) {
 }
 JNI(void, tipo)(JNIEnv*, jobject, jlong h, jint t, jint q) { en(h).ponerTipo(t, Tipo(q)); }
 JNI(void, param)(JNIEnv*, jobject, jlong h, jint t, jint p, jfloat v) { en(h).ponerParam(t, p, v); }
-JNI(void, patron)(JNIEnv* e, jobject, jlong h, jint t, jint compases, jfloatArray notas, jfloatArray puntos) {
+JNI(void, patron)(JNIEnv* e, jobject, jlong h, jint t, jint compases, jfloatArray notas, jfloatArray puntos, jintArray silabas) {
     Patron p;
     p.compases = compases;
     std::vector<float> d(size_t(e->GetArrayLength(notas)));
     e->GetFloatArrayRegion(notas, 0, jsize(d.size()), d.data());
     p.notas.reserve(d.size() / 4);
     for (size_t i = 0; i + 3 < d.size(); i += 4) p.notas.push_back({d[i], d[i + 1], int(d[i + 2]), d[i + 3]});
+    std::vector<jint> q(std::min(p.notas.size(), size_t(e->GetArrayLength(silabas)))); e->GetIntArrayRegion(silabas, 0, jsize(q.size()), q.data());
+    for (size_t i = 0; i < q.size(); ++i) p.notas[i].silaba = q[i];
     d.resize(size_t(e->GetArrayLength(puntos)));
     e->GetFloatArrayRegion(puntos, 0, jsize(d.size()), d.data());
     p.puntos.reserve(d.size() / 3);
@@ -47,6 +49,15 @@ JNI(void, patron)(JNIEnv* e, jobject, jlong h, jint t, jint compases, jfloatArra
 JNI(jint, formulas)(JNIEnv* e, jobject, jlong h, jint t, jstring una, jstring otra) {
     const auto texto = [&](jstring s) { const char* c = e->GetStringUTFChars(s, nullptr); std::string r = c ? c : ""; if (c) e->ReleaseStringUTFChars(s, c); return r; };
     return en(h).ponerFormulas(t, texto(una), texto(otra));
+}
+JNI(void, letra)(JNIEnv* e, jobject, jlong h, jint t, jbyteArray texto) {
+    std::string s(size_t(e->GetArrayLength(texto)), ' '); e->GetByteArrayRegion(texto, 0, jsize(s.size()), reinterpret_cast<jbyte*>(s.data())); en(h).ponerLetra(t, s);
+}
+// Las sílabas de una letra, una por línea.
+JNI(jbyteArray, silabas)(JNIEnv* e, jobject, jbyteArray texto) {
+    std::string s(size_t(e->GetArrayLength(texto)), ' '); e->GetByteArrayRegion(texto, 0, jsize(s.size()), reinterpret_cast<jbyte*>(s.data())); const std::string r = silabasDe(s);
+    jbyteArray b = e->NewByteArray(jsize(r.size())); if (b) e->SetByteArrayRegion(b, 0, jsize(r.size()), reinterpret_cast<const jbyte*>(r.data()));
+    return b;
 }
 // Grabaciones. La dirección es la de un Audio, que vive hasta que se suelta.
 JNI(jlong, abrirAudio)(JNIEnv* e, jobject, jbyteArray datos, jint maximo, jdoubleArray ficha) {

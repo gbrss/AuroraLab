@@ -112,6 +112,7 @@ private fun Marco(e: Estudio, animar: Boolean) {
                         Tipo.MAREA -> Marea(e)
                         Tipo.PIXEL -> Pixel(e)
                         Tipo.CINTA -> Cinta(e)
+                        Tipo.VERBO -> Verbo(e)
                     }
                     Vista.GRABACIONES -> Grabaciones(e)
                     Vista.PRESETS -> Presets(e)

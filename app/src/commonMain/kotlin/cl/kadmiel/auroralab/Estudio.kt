@@ -110,7 +110,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     internal fun poner(n: Proyecto) {
         val antes = p.pistas; val q = antes.find { it.id == p.sel }
         p = n; sincronizar()
-        if (q != null && (pista.id != q.id || pista.tipo != q.tipo)) { editandoFormula = false; muestras.olvidar() }
+        if (q != null && (pista.id != q.id || pista.tipo != q.tipo)) { editandoFormula = false; editandoLetra = false; muestras.olvidar() }
         if (q != null && (pista.id != q.id || pista.formulas != q.formulas)) errorFormula = null
         if (antes !== n.pistas) automatizados = n.pistas.mapNotNull { q -> q.automatizados.takeIf { it.isNotEmpty() }?.let { q.id to it } }.toMap()
     }
@@ -229,16 +229,34 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         if (r < 0 && pista.formulas != una to otra) { marcar(); poner(p.cambiar(p.sel) { it.copy(formulas = una to otra) }) }
     }
 
+    // Letra de Verbo
+    var editandoLetra by mutableStateOf(false)
+    /** Si lo que se escribe es solo para el patrón que está puesto. */
+    val letraPropia get() = patron.letra != null
+    val letra get() = pista.letraDe(pista.actual)
+    fun silabas(t: String) = motor.silabas(t)
+    fun ponerLetra(t: String) {
+        val l = Canto.limpiar(t); if (l == letra) return
+        marcar(); poner(if (letraPropia) p.cambiar(p.sel) { x -> x.copy(patrones = x.patrones + (x.actual to x.patron.copy(letra = l))) } else p.cambiar(p.sel) { it.copy(letra = l) })
+    }
+    fun apartarLetra(si: Boolean) { if (si == letraPropia) return; marcar(); poner(p.cambiar(p.sel) { x -> x.copy(patrones = x.patrones + (x.actual to x.patron.copy(letra = if (si) x.letra else null))) }) }
+    /** Lo que dice cada nota del patrón que se ve, para mostrarlo en ella. */
+    fun dichas(): Map<Int, String> {
+        if (pista.tipo != Tipo.VERBO || pista.valores[Vb.FUENTE] > .25f || pista.valores[Vb.MODO] > .5f) return emptyMap()
+        val l = silabas(letra); if (l.isEmpty()) return emptyMap(); val n = patron.visibles; val t = Canto.turnos(n)
+        return n.indices.associate { n[it].id to l[t[it] % l.size] }
+    }
+
     // Presets
     fun presets(t: Tipo) = Fabrica.de(t) + propios.filter { it.tipo == t }
     fun cargar(q: Preset) {
         marcar()
         // El teclado va al registro del instrumento, salvo que ya se haya corrido a mano.
         val octava = if (pista.tipo == Tipo.CINTA && pista.octava == Fabrica.octava(pista.grabaciones)) Fabrica.octava(q.grabaciones) else pista.octava
-        poner(p.cambiar(p.sel) { it.con(q.todos()).copy(preset = q.nombre, formulas = q.formulas, grabaciones = q.grabaciones, octava = octava) }); pantalla = null; muestras.elegir(0)
+        poner(p.cambiar(p.sel) { it.con(q.todos()).copy(preset = q.nombre, formulas = q.formulas, grabaciones = q.grabaciones ?: it.grabaciones.takeIf { _ -> it.tipo == Tipo.VERBO }, letra = q.letra ?: it.letra, octava = octava) }); pantalla = null; muestras.elegir(0)
     }
     fun presetVecino(d: Int) { val l = presets(pista.tipo); val i = l.indexOfFirst { it.nombre == pista.preset }; cargar(l[if (i < 0) 0 else (i + d + l.size) % l.size]) }
-    private fun actual() = Preset(pista.tipo, pista.preset, pista.tipo.params.associate { it.i to pista.valores[it.i] }, pista.formulas, pista.grabaciones)
+    private fun actual() = Preset(pista.tipo, pista.preset, pista.tipo.params.associate { it.i to pista.valores[it.i] }, pista.formulas, pista.grabaciones, pista.letra.takeIf { pista.tipo == Tipo.VERBO })
     fun guardarPreset(nombre: String) {
         val n = Archivos.limpiar(nombre); val t = pista.tipo
         if (n.isEmpty()) return decir("Escribe un nombre para el preset")
@@ -306,7 +324,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     private fun abrirProyecto(q: Proyecto) {
         parar(); marcar(); callar()
         enMotor?.pistas?.forEach { motor.tipo(it.id, 0) }; enMotor = null  // nada del proyecto anterior sigue sonando
-        editando = false; editandoFormula = false; errorFormula = null; carril = null; muestras.olvidar(); partir = 0; verDesde = 0; desde = 0; pantalla = null
+        editando = false; editandoFormula = false; editandoLetra = false; errorFormula = null; carril = null; muestras.olvidar(); partir = 0; verDesde = 0; desde = 0; pantalla = null
         poner(q); verCompases = listOf(16, 32, 64, 128).firstOrNull { it >= q.compases } ?: 128; ajustarVista(); guardar()
     }
     fun nuevo() {
@@ -592,11 +610,15 @@ fun enviar(motor: Motor, n: Proyecto, a: Proyecto?, grabaciones: (Int, Grabacion
         if (nueva) motor.tipo(s, x.tipo.num)
         if (nueva || y?.valores !== x.valores) for (i in 0 until PARAMS) if (i != Ca.MUDO && (nueva || y?.valores?.get(i) != x.valores[i])) motor.param(s, i, x.valores[i])
         fun callada(q: Pista, hay: Boolean) = q.mudo || (hay && !q.solo)
+        // En Verbo cada nota sabe su sílaba: si cambia la letra, cambian también las notas.
+        val canto = if (x.tipo == Tipo.VERBO) Canto.de(n, x, motor::silabas) else null
+        val otraLetra = canto != null && (nueva || a == null || y == null || canto != Canto.de(a, y, motor::silabas))
+        if (canto != null && otraLetra) motor.letra(s, canto.texto)
         if (x.formulas != null && (nueva || y?.formulas != x.formulas)) motor.formulas(s, x.formulas.first, x.formulas.second)
         if (nueva || y?.grabaciones != x.grabaciones) grabaciones(s, x.grabaciones)
         if (nueva || y == null || callada(x, solo) != callada(y, soloA)) motor.param(s, Ca.MUDO, if (callada(x, solo)) 1f else 0f)
-        if (n.cancion) { if (nueva || todas || y?.clips !== x.clips || y.patrones !== x.patrones || (y.valores !== x.valores && x.automatizados.isNotEmpty())) motor.patron(s, max(1, compases), n.corrido(x), n.corridoPuntos(x)) }
-        else if (nueva || todas || y?.patron !== x.patron) x.patron.let { q -> motor.patron(s, q.compases, q.visibles.flatMap { listOf(it.inicio, it.largo, it.altura.toFloat(), it.fuerza) }.toFloatArray(), buildList { q.puntos { t, p, v -> add(t); add(p.toFloat()); add(v) } }.toFloatArray()) }
+        if (n.cancion) { if (nueva || todas || otraLetra || y?.clips !== x.clips || y.patrones !== x.patrones || (y.valores !== x.valores && x.automatizados.isNotEmpty())) { val dicen = ArrayList<Int>(); motor.patron(s, max(1, compases), n.corrido(x, canto, dicen), n.corridoPuntos(x), dicen.toIntArray()) } }
+        else if (nueva || todas || otraLetra || y?.patron !== x.patron) x.patron.let { q -> motor.patron(s, q.compases, q.visibles.flatMap { listOf(it.inicio, it.largo, it.altura.toFloat(), it.fuerza) }.toFloatArray(), buildList { q.puntos { t, p, v -> add(t); add(p.toFloat()); add(v) } }.toFloatArray(), canto?.silabas(x.actual, q.visibles) ?: IntArray(0)) }
     }
     if (modo) motor.cancion(n.cancion)
     if (todas || a?.zona != n.zona || a?.repetir != n.repetir) {

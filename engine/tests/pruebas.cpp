@@ -9,6 +9,8 @@
 #include <vector>
 
 #include "../src/Muestra.h"
+#include "../src/Habla.h"
+#include "../src/Vocoder.h"
 #include "auroralab/Analisis.h"
 
 using namespace auroralab;
@@ -167,7 +169,7 @@ static void hilos() {
     std::thread c([&] { while (!fin) { const uint8_t d[] = {0x90, 60, 100, 60, 0, 0xB0, 1, 64}; m.midi(d, 8); std::this_thread::yield(); } });
     Patron p; for (int i = 0; i < 100; ++i) p.notas.push_back({float(i % 16), 1, 40 + i % 30, .8f});
     std::vector<float> onda(3000); for (size_t i = 0; i < onda.size(); ++i) onda[i] = float(std::sin(double(i) * .1));
-    for (int i = 0; i < 20000; ++i) { if (i % 50 == 0) { m.ponerTipo(i / 50 % 14, Tipo(i / 50 % int(Tipo::Total))); Zona z; z.grabacion = crearGrabacion(onda.data(), onda.size() - size_t(i % 200), 1, 44100); z.bucle = i / 50 % 3; m.ponerZonas(i / 50 % 14, {z, z}); } m.ponerPatron(i % 14, p); m.ponerParam(i % 14, i % kParams, float(i % 100) / 100); Evento e; while (m.leerEvento(e)) {} float o[256]; m.onda(o, 256); if (i % 64 == 0) std::this_thread::sleep_for(std::chrono::microseconds(200)); }
+    for (int i = 0; i < 20000; ++i) { if (i % 50 == 0) { m.ponerTipo(i / 50 % 14, Tipo(i / 50 % int(Tipo::Total))); Zona z; z.grabacion = crearGrabacion(onda.data(), onda.size() - size_t(i % 200), 1, 44100); z.bucle = i / 50 % 3; m.ponerZonas(i / 50 % 14, {z, z});  m.ponerLetra(i / 50 % 14, i % 100 ? "canta conmigo_ glo-ria" : ""); m.ponerVoz(i / 50 % 14, z.grabacion); } m.ponerPatron(i % 14, p); m.ponerParam(i % 14, i % kParams, float(i % 100) / 100); Evento e; while (m.leerEvento(e)) {} float o[256]; m.onda(o, 256); if (i % 64 == 0) std::this_thread::sleep_for(std::chrono::microseconds(200)); }
     fin = true; a.join(); c.join();
 }
 
@@ -311,7 +313,7 @@ static void poner(Motor& m, int pista, Tipo t) {
 
 static void nuevas() {
     std::puts("máquinas nuevas");
-    static const char* n[] = {"", "Ácida", "Pulso", "Prisma", "Velo", "Cobre", "Giro", "Fibra", "Marea", "Píxel", "Cinta"};
+    static const char* n[] = {"", "Ácida", "Pulso", "Prisma", "Velo", "Cobre", "Giro", "Fibra", "Marea", "Píxel", "Cinta", "Verbo"};
     for (int t = int(Tipo::Cobre); t < int(Tipo::Total); ++t) {
         for (double fs : {44100.0, 48000.0, 96000.0}) for (int nota : {33, 45, 57, 69, 81}) {
             Motor m; m.prepararSalida(fs); poner(m, 0, Tipo(t));
@@ -321,6 +323,7 @@ static void nuevas() {
             if (t == int(Tipo::Giro)) { pon(int(Giro::Vibrato), 0); pon(int(Giro::Fondo), 0); }
             if (t == int(Tipo::Fibra)) { pon(int(Fibra::Desafinar), 0); pon(int(Fibra::Duracion), 1); pon(int(Fibra::Rigidez), .3f); }
             if (t == int(Tipo::Marea)) { pon(int(Marea::Densidad), 0); pon(int(Marea::Mezcla), 0); pon(int(Marea::Sub), 0); }
+            if (t == int(Tipo::Verbo)) { pon(int(Verbo::Humano), 0); pon(int(Verbo::VaivenFondo), 0); pon(int(Verbo::Aire), 0); }
             m.notaOn(0, nota, .8f); auto x = sacar(m, fs, 1.4); const double f0 = 440 * std::pow(2, (nota - 69) / 12.0), c = desviacion(x, fs, f0, size_t(fs * .3), size_t(fs));
             EXIGIR(std::fabs(c) <= 3, "%s nota %d a %.0f Hz: %.1f cents", n[t], nota, fs, c);
         }
@@ -562,9 +565,40 @@ static void lecturaJusta() {
     EXIGIR(peor < 1e-4f, "salta %f", double(peor));
 }
 
+// Verbo: sílabas, afinación con las tres fuentes, y que nada quede sonando.
+static void verbo() {
+    std::puts("Verbo");
+    const auto corta = [](const char* t) { std::string r; for (const auto& q : leerLetra(t)) { if (!r.empty()) r += '|'; r += q.texto; } return r; };
+    for (const auto& [t, bien] : std::vector<std::pair<const char*, const char*>>{{"transporte construcción", "trans|por|te|cons|truc|ción"}, {"Murciélago Uruguay", "Mur|cié|la|go|U|ru|guay"}, {"examen pingüino", "e|xa|men|pin|güi|no"}, {"te'amo glo_ria", "te'a|mo|glo|_|ria"}, {"país búho", "pa|ís|bú|ho"}, {" ¿...? ", ""}})
+        EXIGIR(corta(t) == bien, "\"%s\" se cortó %s", t, corta(t).c_str());
+    const int F = int(Verbo::Fuente); const auto nuda = [](Motor& m) { m.ponerParam(0, int(Verbo::Humano), 0); m.ponerParam(0, int(Verbo::VaivenFondo), 0); m.ponerParam(0, int(Verbo::Aire), 0); };
+    for (double fs : {44100.0, 48000.0, 96000.0}) for (int n : {45, 57, 69}) {
+        Motor m; m.prepararSalida(fs); m.ponerTipo(0, Tipo::Verbo); nuda(m); m.ponerLetra(0, "la"); m.notaOn(0, n, .8f); const auto x = sacar(m, fs, 1.4);
+        const double c = desviacion(x, fs, 440 * std::pow(2, (n - 69) / 12.0), size_t(fs * .4), size_t(fs * .9)); EXIGIR(std::fabs(c) <= 3, "Verbo, nota %d a %.0f Hz: %.1f cents", n, fs, c);
+    }
+    // Una voz de juguete: tres golpes de un tono con silencio entre ellos son tres sílabas.
+    std::vector<float> v(48000 * 2, 0.f); for (int k = 0; k < 3; ++k) for (int i = 0; i < 14400; ++i) { double y = 0; for (int h = 1; h < 30; ++h) y += std::sin(2 * kPi * 140 * h * i / 48000) / h; v[size_t(4800 + k * 28800 + i)] = float(.3 * y * std::sin(kPi * i / 14400)); }
+    const Audio voz = crearGrabacion(v.data(), v.size(), 1, 48000); const auto e = estudiarVoz(voz);
+    EXIGIR(e->silabas.size() == 3, "encontró %d sílabas y eran 3", int(e->silabas.size())); for (size_t k = 0; k < std::min<size_t>(3, e->silabas.size()); ++k) EXIGIR(std::abs(e->silabas[k].sosten - (50 + int(k) * 120)) <= 6, "la vocal %d quedó en %d", int(k), e->silabas[k].sosten);
+    EXIGIR(estudiarVoz(nullptr)->silabas.empty(), "sin voz no hay sílabas"); { std::vector<float> nada(20000, 0.f); EXIGIR(estudiarVoz(crearGrabacion(nada.data(), nada.size(), 1, 44100))->silabas.empty(), "el silencio no tiene sílabas"); }
+    { Motor m; m.prepararSalida(48000); m.ponerTipo(0, Tipo::Verbo); nuda(m); m.ponerParam(0, F, .5f); m.ponerVoz(0, voz); m.notaOn(0, 57, .8f); auto x = sacar(m, 48000, 2); const double c = desviacion(x, 48000, 220, 28800, 48000);
+      EXIGIR(std::fabs(c) <= 3, "con la voz grabada: %.1f cents", c); EXIGIR(pico(x, 72000) > .02f, "la vocal no se sostuvo"); m.notaOff(0, 57); x = sacar(m, 48000, 3); EXIGIR(pico(x, 96000) < 1e-4f, "la voz grabada quedó sonando"); }
+    // Con otra máquina: suena cuando ella suena y calla cuando ella calla, también si está antes o después.
+    for (int otra : {1, 5}) for (int yo : {0, 6}) { Motor m; m.prepararSalida(48000); m.ponerTipo(yo, Tipo::Verbo); m.ponerParam(yo, F, 1); m.ponerParam(yo, int(Verbo::Oido), float(otra) / 13); m.ponerTipo(otra, Tipo::Prisma); m.ponerParam(otra, int(Canal::Mudo), 1);
+      m.notaOn(yo, 45, .8f); auto x = sacar(m, 48000, .6); const float solo = pico(x, 0); m.notaOn(otra, 57, .9f); x = sacar(m, 48000, .8); const float junto = pico(x, 9600); m.notaOff(otra, 57); sacar(m, 48000, 4); x = sacar(m, 48000, .5);
+      EXIGIR(solo < 1e-4f, "suena %.4f sin que la otra toque", solo); EXIGIR(junto > .02f, "no oye a la otra: %.4f", junto); EXIGIR(pico(x, 0) < 1e-3f, "sigue %.4f después de la otra", pico(x, 0)); }
+    // En modo frase, una nota dice la línea entera y la siguiente dice la otra: la segunda termina en "s" y la primera no.
+    { Motor m; m.prepararSalida(48000); m.ponerTipo(0, Tipo::Verbo); m.ponerParam(0, int(Verbo::Modo), 1); m.ponerLetra(0, "luna mia\nsisisisisi"); const auto agudo = [&](const std::vector<float>& x) { double s = 0; float a = 0; for (float y : x) { s += double((y - a) * (y - a)); a = y; } double t = 1e-9; for (float y : x) t += double(y * y); return s / t; };
+      m.notaOn(0, 48, .8f); const double una = agudo(sacar(m, 48000, 1.2)); m.notaOff(0, 48); sacar(m, 48000, 1); m.notaOn(0, 48, .8f); const double otra = agudo(sacar(m, 48000, 1.2)); m.notaOff(0, 48); sacar(m, 48000, 4); m.notaOn(0, 48, .8f); const double vuelve = agudo(sacar(m, 48000, 1.2));
+      EXIGIR(otra > una * 2 && vuelve < otra / 2, "las líneas no avanzan: %.4f, %.4f, %.4f", una, otra, vuelve); }
+    // Cambiar la letra, la voz y la fuente mientras canta no lo rompe, y al soltar se calla.
+    { Motor m; m.prepararSalida(48000); m.ponerTipo(0, Tipo::Verbo); for (int i = 0; i < 300; ++i) { if (i % 3 == 0) m.ponerLetra(0, i % 2 ? "sol y mar" : "extraordinario"); if (i % 7 == 0) m.ponerVoz(0, i % 2 ? voz : nullptr); m.ponerParam(0, F, float(i % 3) / 2); m.ponerParam(0, int(Verbo::Modo), float(i / 5 % 2)); m.notaOn(0, 50 + i % 20, .7f); const auto x = sacar(m, 48000, .03); for (float y : x) if (!std::isfinite(y) || std::fabs(y) > 1.01f) { EXIGIR(false, "se salió en la vuelta %d", i); break; } if (i % 2) m.notaOff(0, 50 + (i - 1) % 20); }
+      for (int n = 50; n < 70; ++n) m.notaOff(0, n); sacar(m, 48000, 3); EXIGIR(pico(sacar(m, 48000, .3), 0) < 1e-4f, "quedó una nota sonando"); }
+}
+
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // si algo se cae, que se vea hasta dónde llegó
-    afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); lecturaJusta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); hilos(); rendimiento();
+    verbo(); afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); lecturaJusta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); hilos(); rendimiento();
     std::printf(fallas ? "%d fallas\n" : "todo en orden\n", fallas);
     return fallas ? 1 : 0;
 }
