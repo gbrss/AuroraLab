@@ -13,6 +13,8 @@ class MotorFalso : MotorAparte {
     override fun tipo(pista: Int, tipo: Int) { tipos[pista] = tipo; params[pista].fill(-1f); zonas[pista] = null }
     override fun param(pista: Int, p: Int, v: Float) { params[pista][p] = v; enviados++ }
     val letras = Array(PISTAS) { "" }; val dicen = Array(PISTAS) { IntArray(0) }
+    val montajes = arrayOfNulls<List<Int>>(PISTAS)
+    override fun montaje(pista: Int, numeros: IntArray) { montajes[pista] = numeros.toList(); enviados++ }
     override fun letra(pista: Int, texto: String) { letras[pista] = texto; enviados++ }
     override fun silabas(texto: String) = texto.split(' ', '-', '\n').filter { it.isNotBlank() }
     override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray, silabas: IntArray) { dicen[pista] = silabas; this.compases[pista] = compases; this.notas[pista] = notas; this.puntos[pista] = puntos; enviados++ }
@@ -227,7 +229,7 @@ class EstudioTest {
         Tipo.entries.forEach { e.agregar(it); revisar(e, m) }
         e.p.pistas.forEachIndexed { k, q -> e.elegirPista(q.id); e.cargar(e.presets(q.tipo).last()); e.ponerEfecto(q.id, 0, k + 1); e.ponerEfecto(q.id, 1, 24 - k); revisar(e, m) }
         e.elegirPista(e.p.pistas.first { it.tipo == Tipo.PIXEL }.id); e.ponerFormulas("t&a", "t^b"); e.nombrar("Todas"); e.guardarCancion(); val antes = e.p; e.nuevo(); e.abrirCancion("Todas"); revisar(e, m)
-        assertEquals(antes.pistas.map { listOf(it.tipo, it.valores, it.preset, it.formulas, it.grabaciones) }, e.p.pistas.map { listOf(it.tipo, it.valores, it.preset, it.formulas, it.grabaciones) })
+        assertEquals(antes.pistas.map { listOf(it.tipo, it.valores, it.preset, it.formulas, it.grabaciones, it.montaje) }, e.p.pistas.map { listOf(it.tipo, it.valores, it.preset, it.formulas, it.grabaciones, it.montaje) })
         val pixel = e.p.pistas.first { it.tipo == Tipo.PIXEL }; assertEquals("t&a" to "t^b", m.formulas[pixel.id])
         s.archivos.clear()
     }

@@ -181,7 +181,7 @@ revisar("pone el efecto", hay("Distorsión de Ácida"))
 foto("5-efectos")
 
 # Las máquinas nuevas: agregar cada una, tocar una nota y mirar que siga viva.
-for maquina in ("Cobre", "Giro", "Fibra", "Marea", "Píxel", "Verbo", "Cinta"):
+for maquina in ("Cobre", "Giro", "Fibra", "Marea", "Píxel", "Verbo", "Trama", "Cinta"):
     revisar("abre el rack", riel("Rack") and hay("Agregar " + maquina))
     revisar("agrega " + maquina, buscar(f"^\\s*Agregar {maquina}") and hay("Editar"))
     sh(f"input swipe {int(400 * E)} {int(370 * E)} {int(400 * E)} {int(370 * E)} 600")
@@ -231,6 +231,30 @@ buscar("^\\s*Listo")
 revisar("vuelve a la voz", hay("Escribir la letra"))
 sh(f"input swipe {int(400 * E)} {int(370 * E)} {int(400 * E)} {int(370 * E)} 600")
 foto("5-verbo")
+
+# Trama: poner un eco en el último lugar, tirar un cable con el dedo desde el nivel y ver que quede unido.
+riel("Trama")
+revisar("abre los cables", buscar("^\\s*Abrir los módulos") and hay("Montaje de módulos"))
+cw = (W - 174 - 136 - 85) / 4
+
+
+def lugar(col, fila, x, y):
+    """Un punto de un módulo: x e y van de 0 a 1 dentro de él."""
+    return 83 + 85 + col * (cw + 17) + cw * x, 54 + fila * 86.3 + 79.3 * y
+
+
+tocar(*lugar(3, 2, 0.5, 0.5), 1.5)
+revisar("ofrece los módulos", hay("en el lugar 12"))
+foto("5-modulos")
+revisar("pone el eco", buscar("^\\s*Poner Eco") and hay("Entrada Entra"))
+(x1, y1), (x2, y2) = lugar(2, 1, 1, 0.42), lugar(3, 2, 0, 0.42)
+sh(f"input swipe {int(x1 * E)} {int(y1 * E)} {int(x2 * E)} {int(y2 * E)} 900")
+time.sleep(1)
+foto("5-cable")
+buscar("^\\s*Entrada Entra")
+revisar("une los módulos con el dedo", hay("Ahora viene de Nivel 7"))
+buscar("^\\s*Cancelar")
+buscar("^\\s*Listo")
 riel("Píxel")
 if buscar("^\\s*Fórmula 1, editar"):
     revisar("ofrece fórmulas", buscar(r"^\s*Usar sin\(t\)\s*$"))

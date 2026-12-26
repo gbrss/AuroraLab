@@ -12,7 +12,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 [![Linux](https://img.shields.io/badge/⬇_Linux-Debian_y_Ubuntu-e85fd9?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-linux)
 [![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
-![Versión](https://img.shields.io/badge/versión-0.6.0_de_prueba-a855f7)
+![Versión](https://img.shields.io/badge/versión-0.7.0_de_prueba-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
 ![C++17](https://img.shields.io/badge/motor-C++17-00599c?logo=cplusplus&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/interfaz-Kotlin-7f52ff?logo=kotlin&logoColor=white)
@@ -43,6 +43,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 | 👾 **Píxel** | El sonido se escribe con fórmulas de 8 bits, y dos de ellas se mezclan |
 | 📼 **Cinta** | Sampler con 36 instrumentos grabados de verdad: piano, guitarras, cuerdas, vientos, percusión y batería. También toca tus propios sonidos |
 | 🎤 **Verbo** | Canta la letra que escribas, en español: mujer, hombre, niño, robot, coro, gigante o susurro. También es un vocoder que canta con tu voz grabada o con otra máquina |
+| 🔌 **Trama** | Sintetizador modular: doce lugares, 26 módulos y cables que se tiran con el dedo. Trae 15 montajes listos |
 | 🎙️ **Tus sonidos** | Impórtalos en WAV, FLAC, MP3, OGG, AIFF o SFZ, o grábalos con el micrófono. AuroraLab reconoce la nota, busca el bucle y los corta en golpes |
 | ✨ **Efectos** | 24 distintos, con hasta cuatro perillas: distorsión, compresor, coro, flanger, fases, retardo, sala, ecualizador, cabina, vinilo, puerta y más. Dos por máquina y dos en el máster |
 | 📈 **Automatización** | Cualquier perilla se mueve sola: grábala en vivo o dibuja su curva |
@@ -119,6 +120,10 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 ### La letra sobre las notas
 
 <img src="docs/verbo-notas.png" alt="Cada nota con la sílaba que canta" width="760">
+
+### Trama
+
+<img src="docs/trama-cables.png" alt="Módulos unidos con cables de colores" width="760">
 
 ### Tus sonidos
 
@@ -222,6 +227,26 @@ Al abrir, AuroraLab consulta el número de la última versión. Si hay una nueva
 - **Canta: Máquina**: Verbo toma el sonido de otra máquina de la canción, como un vocoder clásico.
 - La pronunciación es la del español. Se entiende mejor en notas graves y medias que en las muy agudas.
 
+### 🔌 Conectar módulos en Trama
+
+1. Abre **Cables**. Toca un lugar vacío para poner un módulo.
+2. Arrastra desde una salida, a la derecha de un módulo, hasta una entrada, a la izquierda de otro. También puedes tocar primero uno y después el otro.
+3. Para sacar un cable, arrástralo desde su entrada hacia afuera, o toca la entrada y luego **Sacar el cable**.
+
+| Grupo | Módulos |
+| --- | --- |
+| **Fuentes** | Oscilador, Enjambre, Operador, Ruido, Cuerda |
+| **Forma** | Filtro, Escalera, Vocal, Anillo, Pliegue, Bits |
+| **Control** | Envolvente, Golpe, Vaivén, Azar, Control, Comparar |
+| **Ritmo** | Reloj, Secuencia, Escala |
+| **Mezcla** | Nivel, Mezcla, Cruce |
+| **Espacio** | Eco, Coro, Lados |
+
+- Sin cable, las fuentes siguen la tecla y las envolventes, la puerta: con un oscilador unido a la salida ya suena.
+- Lo que entra por **Nota** se suma a la tecla, así una secuencia se toca en cualquier tono.
+- Un cable puede volver hacia atrás. Lo que se descontrola satura, pero no revienta.
+- Arrastra un módulo desde su centro para cambiarlo de lugar: sus cables lo siguen.
+
 ### 📥 Importar un MIDI
 
 1. Abre **Menú > Importar un archivo** y elige el archivo. También puedes abrirlo desde el explorador con AuroraLab.
@@ -263,7 +288,7 @@ Un archivo `.aurora` es texto JSON. Cada parámetro va de 0 a 1 y los que falten
 - [x] Cobre, Giro, Fibra, Marea, Píxel y 24 efectos
 - [x] Cinta, un sampler con instrumentos grabados y tus propios sonidos, también en Pulso
 - [x] Verbo, una voz que canta tu letra, y vocoder
-- [ ] Trama, una máquina modular con cables
+- [x] Trama, un sintetizador modular con cables
 - [ ] Ajustes según el uso real, y versión 1.0
 - [ ] [Comunidad](docs/COMUNIDAD.md): compartir sonidos, skins y canciones, remixes y colaboraciones
 

@@ -4,6 +4,7 @@
 #include "motor_jni.h"
 
 #include <algorithm>
+#include <array>
 #include <vector>
 
 #include "auroralab/Analisis.h"
@@ -49,6 +50,14 @@ JNI(void, patron)(JNIEnv* e, jobject, jlong h, jint t, jint compases, jfloatArra
 JNI(jint, formulas)(JNIEnv* e, jobject, jlong h, jint t, jstring una, jstring otra) {
     const auto texto = [&](jstring s) { const char* c = e->GetStringUTFChars(s, nullptr); std::string r = c ? c : ""; if (c) e->ReleaseStringUTFChars(s, c); return r; };
     return en(h).ponerFormulas(t, texto(una), texto(otra));
+}
+// Los módulos de cada lugar y después, por cada destino, de dónde viene cada una de sus cuatro entradas.
+JNI(void, montaje)(JNIEnv* e, jobject, jlong h, jint t, jintArray numeros) {
+    std::array<jint, size_t(kLugares + (kLugares + 1) * 4)> n; if (e->GetArrayLength(numeros) != jsize(n.size())) return;
+    e->GetIntArrayRegion(numeros, 0, jsize(n.size()), n.data()); Montaje m;
+    for (size_t i = 0; i < size_t(kLugares); ++i) m.modulos[i] = n[i];
+    for (size_t i = 0; i < m.cables.size(); ++i) for (size_t k = 0; k < 4; ++k) m.cables[i][k] = n[size_t(kLugares) + i * 4 + k];
+    en(h).ponerMontaje(t, m);
 }
 JNI(void, letra)(JNIEnv* e, jobject, jlong h, jint t, jbyteArray texto) {
     std::string s(size_t(e->GetArrayLength(texto)), ' '); e->GetByteArrayRegion(texto, 0, jsize(s.size()), reinterpret_cast<jbyte*>(s.data())); en(h).ponerLetra(t, s);

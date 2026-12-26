@@ -167,6 +167,6 @@ object Fabrica {
     )
     /** Desde qué do conviene mostrar el teclado para cada instrumento de Cinta. */
     fun octava(g: Grabaciones?) = when (g?.instrumento) { "bateria", "bajo", "contrabajo", "tuba", "timbales" -> 36; "chelos", "fagot", "trombon" -> 48; "glock", "xilofono" -> 72; else -> 60 }
-    fun de(t: Tipo) = when (t) { Tipo.ACIDA -> acida; Tipo.PULSO -> pulso; Tipo.PRISMA -> prisma; Tipo.VELO -> velo; Tipo.COBRE -> cobre; Tipo.GIRO -> giro; Tipo.FIBRA -> fibra; Tipo.MAREA -> marea; Tipo.PIXEL -> pixel; Tipo.CINTA -> cinta; Tipo.VERBO -> verbo }
+    fun de(t: Tipo) = when (t) { Tipo.TRAMA -> Montajes.todos; Tipo.ACIDA -> acida; Tipo.PULSO -> pulso; Tipo.PRISMA -> prisma; Tipo.VELO -> velo; Tipo.COBRE -> cobre; Tipo.GIRO -> giro; Tipo.FIBRA -> fibra; Tipo.MAREA -> marea; Tipo.PIXEL -> pixel; Tipo.CINTA -> cinta; Tipo.VERBO -> verbo }
     fun preset(t: Tipo, nombre: String) = de(t).first { it.nombre == nombre }
 }

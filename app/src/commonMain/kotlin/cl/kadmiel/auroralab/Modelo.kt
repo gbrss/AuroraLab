@@ -24,6 +24,8 @@ interface Motor {
     fun silabas(texto: String): List<String>
     /** Las dos fórmulas de Píxel. Devuelve -1 si se entienden, o el lugar del error (más 1000 en la segunda). */
     fun formulas(pista: Int, una: String, otra: String): Int
+    /** Los módulos de Trama, y de dónde viene cada entrada. */
+    fun montaje(pista: Int, numeros: IntArray)
     /** Las grabaciones de Cinta o Pulso: la dirección de cada audio y [Zona.DATOS] números por zona. Puede tardar. */
     fun zonas(pista: Int, audios: LongArray, datos: DoubleArray)
     fun tempo(v: Float)
@@ -183,7 +185,8 @@ enum class Tipo(val num: Int, val clave: String, val nombre: String, val bajada:
     VERBO(11, "verbo", "Verbo", "Voz que canta tu letra", 48, pares(
         Triple("fuente", "Canta", 0f), Triple("modo", "Modo", 0f), Triple("voces", "Voces", 0f), Triple("boca", "Boca", .5f), Triple("timbre", "Timbre", .5f), Triple("humano", "Humano", .5f), Triple("aire", "Aire", .12f), Triple("consonantes", "Consonantes", .5f),
         Triple("rapidez", "Rapidez", .5f), Triple("coro", "Coro", 0f), Triple("sub", "Sub", 0f), Triple("deslizar", "Deslizar", .12f), Triple("vaiven_ritmo", "Ritmo", .45f), Triple("vaiven_fondo", "Fondo", .35f), Triple("ataque", "Ataque", .02f), Triple("soltar", "Soltar", .18f),
-        Triple("velocidad", "Velocidad", .5f), Triple("bandas", "Bandas", 1f), Triple("escucha", "Escucha", 0f), Triple("anchura", "Anchura", .5f), Triple("volumen", "Volumen", .75f), centrados = setOf("boca", "timbre", "velocidad")));
+        Triple("velocidad", "Velocidad", .5f), Triple("bandas", "Bandas", 1f), Triple("escucha", "Escucha", 0f), Triple("anchura", "Anchura", .5f), Triple("volumen", "Volumen", .75f), centrados = setOf("boca", "timbre", "velocidad"))),
+    TRAMA(12, "trama", "Trama", "Módulos y cables", 48, PARES_TRAMA);
 
     /** Lo que se lee en la pantalla al mover una perilla que avanza por pasos, o null si es continua. */
     fun lectura(i: Int, v: Float): String? = when {
@@ -282,7 +285,9 @@ data class Pista(
     /** En Cinta, siempre. En Pulso, si algún golpe usa una grabación. */
     val grabaciones: Grabaciones? = Fabrica.de(tipo)[0].grabaciones,
     /** Solo en Verbo: lo que cantan los patrones que no tienen su propia letra. */
-    val letra: String = if (tipo == Tipo.VERBO) tr(LETRA) else ""
+    val letra: String = if (tipo == Tipo.VERBO) tr(LETRA) else "",
+    /** Solo en Trama. */
+    val montaje: Montaje? = Fabrica.de(tipo)[0].montaje
 ) {
     fun letraDe(k: String) = patrones[k]?.letra ?: letra
     val mudo get() = valores[Ca.MUDO] > .5f
@@ -293,7 +298,7 @@ data class Pista(
     fun con(m: Map<Int, Float>) = copy(valores = valores.toMutableList().also { l -> m.forEach { (p, v) -> l[p] = v } })
 
     companion object {
-        fun iniciales(t: Tipo) = MutableList(PARAMS) { 0f }.also { l -> t.params.forEach { l[it.i] = it.inicial }; Mezcla.canal.forEach { l[it.i] = it.inicial } }.toList()
+        fun iniciales(t: Tipo) = MutableList(PARAMS) { 0f }.also { l -> t.params.forEach { l[it.i] = if (t == Tipo.TRAMA) Montajes.todos[0].valor(it) else it.inicial }; Mezcla.canal.forEach { l[it.i] = it.inicial } }.toList()
     }
 }
 
@@ -345,7 +350,7 @@ data class Proyecto(
     }
 }
 
-data class Preset(val tipo: Tipo, val nombre: String, val valores: Map<Int, Float>, val formulas: Pair<String, String>? = null, val grabaciones: Grabaciones? = null, val letra: String? = null) {
+data class Preset(val tipo: Tipo, val nombre: String, val valores: Map<Int, Float>, val formulas: Pair<String, String>? = null, val grabaciones: Grabaciones? = null, val letra: String? = null, val montaje: Montaje? = null) {
     fun valor(p: Par) = valores[p.i] ?: p.inicial
     fun todos() = tipo.params.associate { it.i to valor(it) }
 }

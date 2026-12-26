@@ -56,6 +56,8 @@ object Archivos {
         return Zona(a, limpiar(o.tex("nombre") ?: "", 40), t.e(0, 0, 127, 0), t.e(1, 0, 127, 127), f.e(0, 0, 127, 1), f.e(1, 0, 127, 127), (o.ent("raiz") ?: 60).coerceIn(0, 127), (o.num("afinar") ?: 0f).coerceIn(-24f, 24f), (o.num("volumen") ?: 0f).coerceIn(-60f, 18f), (o.num("lado") ?: 0f).coerceIn(-1f, 1f),
             r.e(0, 0, m, 0), r.e(1, 0, m, 0), b.e(0, 0, 2, 0), b.e(1, 0, m, 0), b.e(2, 0, m, 0), (b.getOrNull(3) ?: 0.0).coerceIn(0.0, 10.0).toFloat(), o.sino("al_reves") ?: false, v.e(0, 0, vueltas - 1, 0), vueltas, (o.ent("grupo") ?: 0).coerceIn(0, 999), (b.getOrNull(4) ?: 0.0).coerceIn(0.0, 400.0).toFloat())
     }
+    private fun JsonObjectBuilder.montaje(m: Montaje?) { m?.texto()?.let { (a, b) -> put("modulos", a); put("cables", b) } }
+    private fun montaje(o: JsonObject?, t: Tipo) = if (t != Tipo.TRAMA) null else o?.tex("modulos")?.let { Montaje.leer(it, o.tex("cables") ?: "") } ?: Montajes.todos[0].montaje
     private fun letra(o: JsonObject?, t: Tipo) = if (t != Tipo.VERBO) null else o?.tex("letra")?.let(Canto::limpiar)
     private fun grabaciones(o: JsonObject?, t: Tipo): Grabaciones? {
         if (t != Tipo.CINTA && t != Tipo.PULSO && t != Tipo.VERBO) return null
@@ -85,7 +87,7 @@ object Archivos {
     fun nombreDe(t: String, ext: String) = t.map { if (it.isLetterOrDigit() || it in " _-") it else ' ' }.joinToString("").trim().ifEmpty { "Sin nombre" } + "." + ext
 
     fun preset(p: Preset): String = Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), buildJsonObject {
-        put("formato", "auroralab-preset"); put("version", 1); put("maquina", p.tipo.clave); put("nombre", p.nombre); put("parametros", valores(p.tipo.params) { p.valor(it) }); formulas(p.formulas)?.let { put("formulas", it) }; grabaciones(p.grabaciones)?.let { put("grabaciones", it) }; p.letra?.let { put("letra", it) }
+        put("formato", "auroralab-preset"); put("version", 1); put("maquina", p.tipo.clave); put("nombre", p.nombre); put("parametros", valores(p.tipo.params) { p.valor(it) }); formulas(p.formulas)?.let { put("formulas", it) }; montaje(p.montaje); grabaciones(p.grabaciones)?.let { put("grabaciones", it) }; p.letra?.let { put("letra", it) }
     })
     /** Devuelve null si el texto no es un preset. */
     fun preset(texto: String): Preset? {
@@ -93,7 +95,7 @@ object Archivos {
         val t = tipo(o.tex("maquina")) ?: return null
         val v = o.obj("parametros") ?: return null
         if (o.tex("formato") != "auroralab-preset") return null
-        return Preset(t, limpiar(o.tex("nombre") ?: "").ifEmpty { "Importado" }, valores(t.params, v), formulas(o, t), grabaciones(o, t), letra(o, t))
+        return Preset(t, limpiar(o.tex("nombre") ?: "").ifEmpty { "Importado" }, valores(t.params, v), formulas(o, t), grabaciones(o, t), letra(o, t), montaje(o, t))
     }
 
     /** Los nombres de los parámetros del canal llevan prefijo: "volumen" existe también en las máquinas. */
@@ -129,7 +131,7 @@ object Archivos {
         put("master", valores(Mezcla.master) { p.master[it.i] })
         put("pistas", buildJsonArray { p.pistas.forEach { t -> add(buildJsonObject {
             put("id", t.id); put("maquina", t.tipo.clave); put("nombre", t.nombre); put("preset", t.preset); put("actual", t.actual); put("octava", t.octava); put("solo", t.solo)
-            put("parametros", valores(t.tipo.params) { t.valores[it.i] }); put("canal", valores(Mezcla.canal) { t.valores[it.i] }); formulas(t.formulas)?.let { put("formulas", it) }; grabaciones(t.grabaciones)?.let { put("grabaciones", it) }; if (t.tipo == Tipo.VERBO) put("letra", t.letra)
+            put("parametros", valores(t.tipo.params) { t.valores[it.i] }); put("canal", valores(Mezcla.canal) { t.valores[it.i] }); formulas(t.formulas)?.let { put("formulas", it) }; montaje(t.montaje); grabaciones(t.grabaciones)?.let { put("grabaciones", it) }; if (t.tipo == Tipo.VERBO) put("letra", t.letra)
             put("patrones", patrones(t.tipo, t.patrones))
             put("clips", buildJsonArray { t.clips.forEach { c -> add(buildJsonArray { add(JsonPrimitive(c.inicio)); add(JsonPrimitive(c.largo)); add(JsonPrimitive(c.patron)) }) } })
         }) } })
@@ -152,7 +154,7 @@ object Archivos {
                     val k = (a[2] as? JsonPrimitive)?.contentOrNull?.takeIf(CLAVE::matches) ?: return@mapNotNull null
                     if (i !in 0..998 || l < 1) null else Clip(id(), i, l.coerceAtMost(999 - i), k)
                 }, solo = t.sino("solo") ?: false
-            ).con(valores(tipo.params, t.obj("parametros")) + valores(Mezcla.canal, t.obj("canal")) + efectosViejos(t.obj("canal"), Ca.EFECTO)).copy(formulas = formulas(t, tipo), grabaciones = grabaciones(t, tipo), letra = letra(t, tipo) ?: if (tipo == Tipo.VERBO) tr(LETRA) else "")
+            ).con(valores(tipo.params, t.obj("parametros")) + valores(Mezcla.canal, t.obj("canal")) + efectosViejos(t.obj("canal"), Ca.EFECTO)).copy(formulas = formulas(t, tipo), grabaciones = grabaciones(t, tipo), letra = letra(t, tipo) ?: if (tipo == Tipo.VERBO) tr(LETRA) else "", montaje = montaje(t, tipo))
         }
         if (pistas.isEmpty()) return null
         val z = o["zona"]?.numeros()?.takeIf { it.size == 2 }?.let { it[0].toInt().coerceIn(0, 998) to it[1].toInt().coerceIn(1, 999) }?.takeIf { it.first < it.second }
@@ -182,7 +184,7 @@ object Archivos {
     fun ajustes(a: Ajustes): String = buildJsonObject {
         put("version", 2); put("idioma", a.idioma); put("api", a.api); put("volMetro", a.volMetro); put("avisar", a.avisar)
         put("controles", buildJsonObject { a.controles.forEach { (cc, d) -> put(cc.toString(), d) } })
-        put("propios", buildJsonArray { a.propios.forEach { p -> add(buildJsonObject { put("maquina", p.tipo.clave); put("nombre", p.nombre); put("parametros", valores(p.tipo.params) { p.valor(it) }); formulas(p.formulas)?.let { put("formulas", it) }; grabaciones(p.grabaciones)?.let { put("grabaciones", it) }; p.letra?.let { put("letra", it) } }) } })
+        put("propios", buildJsonArray { a.propios.forEach { p -> add(buildJsonObject { put("maquina", p.tipo.clave); put("nombre", p.nombre); put("parametros", valores(p.tipo.params) { p.valor(it) }); formulas(p.formulas)?.let { put("formulas", it) }; montaje(p.montaje); grabaciones(p.grabaciones)?.let { put("grabaciones", it) }; p.letra?.let { put("letra", it) } }) } })
     }.toString()
 
     /** Los controladores guardados cuando cada pista tenía 64 parámetros. */
@@ -205,7 +207,7 @@ object Archivos {
             o.lista("propios").mapNotNull { e ->
                 val p = e as? JsonObject ?: return@mapNotNull null
                 val t = tipo(p.tex("maquina") ?: "acida") ?: return@mapNotNull null
-                Preset(t, limpiar(p.tex("nombre") ?: "").ifEmpty { return@mapNotNull null }, valores(t.params, p.obj("parametros")), formulas(p, t), grabaciones(p, t), letra(p, t))
+                Preset(t, limpiar(p.tex("nombre") ?: "").ifEmpty { return@mapNotNull null }, valores(t.params, p.obj("parametros")), formulas(p, t), grabaciones(p, t), letra(p, t), montaje(p, t))
             }, o.sino("avisar") ?: true)
     }
 }

@@ -22,6 +22,7 @@
 #include "Pulso.h"
 #include "Velo.h"
 #include "Verbo.h"
+#include "Trama.h"
 #include "VozAcida.h"
 
 namespace auroralab {
@@ -37,6 +38,8 @@ constexpr float kMarea0[] = {0.45f, 0.7f, 0.75f, 0.25f, 0, 0.62f, 0.15f, 0.25f, 
 constexpr float kPixel0[] = {0.5f, 0.25f, 0.5f, 0, 1, 1, 0.5f, 0.3f, 0, 0.6f, 0, 0.4f, 0.7f, 0.15f, 0.75f};
 constexpr float kCinta0[] = {0.5f, 0.5f, 0, 0, 0, 1, 0, 0, 0, 0.5f, 1, 0.3f, 0.5f, 0, 0, 0.7f, 0.5f, 0, 0.75f};
 constexpr float kVerbo0[] = {0, 0, 0, 0.5f, 0.5f, 0.5f, 0.12f, 0.5f, 0.5f, 0, 0, 0.12f, 0.45f, 0.35f, 0.02f, 0.18f, 0.5f, 1, 0, 0.5f, 0.75f};
+// Un oscilador, la escalera, una envolvente para cada cosa y el nivel. Lo demás, al centro.
+constexpr float kTrama0[] = {0.5f, 0.5f, 0.5f, 0, 0, 0,  0.42f, 0.35f, 0.75f, 0.5f, 0.4f, 0.2f,  0.02f, 0.45f, 0.35f, 0.4f, 0.5f, 0.5f,  0.02f, 0.4f, 0.8f, 0.35f, 0.7f, 0.5f,  0.75f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};
 constexpr float kMaster0[] = {4 / 7.f, 0.4f, 0.4f, 0.7f, 0.45f, 0.15f, 0.4f, 0.7f, 0.8f};
 constexpr int kMaxSonando = 64;
 constexpr int kTramo = 64;
@@ -84,10 +87,18 @@ float valorInicial(Tipo t, int p) {
     if (t == Tipo::Pixel && p < int(Pixel::Total)) return kPixel0[p];
     if (t == Tipo::Cinta && p < int(Cinta::Total)) return kCinta0[p];
     if (t == Tipo::Verbo && p < int(Verbo::Total)) return kVerbo0[p];
+    if (t == Tipo::Trama && p < int(Trama::Total)) return p < 30 ? kTrama0[p] : p < int(Trama::Soltar) ? 0.5f : p == int(Trama::Soltar) ? 0.6f : p == int(Trama::Volumen) ? 0.75f : 0.f;
     if (t == Tipo::Pulso && p < 32) return p % 4 == int(Pulso::Nivel) ? 0.75f : 0.5f;
     return 0;
 }
 float valorInicialMaster(int p) { return p < 0 || p >= int(Master::Total) ? 0 : p < int(Master::Efecto1) ? kMaster0[p] : inicialEfecto(p - int(Master::Efecto1)); }
+
+Montaje montajeInicial() {
+    Montaje m; const Modulo t[] = {Modulo::Oscilador, Modulo::Escalera, Modulo::Envolvente, Modulo::Envolvente, Modulo::Nivel};
+    for (size_t i = 0; i < 5; ++i) m.modulos[i] = int32_t(t[i]);
+    m.cables[1][0] = 0; m.cables[1][1] = 2 * 4; m.cables[4][0] = 1 * 4; m.cables[4][2] = 3 * 4; m.cables[size_t(kLugares)][0] = 4 * 4;
+    return m;
+}
 
 static Maquina* crear(Tipo t, double fs) {
     Maquina* m = nullptr;
@@ -103,6 +114,7 @@ static Maquina* crear(Tipo t, double fs) {
         case Tipo::Pixel: m = new SintePixel(); break;
         case Tipo::Cinta: m = new MaquinaCinta(); break;
         case Tipo::Verbo: m = new MaquinaVerbo(); break;
+        case Tipo::Trama: m = new SinteTrama(); m->recibir(ParTrama::armar(montajeInicial(), fs).release()); break;
         default: return nullptr;
     }
     m->preparar(fs);
@@ -233,6 +245,11 @@ int Motor::ponerFormulas(int pista, const std::string& una, const std::string& o
     if (!f->otra.compilar(otra, &e)) return 1000 + e;
     Orden o{Op::Recurso, pista}; o.r = f.release(); enviar(o);
     return -1;
+}
+void Motor::ponerMontaje(int pista, const Montaje& m) {
+    if (!pistaValida(pista)) return;
+    double fs; { std::lock_guard<std::mutex> l(entrada_); fs = fs_; }
+    Orden o{Op::Recurso, pista}; o.r = ParTrama::armar(m, fs).release(); enviar(o);
 }
 void Motor::ponerLetra(int pista, const std::string& texto) {
     if (!pistaValida(pista)) return;
@@ -459,6 +476,7 @@ void Motor::tramo(float* out, int n) noexcept {
     for (auto& pp : pistas_) {
         Pista& p = *pp;
         if (!p.m) { p.nivel.store(0, std::memory_order_relaxed); p.suena.fill(0); continue; }
+        p.m->ritmo(porMuestra);
         // Quien escucha a una pista posterior la oye un tramo tarde: poco más de un milisegundo.
         { const int q = p.m->escucha(); p.m->oir(q >= 0 && q < int(pistas_.size()) && pistas_[size_t(q)].get() != &p ? pistas_[size_t(q)]->suena.data() : nullptr, n); }
         std::array<Suceso, 32> s;

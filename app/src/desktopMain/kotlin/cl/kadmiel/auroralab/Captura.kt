@@ -14,6 +14,7 @@ private object MotorMudo : Motor {
     override fun param(pista: Int, p: Int, v: Float) {}
     override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray, silabas: IntArray) {}
     override fun letra(pista: Int, texto: String) {}
+    override fun montaje(pista: Int, numeros: IntArray) {}
     override fun silabas(texto: String) = if (texto.startsWith("Aurora")) listOf("Au", "ro", "ra", "luz", "de", "la", "ma", "ña", "na") else texto.split(' ', '-', '\n').filter { it.isNotBlank() }
     override fun tempo(v: Float) {}
     override fun shuffle(v: Float, semicorcheas: Boolean) {}
@@ -110,6 +111,8 @@ fun main(args: Array<String>) {
     for (t in listOf(Tipo.COBRE, Tipo.GIRO, Tipo.FIBRA, Tipo.MAREA, Tipo.PIXEL)) foto(t.clave) { agregar(t); mensajeN = 0; tocar() }
     fun Estudio.verbo() { agregar(Tipo.VERBO); mensajeN = 0; notas { listOf(60, 64, 67, 65, 64, 62, 64, 62).mapIndexed { i, n -> Nota(900 + i, i * 2f, n, 1.8f, .85f) } } }
     foto("verbo") { verbo(); tocar() }
+    foto("trama") { agregar(Tipo.TRAMA); mensajeN = 0; tocar() }
+    foto("trama-cables") { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Luciérnaga")); mensajeN = 0; lugar = 3; editandoTrama = true; tocar() }
     foto("verbo-letra") { verbo(); editandoLetra = true }
     foto("verbo-maquina") { agregar(Tipo.VERBO); param(p.sel, Tipo.VERBO.params[Vb.FUENTE], 1f); param(p.sel, Tipo.VERBO.params[Vb.ESCUCHA], 2 / 13f); mensajeN = 0; pantalla = null; tocar() }
     foto("verbo-notas") { verbo(); tocar(); editar(true) }
@@ -139,7 +142,7 @@ fun main(args: Array<String>) {
     foto("abrir") { verCanciones() }
     // Una hoja por idioma, para revisar que los textos quepan. No van al README.
     args.getOrNull(2)?.let { d ->
-        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "cinta" to { agregar(Tipo.CINTA) }, "verbo" to { verbo() }, "verbo-letra" to { verbo(); editandoLetra = true }, "cinta-editor" to { agregar(Tipo.CINTA); muestras.editar(true) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "pulso" to { elegirPista(1) }))
+        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "cinta" to { agregar(Tipo.CINTA) }, "verbo" to { verbo() }, "trama" to { agregar(Tipo.TRAMA) }, "trama-cables" to { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Marioneta")); lugar = 5; editandoTrama = true }, "verbo-letra" to { verbo(); editandoLetra = true }, "cinta-editor" to { agregar(Tipo.CINTA); muestras.editar(true) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "pulso" to { elegirPista(1) }))
             foto("../$d/$c-$n", 1098, 494) { elegirIdioma(c); f() }
     }
     // Los sonidos de fábrica, para medirlos con herramientas/laboratorio.

@@ -243,6 +243,9 @@ private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
                 runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "cinta.png")) }
                 EventQueue.invokeAndWait { e.agregar(Tipo.VERBO); e.ponerLetra("Qué lindo es cantar") }
                 ver("separa la letra en sílabas", e.silabas(e.letra).size == 6, e.silabas(e.letra)); val voz = tocar(60); ver("canta la letra", voz > .02f, voz)
+                EventQueue.invokeAndWait { e.agregar(Tipo.TRAMA) }; val modulos = tocar(60); ver("suena Trama", modulos > .02f, modulos)
+                EventQueue.invokeAndWait { e.unir(BORDE, 0, -1) }; val suelta = tocar(60); ver("sin el cable de salida calla", suelta < .002f, suelta); EventQueue.invokeAndWait { e.deshacer(); e.editandoTrama = true }; Thread.sleep(800)
+                runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "trama.png")) }; EventQueue.invokeAndWait { e.quitarPista(); e.elegirPista(e.p.pistas.last { it.tipo == Tipo.VERBO }.id) }
                 // Desde "Tus grabaciones" va a Verbo; desde fuera iría a una máquina nueva.
                 EventQueue.invokeAndWait { e.vista = Vista.GRABACIONES; sistema.abrir(listOf(la)) }
                 ver("canta con una grabación", esperar { e.muestras.cargando.isEmpty() && !e.muestras.pensando && e.pista.tipo == Tipo.VERBO && e.pista.grabaciones?.zonas?.size == 1 && e.pista.valores[Vb.FUENTE] == .5f }, "${e.mensaje} ${e.pista.grabaciones?.zonas}"); val suya = tocar(60); ver("suena la voz grabada", suya > .02f, suya); Thread.sleep(300)

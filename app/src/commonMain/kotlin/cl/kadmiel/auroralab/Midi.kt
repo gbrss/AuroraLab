@@ -137,7 +137,7 @@ object Midi {
             val nombre = tr(ins.nombre); val v = (cuentas[nombre] ?: 0) + 1; cuentas[nombre] = v
             Pista(n, ins.tipo, if (v > 1) "$nombre $v" else nombre, preset = ins.preset, patrones = patrones, actual = clips.firstOrNull()?.patron ?: "A1",
                 octava = if (p.canal == 9) 36 else (notas.map { it.altura }.sorted()[notas.size / 2] - 10).coerceIn(12, 84) / 12 * 12, clips = clips
-            ).copy(formulas = Fabrica.preset(ins.tipo, ins.preset).formulas, grabaciones = Fabrica.preset(ins.tipo, ins.preset).grabaciones).con(Fabrica.preset(ins.tipo, ins.preset).todos() + mapOf(
+            ).copy(formulas = Fabrica.preset(ins.tipo, ins.preset).formulas, montaje = Fabrica.preset(ins.tipo, ins.preset).montaje, grabaciones = Fabrica.preset(ins.tipo, ins.preset).grabaciones).con(Fabrica.preset(ins.tipo, ins.preset).todos() + mapOf(
                 Ca.VOLUMEN to (.75f * p.volumen / 100f * ganancia).coerceIn(0f, 1f), Ca.LADO to if (p.lado == 64) .5f else p.lado / 127f, Ca.ESPACIO to ins.espacio) + if (ins.efecto > 0) EFECTOS[ins.efecto - 1].perillas.mapIndexed { k, q -> Ca.EFECTO + 1 + k to q.inicial }.toMap() + (Ca.EFECTO to ins.efecto / 100f) else emptyMap())
         }
         if (danado) avisos += tr("El archivo está incompleto: entró lo que se pudo leer")
@@ -191,7 +191,7 @@ object Midi {
             }
             trozo(ArrayList<Byte>().apply {
                 nombre(q.nombre)?.let { b(0, 0xFF, 3); v(it.size); addAll(it.toList()) }
-                b(0, 0xC0 or canal, when (q.tipo) { Tipo.ACIDA -> 38; Tipo.PULSO -> 0; Tipo.PRISMA -> 81; Tipo.VELO -> 89; Tipo.COBRE -> 4; Tipo.GIRO -> 16; Tipo.FIBRA -> 24; Tipo.MAREA -> 90; Tipo.PIXEL -> 80; Tipo.VERBO -> 54; Tipo.CINTA -> PROGRAMAS[q.grabaciones?.instrumento] ?: 0 })
+                b(0, 0xC0 or canal, when (q.tipo) { Tipo.TRAMA -> 81; Tipo.ACIDA -> 38; Tipo.PULSO -> 0; Tipo.PRISMA -> 81; Tipo.VELO -> 89; Tipo.COBRE -> 4; Tipo.GIRO -> 16; Tipo.FIBRA -> 24; Tipo.MAREA -> 90; Tipo.PIXEL -> 80; Tipo.VERBO -> 54; Tipo.CINTA -> PROGRAMAS[q.grabaciones?.instrumento] ?: 0 })
                 b(0, 0xB0 or canal, 7, (q.valores[Ca.VOLUMEN] / .75f * 100).roundToInt().coerceIn(0, 127), 0, 0xB0 or canal, 10, (q.valores[Ca.LADO] * 127 + .01f).roundToInt().coerceIn(0, 127))
                 var antes = 0
                 ev.sortedWith(compareBy({ it.first }, { it.second })).forEach { (t, _, m) -> v(t - antes); b(*m); antes = t }
