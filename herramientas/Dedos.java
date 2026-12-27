@@ -48,8 +48,8 @@ public class Dedos {
         for (int i = 0; i < n; i++) x[i] = Float.parseFloat(a[3 + i]);
         if (a[0].equals("doble")) {
             // Cada evento lleva la hora que le toca, aunque el emulador se demore en entregarlo.
-            for (int k = 0; k < 2; k++) for (int s = 0; s < 2; s++) {
-                long abajo = t0 + k * 150, hora = abajo + s * 50; while (SystemClock.uptimeMillis() < hora) Thread.sleep(2);
+            for (int v = 0; v < 2; v++) for (int s = 0; s < 2; s++) {
+                long abajo = t0 + v * 150, hora = abajo + s * 50; while (SystemClock.uptimeMillis() < hora) Thread.sleep(2);
                 MotionEvent m = MotionEvent.obtain(abajo, hora, s == 0 ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_UP, x[0], y, 0); m.setSource(InputDevice.SOURCE_TOUCHSCREEN);
                 if (!(Boolean) inyectar.invoke(entrada, m, 0)) System.out.println("rechazado " + m);
             }
