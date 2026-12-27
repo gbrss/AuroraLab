@@ -7,7 +7,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MotorFalso : MotorAparte {
-    val tipos = IntArray(PISTAS); val params = Array(PISTAS + 1) { FloatArray(PARAMS) }; val compases = IntArray(PISTAS); val notas = Array(PISTAS) { FloatArray(0) }; val puntos = Array(PISTAS) { FloatArray(0) }; var pos = 0.0
+    val tipos = IntArray(PISTAS); val params = Array(PISTAS + 1) { FloatArray(PARAMS) }; val pasos = IntArray(PISTAS); val escalas = IntArray(PISTAS); var porCompas = 0; val notas = Array(PISTAS) { FloatArray(0) }; val puntos = Array(PISTAS) { FloatArray(0) }; var pos = 0.0
     var esCancion = false; var zona = Triple(0.0, 0.0, false); var desde = -1.0; var enviados = 0; var tempo = 0f; var midi = -1
     val cola = ArrayDeque<DoubleArray>()
     override fun tipo(pista: Int, tipo: Int) { tipos[pista] = tipo; params[pista].fill(-1f); zonas[pista] = null }
@@ -17,7 +17,7 @@ class MotorFalso : MotorAparte {
     override fun montaje(pista: Int, numeros: IntArray) { montajes[pista] = numeros.toList(); enviados++ }
     override fun letra(pista: Int, texto: String) { letras[pista] = texto; enviados++ }
     override fun silabas(texto: String) = texto.split(' ', '-', '\n').filter { it.isNotBlank() }
-    override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray, silabas: IntArray) { dicen[pista] = silabas; this.compases[pista] = compases; this.notas[pista] = notas; this.puntos[pista] = puntos; enviados++ }
+    override fun patron(pista: Int, pasos: Int, notas: FloatArray, puntos: FloatArray, silabas: IntArray) { dicen[pista] = silabas; this.pasos[pista] = pasos; this.notas[pista] = notas; this.puntos[pista] = puntos; enviados++ }
     val formulas = arrayOfNulls<Pair<String, String>>(PISTAS)
     override fun formulas(pista: Int, una: String, otra: String): Int { if ("!!" in una) return 1; formulas[pista] = una to otra; return -1 }
     val zonas = arrayOfNulls<Pair<List<Long>, List<List<Double>>>>(PISTAS)
@@ -34,7 +34,9 @@ class MotorFalso : MotorAparte {
     override fun detener() {}
     override fun silencio() {}
     val tocadas = ArrayList<Triple<Int, Int, Float>>()
-    override fun notaOn(pista: Int, n: Int, fuerza: Float) { tocadas += Triple(pista, n, fuerza) }
+    override fun compas(pasos: Int) { porCompas = pasos }
+    override fun escala(pista: Int, mascara: Int) { escalas[pista] = mascara }
+    override fun notaOn(pista: Int, n: Int, fuerza: Float, libre: Boolean) { tocadas += Triple(pista, n, fuerza) }
     override fun notaOff(pista: Int, n: Int) { tocadas += Triple(pista, n, 0f) }
     override fun pistaMidi(pista: Int) { midi = pista }
     override fun aprender(pista: Int, p: Int) {}
@@ -93,6 +95,14 @@ open class SistemaFalso : Sistema {
     var bytes = ByteArray(0)
     override fun entregar(nombre: String, compartir: Boolean, escribir: ((ByteArray, Int) -> Unit) -> Boolean) { val l = ArrayList<Byte>(); if (escribir { b, n -> for (i in 0 until n) l += b[i] }) { bytes = l.toByteArray(); exportado = nombre to bytes.decodeToString() } }
     override fun motorAparte(frecuencia: Int): MotorAparte = MotorFalso()
+    override fun ogg(frecuencia: Int) = object : Codificador { override fun escribir(x: FloatArray, cuadros: Int) = "o$cuadros,".encodeToByteArray(); override fun cerrar() {} }
+    /** Los nombres y cuántos bytes trae cada uno. */
+    override fun paquete(salida: (ByteArray, Int) -> Unit) = object : Paquete {
+        var van = -1L; fun fin() { if (van >= 0) "=$van\n".encodeToByteArray().let { salida(it, it.size) }; van = 0 }
+        override fun abrir(nombre: String) { fin(); nombre.encodeToByteArray().let { salida(it, it.size) } }
+        override fun escribir(b: ByteArray, n: Int) { van += n }
+        override fun cerrar() = fin()
+    }
     override val salidas = emptyList<String>()
     override val comparte = false
     override val idioma = "es"
@@ -116,10 +126,12 @@ fun revisar(e: Estudio, m: MotorFalso) {
         assertEquals(e.muestras.zonasDe(q.grabaciones).map { listOf(it.desde, it.hasta, it.raiz, it.inicio, it.fin).map(Int::toDouble) }, m.zonas[s]?.second.orEmpty().map { d -> listOf(d[0], d[1], d[4], d[8], d[9]) }, "grabaciones $s"); assertTrue(m.zonas[s]?.first.orEmpty().none { it == 0L })
         for (i in 0 until PARAMS) if (i != Ca.MUDO) assertEquals(q.valores[i], m.params[s][i], "pista $s parámetro $i")
         assertEquals(if (q.mudo || (solo && !q.solo)) 1f else 0f, m.params[s][Ca.MUDO], "mudo $s")
-        if (e.p.cancion) { assertEquals(e.p.corrido(q).toList(), m.notas[s].toList()); assertEquals(maxOf(1, e.p.compases), m.compases[s]) }
-        else { assertEquals(q.patron.compases, m.compases[s]); assertEquals(q.patron.visibles.size * 4, m.notas[s].size) }
+        if (e.p.cancion) { assertEquals(e.p.corrido(q).toList(), m.notas[s].toList()); assertEquals(maxOf(1, e.p.compases) * e.p.porCompas, m.pasos[s]) }
+        else { assertEquals(q.patron.pasos, m.pasos[s]); assertEquals(q.patron.visibles.size * 4, m.notas[s].size) }
         if (e.p.cancion) assertEquals(e.p.corridoPuntos(q).toList(), m.puntos[s].toList())
     }
+    e.p.pistas.forEach { q -> assertEquals(if (q.esBateria) 0xFFF else e.p.mascara, m.escalas[q.id], "escala ${q.id}"); assertEquals(e.p.porCompas, q.porCompas); q.patrones.values.forEach { assertEquals(e.p.porCompas, it.porCompas) } }
+    assertEquals(e.p.porCompas, m.porCompas); if (e.p.cancion && e.p.compases > 0) assertEquals((e.p.zona?.takeIf { e.p.repetir }?.second ?: e.p.compases) * e.p.porCompas.toDouble(), m.zona.second)
     e.p.master.forEachIndexed { i, v -> assertEquals(v, m.params[MASTER][i]) }
     assertEquals(e.p.sel, m.midi); assertEquals(e.p.cancion, m.esCancion); assertEquals(e.p.tempo.toFloat(), m.tempo)
 }

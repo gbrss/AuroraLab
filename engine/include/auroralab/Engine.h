@@ -21,7 +21,9 @@ namespace auroralab {
 constexpr int kMaxPistas = 14;
 constexpr int kMaster = kMaxPistas;  // como pista: eco, espacio y volumen final
 constexpr int kMaxCompases = 999;    // un patrón usa hasta 8; una canción entera, lo que haga falta
-constexpr int kPasosPorCompas = 16;
+constexpr int kPasosPorCompas = 16;    // en 4/4; ponerCompas y Patron::pasos sirven para los demás
+constexpr int kMaxPasosPorCompas = 28;  // 7/4
+constexpr int kTransporte = kMaster + 1;  // como pista, solo para asignar botones: reproducir, detener y grabar
 
 enum class Tipo : int { Ninguna, Acida, Pulso, Prisma, Velo, Cobre, Giro, Fibra, Marea, Pixel, Cinta, Verbo, Trama, Total };
 
@@ -93,7 +95,7 @@ struct Montaje {
 };
 Montaje montajeInicial();
 
-enum class Canal : int { Volumen = kCanal, Pan, Graves, Medios, Agudos, Eco, Espacio, Mudo, Efecto1, Efecto2 = Efecto1 + kPorEfecto, Total = kParams };
+enum class Canal : int { Volumen = kCanal, Pan, Graves, Medios, Agudos, Eco, Espacio, Mudo, Efecto1, Efecto2 = Efecto1 + kPorEfecto, Ancho = Efecto2 + kPorEfecto, Total = kParams };
 
 // Cada espacio de efecto usa seis parámetros: tipo (en centésimos), cuatro perillas y encendido.
 // El orden es parte del formato: solo se agregan al final.
@@ -106,7 +108,9 @@ enum class Efecto : int {
 enum class Master : int {
     EcoTiempo, EcoRepeticion, EcoApagado, EcoMezcla,
     EspacioTamano, EspacioDistancia, EspacioApagado, EspacioMezcla,
-    Volumen, Efecto1, Efecto2 = Efecto1 + kPorEfecto, Total = Efecto2 + kPorEfecto
+    Volumen, Efecto1, Efecto2 = Efecto1 + kPorEfecto,
+    // El ecualizador y el limitador que siempre están en la salida, después de los efectos.
+    EqGraves = Efecto2 + kPorEfecto, EqMedios, EqFrecuencia, EqAgudos, LimFuerza, LimTecho, LimSoltar, LimEncendido, Total
 };
 
 float valorInicial(Tipo tipo, int param);
@@ -129,6 +133,7 @@ struct Punto {
 
 struct Patron {
     int compases = 1;
+    int pasos = 0;  // cuánto dura; 0: sus compases en 4/4
     std::vector<Nota> notas;
     std::vector<Punto> puntos;
 };
@@ -163,7 +168,7 @@ struct Zona {
     float caida = 0;                      // decibeles por segundo que baja desde que entra al bucle, como una cuerda
 };
 
-enum class TipoEvento : int32_t { NotaOn = 1, NotaOff = 2, Control = 3, Aprendido = 4, FinToma = 5, FinCancion = 6 };
+enum class TipoEvento : int32_t { NotaOn = 1, NotaOff = 2, Control = 3, Aprendido = 4, FinToma = 5, FinCancion = 6, Transporte = 7 };
 
 struct Evento {
     TipoEvento tipo{};
@@ -235,13 +240,17 @@ public:
     void ponerTempo(float bpm);
     void ponerShuffle(float cantidad, bool semicorcheas);
     void ponerMetronomo(bool activo, float volumen);
+    void ponerCompas(int pasos);  // cada cuánto acentúa el metrónomo
+    // Qué notas del teclado se pueden tocar, un bit por semitono desde el do. Las otras suenan en la más cercana.
+    void ponerEscala(int pista, int mascara);
     void tocar(double desde = 0);
     // Al llegar a "hasta" vuelve a "desde" o se detiene. Con hasta <= desde no hay zona.
     void ponerZona(double desde, double hasta, bool repetir);
     void ponerCancion(bool activa);          // los patrones suenan una vez, en su posición
     void detener();
     void silencio();
-    void notaOn(int pista, int altura, float fuerza);
+    // Libre: tal cual, aunque la pista tenga una escala.
+    void notaOn(int pista, int altura, float fuerza, bool libre = false);
     void notaOff(int pista, int altura);
 
     // MIDI crudo del controlador, en trozos de cualquier tamaño.
@@ -265,7 +274,7 @@ private:
     std::array<std::atomic<Tipo>, size_t(kMaxPistas)> tipos_{};  // lo que se pidió poner en cada pista
     enum class Op : uint8_t { Param, Patron, Tempo, Shuffle, Metronomo, Tocar, Detener, Silencio,
                               NotaOn, NotaOff, Control, Flexion, PistaMidi, Aprender, Asignar,
-                              Tipo, Zona, Cancion, Recurso };
+                              Tipo, Zona, Cancion, Recurso, Compas, Escala, Transporte };
     struct Orden { Op op{}; int32_t a = 0, b = 0; double v = 0, w = 0; Patron* p = nullptr; Maquina* m = nullptr; auroralab::Recurso* r = nullptr; };
     struct Basura { Patron* p = nullptr; Maquina* m = nullptr; auroralab::Recurso* r = nullptr; };
     struct Pista;
@@ -280,6 +289,8 @@ private:
     void cortarNotas() noexcept;
     void perseguir(Pista& p) noexcept;
     void soltarPedal() noexcept;
+    int enEscala(int pista, int nota) const noexcept;
+    int apagar(int pista, int tecla) noexcept;
     void vaciarBasura();
     void tirar(const Basura& b) noexcept;
     static void borrar(const Basura& b);
@@ -304,12 +315,16 @@ private:
     float volMetro_ = 0.5f, volSuave_ = 0.8f;
     bool cancion_ = false, repetir_ = true;
     double zonaA_ = 0, zonaB_ = 0;
+    int compas_ = kPasosPorCompas;
     double faseClic_ = 0;
     float envClic_ = 0, tonoClic_ = 1300;
     int pistaMidi_ = 0, aprender_ = -1;
     bool pedal_ = false;                   // pedal de sostener (control 64)
     std::bitset<128> sostenidas_;          // teclas ya soltadas que siguen por el pedal
     std::array<int16_t, 128> controles_{};
+    std::array<uint16_t, size_t(kMaxPistas)> escalas_{};
+    // Con una escala, qué nota suena por cada tecla abajo; -1 si ninguna.
+    std::array<std::array<int8_t, 128>, size_t(kMaxPistas)> suenaPor_{};
 
     // Publicado hacia la interfaz.
     std::atomic<double> posPublica_{-1};
@@ -324,6 +339,8 @@ private:
     uint8_t estadoMidi_ = 0, datoMidi_[2]{};
     int nDatosMidi_ = 0;
     bool sysex_ = false;
+    uint8_t mmc_[5]{};
+    int nMmc_ = 0;
 };
 
 }  // namespace auroralab

@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import time
+import zipfile
 
 APP = "cl.kadmiel.auroralab.prueba"
 apk, midi, cancion, salida = sys.argv[1], sys.argv[2], sys.argv[3], pathlib.Path(sys.argv[4])
@@ -261,6 +262,65 @@ foto("5-aviso-gestos")
 buscar("^\\s*No avisar más")
 revisar("al cerrarlo se sigue tocando", hay("Editar") and suenan() == [])
 
+# Con una escala puesta, las teclas de afuera suenan en la más cercana.
+revisar("abre las escalas", buscar("^\\s*Escala del teclado") and hay("Escala desde Do"))
+buscar("^\\s*Pentatónica menor")
+foto("5-escalas")
+buscar("^\\s*Listo")
+d = Dedos("dedos", 380 * E, 0, *[(83 + tecla * (i + 0.5)) * E for i in (0, 2, 6)])
+en_escala = suenan()
+foto("5-en-escala")
+d.seguir()
+d.seguir(True)
+revisar("el teclado sigue la escala", en_escala is not None and [v[:-1] for v in en_escala] == ["Do", "Re#", "La#"] and suenan() == [], str(en_escala))
+buscar("^\\s*Escala del teclado")
+buscar("^\\s*Todas las notas")
+buscar("^\\s*Listo")
+
+# Compás de toda la canción.
+revisar("abre el compás", buscar("^\\s*Compás de 4/4, cambiar") and hay("Compás de 7/4"))
+buscar("^\\s*Compás de 3/4")
+foto("5-compas")
+sh("input keyevent 4")
+time.sleep(1.5)
+revisar("cambia a 3/4 y Atrás cierra el cuadro", al_frente() and hay("Compás de 3/4, cambiar") and not hay("Compás de 7/4", 1))
+buscar("^\\s*Deshacer")
+revisar("vuelve a 4/4", hay("Compás de 4/4, cambiar"))
+
+# Rack: duplicar, deshacer, rehacer, y cambiarle el nombre a la elegida.
+riel("Rack")
+revisar("duplica una máquina", buscar("^\\s*Duplicar la máquina") and hay("Elegir Marea 2"))
+buscar("^\\s*Deshacer")
+revisar("deshace la copia", not hay("Elegir Marea 2", 1))
+buscar("^\\s*Rehacer")
+revisar("rehace la copia", hay("Elegir Marea 2"))
+tocar(300, 78, 1.5)
+sh("input keyevent 123")
+sh("input text %scoro")
+time.sleep(1)
+sh("input keyevent 66")
+time.sleep(1.5)
+revisar("le cambia el nombre", hay("Elegir Marea coro"))
+foto("5-rack")
+buscar("^\\s*Reemplazar")
+revisar("la reemplaza por otra", buscar("^\\s*Reemplazar por Giro") and hay("Elegir Marea coro") and hay("Agregar otra"))
+foto("5-reemplazada")
+buscar("^\\s*Quitar\\s*$")
+
+# Insertar y quitar compases.
+riel("Canción")
+antes = hay("14 compases")
+revisar("abre los compases", buscar("^\\s*Insertar o quitar compases") and hay("Toca o arrastra en la regla"))
+buscar("^\\s*Insertar compases vacíos")
+foto("5-compases")
+buscar("^\\s*Listo")
+revisar("inserta un compás", antes and hay("15 compases"))
+buscar("^\\s*Insertar o quitar compases")
+buscar("^\\s*Quitar estos compases")
+buscar("^\\s*Listo")
+revisar("quita un compás", hay("14 compases"))
+riel("Marea")
+
 # El botón Menú vuelve a la pantalla de antes, y Mezcla recuerda hasta dónde se deslizó.
 riel("Mezcla")
 
@@ -361,20 +421,46 @@ if buscar("^\\s*Fórmula 1, editar"):
     buscar("^\\s*Listo")
 riel("Ácida")
 
+def tarjeta(k):
+    """Uno de los cuatro formatos para exportar."""
+    tocar(83 + (k + 0.5) * (W - 174) / 4, 160, 1)
+
+
 # Exportar a WAV y a MIDI, y mirar los archivos.
 sh("rm -f /sdcard/Download/*.wav /sdcard/Download/*.mid /sdcard/Download/*.aurora")
 for formato, firma, minimo in (("WAV", "RIFF", 5_000_000), ("MIDI", "MThd", 1_000)):
     ir(32, 32, "Exportar o compartir")
     buscar("Exportar o compartir")
-    hay("Audio para escuchar")
+    hay("Audio sin pérdida")
     if formato == "MIDI":
-        tocar(420, 160, 1)
+        tarjeta(2)
     foto("5-exportar-" + formato)
     buscar("Guardar archivo")
     revisar("guarda " + formato, guardar_en_sistema())
     f = sh(f"ls /sdcard/Download/*.{'wav' if formato == 'WAV' else 'mid'}").strip().splitlines()[0]
     peso = int((re.findall(r"^\d+$", sh(f"stat -c %s '{f}'").strip()) or ["0"])[0])
     revisar(formato + " correcto", firma in sh(f"head -c 4 '{f}'") and peso > minimo, f"{f} {peso}")
+
+# Cada máquina por separado, en OGG y dentro de un ZIP.
+sh("rm -f /sdcard/Download/*.zip")
+ir(32, 32, "Exportar o compartir")
+buscar("Exportar o compartir")
+hay("Audio sin pérdida")
+tarjeta(1)
+buscar("^\\s*Por máquina\\s*$")
+foto("5-exportar-OGG")
+buscar("Guardar archivo")
+revisar("guarda por máquina", guardar_en_sistema())
+f = sh("ls /sdcard/Download/*.zip").strip().splitlines()[0]
+adb("pull", f, "/tmp/partes.zip")
+try:
+    with zipfile.ZipFile("/tmp/partes.zip") as z:
+        partes = {i.filename: (z.read(i)[:4], i.file_size) for i in z.infolist()}
+except (OSError, zipfile.BadZipFile) as error:
+    partes = {"error": (str(error), 0)}
+revisar("cada máquina en su archivo", len(partes) >= 4 and all(n.endswith(".ogg") and a == b"OggS" and t > 20_000 for n, (a, t) in partes.items()), str(partes))
+buscar("^\\s*Todo junto\\s*$")
+tarjeta(0)
 riel("Ácida")
 
 # Presets: exportar, encontrar el archivo y volver a importarlo.
@@ -444,8 +530,8 @@ tocar(-37, 38)
 # Sus instrumentos son grabaciones: si alguna no abriera en Android, el archivo saldría en silencio.
 sh("rm -f /sdcard/Download/*.wav")
 buscar("Exportar o compartir")
-hay("Audio para escuchar")
-tocar(170, 160, 1)
+hay("Audio sin pérdida")
+tarjeta(0)
 buscar("Guardar archivo")
 revisar("exporta la canción importada", guardar_en_sistema())
 f = sh("ls /sdcard/Download/*.wav").strip().splitlines()[0]

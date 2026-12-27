@@ -111,7 +111,7 @@ internal fun Riel(e: Estudio) {
             Ir("Efectos", e.vista == Vista.EFECTOS, listOf(Color(0xFF17445E), Color(0xFF0A1424)), C.acida, { 0f }) { e.eligiendoEfecto = null; e.vista = Vista.EFECTOS },
             Ir("Mezcla", e.vista == Vista.MEZCLA, listOf(Color(0xFF231E5C), Color(0xFF0F0C28)), C.calipso, { e.nivel }) { e.vista = Vista.MEZCLA },
             Ir("Máster", e.vista == Vista.MASTER, listOf(Color(0xFF3B1C6B), Color(0xFF120A26)), C.calipso, { e.nivel }) { e.vista = Vista.MASTER },
-            Ir("Canción", e.vista == Vista.CANCION, listOf(Color(0xFF1B3A63), Color(0xFF0A1024)), C.calipso, { if (e.p.cancion && e.posicion >= 0) (e.posicion / 16 / e.p.compases.coerceAtLeast(1)).toFloat() else 0f }) { e.vista = Vista.CANCION },
+            Ir("Canción", e.vista == Vista.CANCION, listOf(Color(0xFF1B3A63), Color(0xFF0A1024)), C.calipso, { if (e.p.cancion && e.posicion >= 0) (e.posicion / e.p.porCompas / e.p.compases.coerceAtLeast(1)).toFloat() else 0f }) { e.vista = Vista.CANCION },
             Ir("MIDI", e.vista == Vista.MIDI, listOf(Color(0xFF33206E), Color(0xFF100A2A)), C.fucsia, { if (e.controladores.isEmpty()) 0f else 1f }) { e.vista = Vista.MIDI })
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val total = maxHeight.value

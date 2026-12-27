@@ -64,7 +64,10 @@ class SistemaEscritorio : SistemaJvm {
     override fun traducir(b: ByteArray): ByteArray? = null
 
     private fun dialogo(titulo: String, modo: Int, nombre: String? = null): List<File> = FileDialog(ventana, titulo, modo).apply { isMultipleMode = modo == FileDialog.LOAD; if (nombre != null) file = nombre; isVisible = true }.files.toList()
+    /** En la prueba sin manos, dónde quedan los archivos en vez de preguntar. */
+    var paraPrueba: File? = null
     override fun entregar(nombre: String, compartir: Boolean, escribir: ((ByteArray, Int) -> Unit) -> Boolean) {
+        paraPrueba?.let { aArchivo(File(it, nombre), escribir); return }
         EventQueue.invokeLater {
             var f = dialogo(tr("Guardar archivo"), FileDialog.SAVE, nombre).firstOrNull() ?: return@invokeLater estudio.cancelarExportacion().also { thread { escribir { _, _ -> } } }
             if (f.extension.isEmpty()) f = File(f.path + "." + nombre.substringAfterLast('.'))
@@ -207,6 +210,7 @@ private fun abrirVentana(e: Estudio, sistema: SistemaEscritorio, alAbrir: ((Fram
         val c = k.awtEventOrNull?.let { lugar(it, t.idioma) }
         when {
             k.type == KeyEventType.KeyDown && k.isCtrlPressed && k.key == Key.Z && t.campos.isEmpty() -> { e.deshacer(); true }
+            k.type == KeyEventType.KeyDown && k.isCtrlPressed && k.key == Key.Y && t.campos.isEmpty() -> { e.rehacer(); true }
             c == null -> false
             k.type == KeyEventType.KeyUp -> t.sube(c)
             k.type != KeyEventType.KeyDown || k.isCtrlPressed || k.isAltPressed || k.isMetaPressed -> false
@@ -269,6 +273,20 @@ private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
                 ver("exporta", kotlin.math.abs(w.length() - 44 - s * 48000 * 4) < 9000, "${w.length()} bytes, ${"%.0f".format(s / ((System.nanoTime() - t) / 1e9))} veces más rápido que en vivo")
                 EventQueue.invokeAndWait { e.parar() }
                 fun esperar(si: () -> Boolean): Boolean { repeat(600) { if (si()) return true; Thread.sleep(50) }; return false }
+                // En OGG, y cada máquina por su lado, como lo haría el botón Guardar.
+                sistema.paraPrueba = carpeta; val antes = e.p
+                fun guardar(nombre: String): File { val f = File(carpeta, Archivos.nombreDe(e.p.nombre, nombre)); f.delete(); EventQueue.invokeAndWait { e.entregar(false) }; esperar { f.isFile && e.avance == null }; return f }
+                val cuadros = 48000 * (2 * 240.0 / e.p.tempo + 3)
+                fun revisar(b: ByteArray) = sistema.audios.abrir(b, Int.MAX_VALUE)?.let { a -> (a.cuadros to sistema.audios.pico(a, 0, 0)).also { sistema.audios.soltar(a) } }
+                EventQueue.invokeAndWait { e.ponerZona(8, 10); e.queExportar = 1; e.formato = 3 }
+                val ogg = revisar(guardar("ogg").readBytes()); ver("exporta en OGG", ogg != null && kotlin.math.abs(ogg.first - cuadros) < 3000 && ogg.second > .1f, "$ogg de $cuadros")
+                EventQueue.invokeAndWait { e.porMaquina = true }
+                val partes = sistema.desempaquetar(guardar("zip").readBytes()).orEmpty(); val suenanTodas = partes.map { it.nombre to revisar(it.bytes) }
+                ver("exporta por máquina", suenanTodas.size == 4 && suenanTodas.all { (n, a) -> n.endsWith(".ogg") && a != null && kotlin.math.abs(a.first - cuadros) < 3000 && a.second > .01f }, suenanTodas)
+                sistema.paraPrueba = null; EventQueue.invokeAndWait { e.porMaquina = false; e.formato = 0; e.queExportar = 0; e.poner(antes) }
+                // Un compás de 3/4 en el motor de verdad: la canción dura tres cuartos.
+                EventQueue.invokeAndWait { e.ponerPulsos(3); e.partir = 13; e.modoCancion(true); e.tocar() }; Thread.sleep(400); val en = e.posicion
+                ver("toca en 3/4", en in 156.0..168.0 && esperar { !e.sonando }, en); EventQueue.invokeAndWait { e.ponerPulsos(4) }
                 fun tocar(n: Int): Float { val t = e.p.sel; e.motor.notaOn(t, n, .9f); var p = 0f; repeat(25) { Thread.sleep(25); p = maxOf(p, e.motor.nivel()) }; e.motor.notaOff(t, n); Thread.sleep(1200); return p }
                 fun enCinta() = e.muestras.cargando.isEmpty() && !e.muestras.pensando && e.pista.tipo == Tipo.CINTA && e.muestras.deTecla()?.let { e.muestras.entera(it.audio) } != null
                 EventQueue.invokeAndWait { e.agregar(Tipo.CINTA) }

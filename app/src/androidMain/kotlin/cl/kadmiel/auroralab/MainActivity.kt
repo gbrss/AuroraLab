@@ -64,8 +64,9 @@ class MainActivity : ComponentActivity(), SistemaJvm {
         midi = EntradaMidi(this, motor) { nombres, seFue -> estudio.conexion(nombres, seFue) }
         midi.iniciar()
         setContent {
-            BackHandler(estudio.editando || estudio.muestras.editando || estudio.vista != Vista.MAQUINA) {
-                when (estudio.vista) { Vista.MAQUINA -> if (estudio.muestras.editando) estudio.muestras.editar(false) else estudio.editar(false); Vista.ABRIR, Vista.EXPORTAR, Vista.ACTUALIZAR -> estudio.vista = Vista.MENU; Vista.MENU -> estudio.cerrarMenu(); else -> estudio.vista = Vista.MAQUINA }
+            BackHandler(estudio.cuadrito != null || estudio.editando || estudio.muestras.editando || estudio.vista != Vista.MAQUINA) {
+                if (estudio.cuadrito != null) estudio.cuadrito = null
+                else when (estudio.vista) { Vista.MAQUINA -> if (estudio.muestras.editando) estudio.muestras.editar(false) else estudio.editar(false); Vista.ABRIR, Vista.EXPORTAR, Vista.ACTUALIZAR -> estudio.vista = Vista.MENU; Vista.MENU -> estudio.cerrarMenu(); else -> estudio.vista = Vista.MAQUINA }
             }
             App(estudio)
         }
@@ -178,7 +179,7 @@ class MainActivity : ComponentActivity(), SistemaJvm {
     private fun enviar(f: File) {
         runCatching {
             val uri = FileProvider.getUriForFile(this, "$packageName.archivos", f)
-            val tipo = when (f.extension) { "wav" -> "audio/wav"; "mid" -> "audio/midi"; else -> "application/octet-stream" }
+            val tipo = when (f.extension) { "wav" -> "audio/wav"; "mid" -> "audio/midi"; "ogg" -> "audio/ogg"; "zip" -> "application/zip"; else -> "application/octet-stream" }
             val i = Intent(Intent.ACTION_SEND).setType(tipo).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             startActivity(Intent.createChooser(i, f.name))
         }.onFailure { estudio.decir("No se pudo compartir") }

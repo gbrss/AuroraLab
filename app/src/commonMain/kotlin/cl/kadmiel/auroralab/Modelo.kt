@@ -6,6 +6,8 @@ const val PISTAS = 14
 /** La salida final se maneja como una pista más. */
 const val MASTER = PISTAS
 const val PARAMS = 128
+/** Como pista, solo para asignar botones del controlador: 0 reproducir, 1 detener, 2 grabar. */
+const val TRANSPORTE = MASTER + 1
 /** Desde aquí los parámetros son del canal de mezcla y no de la máquina. */
 const val CANAL = 96
 /** Tipo, cuatro perillas y encendido. */
@@ -17,7 +19,7 @@ interface Motor {
     fun tipo(pista: Int, tipo: Int)
     fun param(pista: Int, p: Int, v: Float)
     /** Cuatro números por nota (inicio, largo, altura y fuerza) y tres por punto (inicio, parámetro y valor). En Verbo, además, la sílaba de cada nota. */
-    fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray, silabas: IntArray = IntArray(0))
+    fun patron(pista: Int, pasos: Int, notas: FloatArray, puntos: FloatArray, silabas: IntArray = IntArray(0))
     /** Lo que canta Verbo. */
     fun letra(pista: Int, texto: String)
     /** Cómo se corta una letra. Una sílaba que alarga la anterior es un guion bajo. */
@@ -32,11 +34,16 @@ interface Motor {
     fun shuffle(v: Float, semicorcheas: Boolean)
     fun metronomo(activo: Boolean, volumen: Float)
     fun cancion(activa: Boolean)
+    /** Cuántos pasos dura un compás, para el acento del metrónomo. */
+    fun compas(pasos: Int)
+    /** Las notas que se pueden tocar en una pista, un bit por semitono desde el do. */
+    fun escala(pista: Int, mascara: Int)
     fun zona(desde: Double, hasta: Double, repetir: Boolean)
     fun tocar(desde: Double)
     fun detener()
     fun silencio()
-    fun notaOn(pista: Int, n: Int, fuerza: Float)
+    /** Si es [libre], suena esa nota aunque la pista tenga una escala. */
+    fun notaOn(pista: Int, n: Int, fuerza: Float, libre: Boolean = false)
     fun notaOff(pista: Int, n: Int)
     fun pistaMidi(pista: Int)
     /** El parámetro -1 cancela o suelta. */
@@ -61,6 +68,20 @@ interface MotorAparte : Motor {
     fun cerrar()
 }
 
+/** Convierte audio a otro formato de a trozos. */
+interface Codificador {
+    /** Estéreo intercalado. Con cero cuadros termina. Devuelve lo que ya se puede guardar. */
+    fun escribir(x: FloatArray, cuadros: Int): ByteArray
+    fun cerrar()
+}
+
+/** Un ZIP que se va escribiendo. */
+interface Paquete {
+    fun abrir(nombre: String)
+    fun escribir(b: ByteArray, n: Int)
+    fun cerrar()
+}
+
 /** El hueco de la cámara en la pantalla, en píxeles de la ventana y con x contada desde el borde de su barra. */
 data class Camara(val x: Float, val y: Float, val radio: Float, val izquierda: Boolean)
 
@@ -73,6 +94,9 @@ interface Sistema {
     /** Ejecuta [escribir] en otro hilo y, si devuelve true, guarda o comparte lo que escribió. */
     fun entregar(nombre: String, compartir: Boolean, escribir: (salida: (ByteArray, Int) -> Unit) -> Boolean)
     fun motorAparte(frecuencia: Int): MotorAparte
+    /** Para escribir Ogg Vorbis. */
+    fun ogg(frecuencia: Int): Codificador
+    fun paquete(salida: (ByteArray, Int) -> Unit): Paquete
     val audios: Audios
     fun leerBytes(nombre: String): ByteArray?
     fun escribirBytes(nombre: String, b: ByteArray): Boolean
@@ -142,8 +166,8 @@ object Px { const val A = 0; const val B = 1; const val C = 2; const val MEZCLA 
 object Ci { const val AFINAR = 0; const val FINO = 1; const val INICIO = 2; const val DESLIZAR = 3; const val FILTRO = 4; const val CORTE = 5; const val RESO = 6; const val ENV = 7; const val ATAQUE = 8; const val CAIDA = 9; const val SOSTEN = 10; const val SOLTAR = 11; const val RITMO = 12; const val FONDO = 13; const val DESTINO = 14; const val TOQUE = 15; const val ANCHURA = 16; const val MODO = 17; const val VOLUMEN = 18 }
 object Vb { const val FUENTE = 0; const val MODO = 1; const val VOCES = 2; const val BOCA = 3; const val TIMBRE = 4; const val HUMANO = 5; const val AIRE = 6; const val CONSONANTES = 7; const val RAPIDEZ = 8; const val CORO = 9; const val SUB = 10; const val DESLIZAR = 11; const val RITMO = 12; const val FONDO = 13; const val ATAQUE = 14; const val SOLTAR = 15; const val VELOCIDAD = 16; const val BANDAS = 17; const val ESCUCHA = 18; const val ANCHURA = 19; const val VOLUMEN = 20 }
 val FUENTES = listOf("Letra", "Tu voz", "Máquina"); val MODOS_VERBO = listOf("Sílabas", "Frase"); val VOCES_VERBO = listOf("Varias", "Una")
-object Ca { const val VOLUMEN = 96; const val LADO = 97; const val GRAVES = 98; const val MEDIOS = 99; const val AGUDOS = 100; const val ECO = 101; const val ESPACIO = 102; const val MUDO = 103; const val EFECTO = 104 }
-object Ma { const val VOLUMEN = 8; const val EFECTO = 9 }
+object Ca { const val VOLUMEN = 96; const val LADO = 97; const val GRAVES = 98; const val MEDIOS = 99; const val AGUDOS = 100; const val ECO = 101; const val ESPACIO = 102; const val MUDO = 103; const val EFECTO = 104; const val ANCHO = 116 }
+object Ma { const val VOLUMEN = 8; const val EFECTO = 9; const val GRAVES = 21; const val MEDIOS = 22; const val FRECUENCIA = 23; const val AGUDOS = 24; const val FUERZA = 25; const val TECHO = 26; const val SOLTAR = 27; const val LIMITADOR = 28 }
 
 /** Relación de frecuencia de cada operador de Cobre. Igual que en el motor. */
 val RELACIONES = listOf("0.25", "0.5", "1", "1.41", "2", "2.5", "3", "3.5", "4", "5", "6", "7", "8", "9", "11", "14")
@@ -244,9 +268,14 @@ private fun espacios(desde: Int) = (0..1).flatMap { k -> listOf("clase" to 0f, "
 
 object Mezcla {
     val canal = pares(Triple("volumen", "Volumen", .75f), Triple("lado", "Lado", .5f), Triple("graves", "Graves", .5f), Triple("medios", "Medios", .5f), Triple("agudos", "Agudos", .5f),
-        Triple("eco", "Eco", 0f), Triple("espacio", "Espacio", 0f), Triple("mudo", "Mudo", 0f), centrados = setOf("lado", "graves", "medios", "agudos"), desde = CANAL) + espacios(Ca.EFECTO)
+        Triple("eco", "Eco", 0f), Triple("espacio", "Espacio", 0f), Triple("mudo", "Mudo", 0f), centrados = setOf("lado", "graves", "medios", "agudos"), desde = CANAL) + espacios(Ca.EFECTO) + Par(Ca.ANCHO, "anchura", "Anchura", .5f, true)
     val master = pares(Triple("eco_tiempo", "Tiempo", 4 / 7f), Triple("eco_repeticion", "Repetición", .4f), Triple("eco_apagado", "Apagado", .4f), Triple("eco_mezcla", "Mezcla", .7f),
-        Triple("espacio_tamano", "Tamaño", .45f), Triple("espacio_distancia", "Distancia", .15f), Triple("espacio_apagado", "Apagado", .4f), Triple("espacio_mezcla", "Mezcla", .7f), Triple("volumen", "Volumen", .8f)) + espacios(Ma.EFECTO)
+        Triple("espacio_tamano", "Tamaño", .45f), Triple("espacio_distancia", "Distancia", .15f), Triple("espacio_apagado", "Apagado", .4f), Triple("espacio_mezcla", "Mezcla", .7f), Triple("volumen", "Volumen", .8f)) + espacios(Ma.EFECTO) +
+        // De fábrica no hacen nada: las canciones de antes suenan igual.
+        pares(Triple("eq_graves", "Graves", .5f), Triple("eq_medios", "Medios", .5f), Triple("eq_frecuencia", "Centro", .5f), Triple("eq_agudos", "Agudos", .5f),
+            Triple("limitador_fuerza", "Empuje", 0f), Triple("limitador_techo", "Techo", 1f), Triple("limitador_soltar", "Soltar", .4f), Triple("limitador", "Limitador", 0f), centrados = setOf("eq_graves", "eq_medios", "eq_agudos"), desde = Ma.GRAVES)
+    /** Con lo que parte un proyecto nuevo: el limitador encendido, suave. */
+    val masterNuevo = master.map { when (it.i) { Ma.LIMITADOR -> 1f; Ma.FUERZA -> .2f; Ma.TECHO -> .97f; else -> it.inicial } }
 }
 
 /** La letra con que parte Verbo. */
@@ -259,8 +288,10 @@ data class Punto(val paso: Float, val valor: Float)
 
 data class Patron(val compases: Int = 1, val notas: List<Nota> = emptyList(), val curvas: Map<Int, List<Punto>> = emptyMap(),
     /** En Verbo, la letra propia de este patrón. Sin ella canta la de la máquina. */
-    val letra: String? = null) {
-    val pasos get() = compases * 16
+    val letra: String? = null,
+    /** Lo pone el proyecto, según su compás. */
+    val porCompas: Int = 16) {
+    val pasos get() = compases * porCompas
     val vacio get() = notas.isEmpty() && curvas.isEmpty()
     /** Une con rectas los puntos cercanos y sostiene el valor entre los lejanos. */
     fun puntos(emitir: (paso: Float, p: Int, v: Float) -> Unit) = curvas.forEach { (i, l0) ->
@@ -279,8 +310,8 @@ data class Patron(val compases: Int = 1, val notas: List<Nota> = emptyList(), va
     val visibles get() = notas.filter { it.inicio < pasos }
 }
 
-/** Un trozo de la canción. Si es más largo que su patrón, el patrón se repite. */
-data class Clip(val id: Int, val inicio: Int, val largo: Int, val patron: String, val elegido: Boolean = false) { val fin get() = inicio + largo }
+/** Un trozo de la canción. Si es más largo que su patrón, el patrón se repite. [desde] es en qué compás del patrón parte, cuando es lo que quedó de un trozo cortado. */
+data class Clip(val id: Int, val inicio: Int, val largo: Int, val patron: String, val elegido: Boolean = false, val desde: Int = 0) { val fin get() = inicio + largo }
 
 data class Pista(
     val id: Int, val tipo: Tipo, val nombre: String = tipo.nombre, val valores: List<Float> = iniciales(tipo), val preset: String = Fabrica.de(tipo)[0].nombre,
@@ -292,11 +323,14 @@ data class Pista(
     /** Solo en Verbo: lo que cantan los patrones que no tienen su propia letra. */
     val letra: String = if (tipo == Tipo.VERBO) tr(LETRA) else "",
     /** Solo en Trama. */
-    val montaje: Montaje? = Fabrica.de(tipo)[0].montaje
+    val montaje: Montaje? = Fabrica.de(tipo)[0].montaje,
+    val porCompas: Int = 16
 ) {
     fun letraDe(k: String) = patrones[k]?.letra ?: letra
     val mudo get() = valores[Ca.MUDO] > .5f
-    val patron get() = patrones[actual] ?: Patron()
+    val patron get() = patrones[actual] ?: Patron(porCompas = porCompas)
+    /** Las baterías no siguen la escala: cada tecla es un golpe. */
+    val esBateria get() = tipo == Tipo.PULSO || grabaciones?.instrumento == "bateria"
     fun lleno(k: String) = patrones[k]?.vacio == false
     val automatizados get() = patrones.values.flatMapTo(HashSet()) { it.curvas.keys }
     fun con(p: Int, v: Float) = copy(valores = valores.toMutableList().also { it[p] = v })
@@ -310,23 +344,35 @@ data class Pista(
 data class Proyecto(
     val nombre: String = "", val pistas: List<Pista> = emptyList(), val sel: Int = 0, val master: List<Float> = Mezcla.master.map { it.inicial },
     val tempo: Int = 124, val shuffle: Float = 0f, val shuffle16: Boolean = true,
-    val cancion: Boolean = false, val repetir: Boolean = false, val zona: Pair<Int, Int>? = null
+    val cancion: Boolean = false, val repetir: Boolean = false, val zona: Pair<Int, Int>? = null,
+    /** Cuántas negras tiene cada compás. Vale para toda la canción. */
+    val pulsos: Int = 4,
+    /** La escala en que se toca, desde 0 por Do. Sin escala, se tocan todas las notas. */
+    val raiz: Int = 0, val escala: Int = 0
 ) {
+    val porCompas get() = pulsos * 4
+    val mascara get() = Escalas.mascara(raiz, escala)
+    /** Cada patrón sabe cuánto dura un compás: aquí quedan todos de acuerdo con el proyecto. */
+    fun medido(): Proyecto {
+        val n = porCompas
+        if (pistas.all { q -> q.porCompas == n && q.patrones.values.all { it.porCompas == n } }) return this
+        return copy(pistas = pistas.map { q -> if (q.porCompas == n && q.patrones.values.all { it.porCompas == n }) q else q.copy(porCompas = n, patrones = q.patrones.mapValues { if (it.value.porCompas == n) it.value else it.value.copy(porCompas = n) }) })
+    }
     val pista get() = pistas.find { it.id == sel } ?: pistas.first()
     val compases get() = pistas.maxOfOrNull { p -> p.clips.maxOfOrNull { it.fin } ?: 0 } ?: 0
     fun cambiar(id: Int, f: (Pista) -> Pista) = copy(pistas = pistas.map { if (it.id == id) f(it) else it })
 
     /** Todas las notas de una pista a lo largo de la canción, para el motor. */
     fun corrido(p: Pista, canto: Canto? = null, silabas: ArrayList<Int>? = null): FloatArray {
-        val total = compases * 16f
+        val k = porCompas; val total = compases * k.toFloat()
         val l = ArrayList<Float>()
         for (c in p.clips) {
             val pt = p.patrones[c.patron] ?: continue
-            var d = c.inicio; val dicen = canto?.silabas(c.patron, pt.visibles)
+            var d = c.inicio - c.desde % pt.compases; val dicen = canto?.silabas(c.patron, pt.visibles)
             while (d < c.fin) {
                 pt.visibles.forEachIndexed { i, n ->
-                    val t = d * 16 + n.inicio
-                    if (t < c.fin * 16) { l += t; l += minOf(n.largo, total - t); l += n.altura.toFloat(); l += n.fuerza; if (dicen != null) silabas?.add(dicen[i]) }
+                    val t = d * k + n.inicio
+                    if (t >= c.inicio * k && t < c.fin * k) { l += t; l += minOf(n.largo, total - t); l += n.altura.toFloat(); l += n.fuerza; if (dicen != null) silabas?.add(dicen[i]) }
                 }
                 d += pt.compases
             }
@@ -337,15 +383,40 @@ data class Proyecto(
     /** La automatización de toda la canción. Al terminar un trozo, cada perilla vuelve a lo elegido. */
     fun corridoPuntos(p: Pista): FloatArray {
         if (p.patrones.values.all { it.curvas.isEmpty() }) return FloatArray(0)
-        val l = ArrayList<Float>()
+        val l = ArrayList<Float>(); val k = porCompas
         for (c in p.clips.sortedBy { it.inicio }) {
             val pt = p.patrones[c.patron]?.takeIf { it.curvas.isNotEmpty() } ?: continue
-            var d = c.inicio
-            while (d < c.fin) { pt.puntos { t, i, v -> if (d * 16 + t < c.fin * 16) { l += d * 16 + t; l += i.toFloat(); l += v } }; d += pt.compases }
-            pt.curvas.keys.forEach { l += c.fin * 16f; l += it.toFloat(); l += p.valores[it] }
+            var d = c.inicio - c.desde % pt.compases; val a = c.inicio * k.toFloat(); val z = c.fin * k
+            // Lo último que dijo cada curva antes de donde parte el trozo es con lo que empieza.
+            val antes = LinkedHashMap<Int, Float>()
+            if (d < c.inicio) { pt.puntos { t, i, v -> if (d * k + t <= a) antes[i] = v }; antes.forEach { (i, v) -> l += a; l += i.toFloat(); l += v } }
+            while (d < c.fin) { pt.puntos { t, i, v -> val x = d * k + t; if (x < z && (x > a || (x == a && i !in antes))) { l += x; l += i.toFloat(); l += v } }; d += pt.compases }
+            pt.curvas.keys.forEach { l += z.toFloat(); l += it.toFloat(); l += p.valores[it] }
         }
         return l.toFloatArray()
     }
+
+    /** Agrega [n] compases vacíos antes de [a]. Los trozos que pasaban por ahí se parten y siguen después, donde iban. */
+    fun insertar(a: Int, n: Int, id: () -> Int) = copy(pistas = pistas.map { q -> if (q.clips.none { it.fin > a }) q else q.copy(clips = q.clips.flatMap { c ->
+        if (c.fin <= a) listOf(c) else if (c.inicio >= a) listOf(c.copy(inicio = c.inicio + n)) else listOf(c.copy(largo = a - c.inicio), c.copy(id = id(), inicio = a + n, largo = c.fin - a, desde = c.desde + a - c.inicio))
+    }) })
+    /** Quita los compases de [a] a [b] y acerca lo que sigue. Las dos partes de un mismo trozo se vuelven a unir si calzan. */
+    fun recortar(a: Int, b: Int, id: () -> Int) = copy(pistas = pistas.map { q -> if (q.clips.none { it.fin > a }) q else {
+        val l = q.clips.flatMap { c ->
+            if (c.fin <= a) listOf(c) else if (c.inicio >= b) listOf(c.copy(inicio = c.inicio - (b - a))) else buildList {
+                if (c.inicio < a) add(c.copy(largo = a - c.inicio))
+                if (c.fin > b) add(c.copy(id = if (c.inicio < a) id() else c.id, inicio = a, largo = c.fin - b, desde = c.desde + maxOf(0, b - c.inicio)))
+            }
+        }
+        val x = l.find { it.fin == a }; val y = l.find { it.inicio == a }; val m = x?.let { q.patrones[it.patron]?.compases } ?: 1
+        q.copy(clips = if (x != null && y != null && x.patron == y.patron && (x.desde + x.largo - y.desde) % m == 0) l - y - x + x.copy(largo = x.largo + y.largo) else l)
+    } })
+
+    /** Solo una máquina, sin lo que Máster le hace a la mezcla. Las demás quedan calladas para que la canción dure lo mismo. */
+    fun sola(id: Int) = copy(repetir = false, pistas = pistas.map { if (it.id == id) it.copy(solo = false) else it.copy(solo = false, patrones = emptyMap(), grabaciones = null) },
+        master = master.mapIndexed { i, v -> when (i) { Ma.EFECTO + 5, Ma.EFECTO + POR_EFECTO + 5, Ma.LIMITADOR -> 0f; Ma.GRAVES, Ma.MEDIOS, Ma.AGUDOS -> .5f; else -> v } })
+    /** Las que se oyen: ni en silencio ni tapadas por otra en Solo. */
+    val audibles get() = pistas.any { it.solo }.let { hay -> pistas.filter { !it.mudo && (!hay || it.solo) } }
 
     /** Lo que se escribe en un archivo: la canción o, si se pide, el patrón que está puesto. */
     fun paraArchivo(patron: Boolean): Proyecto {

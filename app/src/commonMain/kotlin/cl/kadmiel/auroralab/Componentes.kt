@@ -295,6 +295,7 @@ fun Teclado(e: Estudio, modifier: Modifier = Modifier, zona: IntRange? = null) {
         val i = (x / k).toInt().coerceIn(0, 14)
         return base + i / 7 * 12 + blancas[i % 7]
     }
+    val escala = if (e.pista.esBateria) Escalas.TODAS else e.p.mascara
     val l = LocalLetras.current
     val medidor = androidx.compose.ui.text.rememberTextMeasurer()
     Canvas(modifier.clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)).background(C.fondo).semantics { contentDescription = tr("Teclado") + if (e.teclas.isEmpty()) "" else ". " + tr("Suena {0}", e.teclas.sorted().joinToString(", ") { nombreNota(it) }) }.dedos(e, e.p.sel to base, ::nota)) {
@@ -303,7 +304,7 @@ fun Teclado(e: Estudio, modifier: Modifier = Modifier, zona: IntRange? = null) {
         for (i in 0 until 15) {
             val n = base + i / 7 * 12 + blancas[i % 7]
             drawRoundRect(if (n in e.teclas) luz else Brush.verticalGradient(0f to Color(0xFF9B94D2), .72f to Color(0xFFDAD6F6), 1f to Color(0xFFB7B1E6)), Offset(i * k + u, 4 * u), Size(k - 2 * u, size.height - 4 * u), r)
-            if (zona != null && n !in zona) drawRoundRect(Color(0x8C040309), Offset(i * k + u, 4 * u), Size(k - 2 * u, size.height - 4 * u), r)
+            if ((zona != null && n !in zona) || !Escalas.tiene(escala, n)) drawRoundRect(Color(0x8C040309), Offset(i * k + u, 4 * u), Size(k - 2 * u, size.height - 4 * u), r)
             if (i % 7 == 0) {
                 val m = medidor.measure(nombreNota(n), TextStyle(Color(0xFF2A2550), 11.sp, FontWeight.Bold, fontFamily = l.normal))
                 drawText(m, topLeft = Offset(i * k + (k - m.size.width) / 2, size.height - m.size.height - 5 * u))
@@ -316,6 +317,7 @@ fun Teclado(e: Estudio, modifier: Modifier = Modifier, zona: IntRange? = null) {
             val x = (i + 1) * k - k * .32f; val h = size.height * .58f
             drawRoundRect(Color(0xFF3A3374), Offset(x, 4 * u), Size(k * .64f, h), r)
             drawRoundRect(if (n in e.teclas) luz else Brush.verticalGradient(listOf(Color(0xFF2C2660), Color(0xFF0C0A1C))), Offset(x, 4 * u), Size(k * .64f, h - 7 * u), r)
+            if (escala != Escalas.TODAS && Escalas.tiene(escala, n)) drawRoundRect(color, Offset(x + k * .2f, h - 9 * u), Size(k * .24f, 4 * u), CornerRadius(2 * u))
             e.teclado.letra(n - base)?.let { letra(it, Offset(x + k * .32f, h - 17 * u), Color.White) }
         }
     }

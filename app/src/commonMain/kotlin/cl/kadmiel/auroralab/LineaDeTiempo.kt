@@ -49,10 +49,11 @@ private val NOMBRES = 92.dp
 @Composable
 fun Cancion(e: Estudio) = Placa(listOf(Color(0xFF1B3A63), Color(0xFF0A1024))) {
     val total = e.p.compases
-    Cabecera(e, "Canción", "Línea de tiempo", if (total == 0) "Toca la línea para poner el patrón elegido" else if (e.p.repetir) e.p.zona?.let { tr("Se repite del {0} al {1}, de {2}", it.first + 1, it.second, total) } ?: tr("Se repite entera, {0} compases", total) else tr("{0} compases, {1}", total, duracion(total, e.p.tempo))) {
+    if (e.ajustando) AjustarCompases(e) else Cabecera(e, "Canción", "Línea de tiempo", if (total == 0) "Toca la línea para poner el patrón elegido" else if (e.p.repetir) e.p.zona?.let { tr("Se repite del {0} al {1}, de {2}", it.first + 1, it.second, total) } ?: tr("Se repite entera, {0} compases", total) else tr("{0} compases, {1}", total, duracion(total * e.p.pulsos, e.p.tempo))) {
         val m = Modifier.fillMaxHeight()
         Boton("Duplicar", m.width(76.dp), tenue = e.clipsElegidos == 0) { e.duplicarClips() }
         Boton("Borrar", m.width(64.dp), tenue = e.clipsElegidos == 0) { e.borrarClips() }
+        Boton("Compases", m.width(80.dp), etiqueta = "Insertar o quitar compases") { e.ajustando = true }
         Boton(tr("Ver {0}", e.verCompases), m.width(70.dp), etiqueta = tr("Se ven {0} compases, cambiar", e.verCompases)) { e.verCompases = if (e.verCompases >= 128) 8 else e.verCompases * 2; e.verDesde = e.verDesde / e.verCompases * e.verCompases }
     }
     val sube = fila(e, "línea de tiempo")
@@ -75,7 +76,21 @@ fun Cancion(e: Estudio) = Placa(listOf(Color(0xFF1B3A63), Color(0xFF0A1024))) {
     }
 }
 
-private fun duracion(compases: Int, tempo: Int): String { val s = compases * 240 / tempo; return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
+/** Mientras está, la regla elige los compases en vez de la zona que se repite. */
+@Composable
+private fun AjustarCompases(e: Estudio) = Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(6.dp)) {
+    val (a, b) = e.tramo; val m = Modifier.fillMaxHeight(); val n = b - a
+    Column(m.weight(1f).clip(RoundedCornerShape(8.dp)).background(C.fondo).padding(horizontal = 12.dp), Arrangement.Center) {
+        Texto(if (n == 1) tr("Compás {0}", a + 1) else tr("Compases {0} a {1}", a + 1, b), 16.sp, C.ambar, FontWeight.Bold); Texto("Toca o arrastra en la regla para elegir otros", 12.sp, C.lila)
+    }
+    Boton(if (n == 1) "Insertar uno" else tr("Insertar {0}", n), m.width(104.dp), true, C.acida, 14.sp, etiqueta = tr("Insertar compases vacíos aquí: {0}", n)) { e.insertarCompases() }
+    Boton("Quitar", m.width(82.dp), true, C.rojo, 14.sp, etiqueta = tr("Quitar estos compases: {0}", n)) { e.quitarCompases() }
+    Boton("${e.p.pulsos}/4", m.width(56.dp), tam = 16.sp, etiqueta = tr("Compás de {0}, cambiar", "${e.p.pulsos}/4")) { e.cuadrito = Cuadrito.COMPAS }
+    Deshacer(e)
+    Boton("Listo", m.width(70.dp), true, C.calipso, 15.sp) { e.ajustando = false }
+}
+
+private fun duracion(negras: Int, tempo: Int): String { val s = negras * 60 / tempo; return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
 
 @Composable
 private fun Trozos(e: Estudio, modifier: Modifier, subir: (Float) -> Unit) {
@@ -135,12 +150,12 @@ private fun Trozos(e: Estudio, modifier: Modifier, subir: (Float) -> Unit) {
                     val p = q.patrones[c.patron]; val vis = p?.visibles.orEmpty()
                     if (vis.isNotEmpty() && e.verCompases <= 64) {
                         val lo = vis.minOf { it.altura }; val hi = max(lo + 1, vis.maxOf { it.altura }); val y0 = o.y + 19 * u; val h = t.height - 24 * u
-                        var b = c.inicio
+                        var b = c.inicio - c.desde % p!!.compases
                         while (b < c.fin) {
-                            if (b + p!!.compases > desde && b < desde + e.verCompases) {
+                            if (b + p.compases > desde && b < desde + e.verCompases) {
                                 val x = (b - desde) * px
                                 if (b > c.inicio) drawLine(Color(0x55040309), Offset(x, o.y), Offset(x, o.y + t.height), u)
-                                if (h > 6 * u) for (m in vis) drawRect(Color(0xCC040309), Offset(x + m.inicio / 16 * px, y0 + h * (hi - m.altura) / (hi - lo)), Size(max(1.5f * u, min(m.largo, p.pasos - m.inicio) / 16 * px - u), 2.4f * u))
+                                if (h > 6 * u) for (m in vis) drawRect(Color(0xCC040309), Offset(x + m.inicio / p.porCompas * px, y0 + h * (hi - m.altura) / (hi - lo)), Size(max(1.5f * u, min(m.largo, p.pasos - m.inicio) / p.porCompas * px - u), 2.4f * u))
                             }
                             b += p.compases
                         }
@@ -151,9 +166,10 @@ private fun Trozos(e: Estudio, modifier: Modifier, subir: (Float) -> Unit) {
                 if (c.elegido) drawRoundRect(Color.White, o, t, r, Stroke(2.5f * u))
             }
         }
+        if (e.ajustando) { val (a, b) = e.tramo; drawRect(C.ambar.copy(alpha = .2f), Offset((a - desde) * px, 0f), Size((b - a) * px, size.height)); for (x in listOf(a, b)) drawLine(C.ambar, Offset((x - desde) * px, 0f), Offset((x - desde) * px, size.height), 2 * u) }
         val z = e.p.zona
         if (e.p.repetir && z != null) { drawRect(Color(0x73040309), Offset.Zero, Size(((z.first - desde) * px).coerceIn(0f, size.width), size.height)); val x = ((z.second - desde) * px).coerceIn(0f, size.width); drawRect(Color(0x73040309), Offset(x, 0f), Size(size.width - x, size.height)) }
-        val x = ((if (e.p.cancion && e.posicion >= 0) (e.posicion / 16).toFloat() else e.partir.toFloat()) - desde) * px
+        val x = ((if (e.p.cancion && e.posicion >= 0) (e.posicion / e.p.porCompas).toFloat() else e.partir.toFloat()) - desde) * px
         if (x >= 0 && x <= size.width) drawLine(if (e.p.cancion && e.posicion >= 0) C.claro else Color(0xFFFFB45C), Offset(x + u, 0f), Offset(x + u, size.height), 2 * u)
     }
 }
@@ -178,7 +194,7 @@ private fun Regla(e: Estudio, modifier: Modifier) {
         }
     }) {
         val px = size.width / e.verCompases; val u = 1.dp.toPx(); val desde = e.verDesde
-        e.p.zona?.let { (a, b) -> val c = if (e.p.repetir) C.acida else C.apagado; drawRoundRect(c.copy(alpha = .35f), Offset((a - desde) * px, 0f), Size((b - a) * px, size.height), CornerRadius(7 * u)); drawRoundRect(c, Offset((a - desde) * px + u, u), Size((b - a) * px - 2 * u, size.height - 2 * u), CornerRadius(6 * u), Stroke(2 * u)) }
+        (if (e.ajustando) e.tramo else e.p.zona)?.let { (a, b) -> val c = if (e.ajustando) C.ambar else if (e.p.repetir) C.acida else C.apagado; drawRoundRect(c.copy(alpha = .35f), Offset((a - desde) * px, 0f), Size((b - a) * px, size.height), CornerRadius(7 * u)); drawRoundRect(c, Offset((a - desde) * px + u, u), Size((b - a) * px - 2 * u, size.height - 2 * u), CornerRadius(6 * u), Stroke(2 * u)) }
         val cada = when { e.verCompases <= 16 -> 1; e.verCompases <= 32 -> 2; e.verCompases <= 64 -> 4; else -> 8 }
         for (b in 0 until e.verCompases) if ((desde + b) % cada == 0) { val m = medidor.measure("${desde + b + 1}", TextStyle(C.calipso, 13.sp, FontWeight.SemiBold, fontFamily = l.normal)); val x = b * px + if (cada == 1) (px - m.size.width) / 2 else 3 * u; drawText(m, topLeft = Offset(x, (size.height - m.size.height) / 2)) }
         val x = (e.partir - desde) * px
