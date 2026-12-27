@@ -113,10 +113,15 @@ def elegir(archivo):
 
 def riel(nombre):
     """Abre una pantalla desde la columna de la izquierda, que se desliza."""
-    for dy in (0, -1, -1, -1, 1, 1, 1, 1):
-        if dy:
-            sh(f"input swipe {int(33 * E)} {int((230 + 130 * -dy) * E)} {int(33 * E)} {int((230 + 130 * dy) * E)} 300")
-            time.sleep(1.2)
+    # Primero donde está; después, desde arriba y despacio, para que la inercia no se salte ninguno.
+    for paso in range(7):
+        if paso == 1:
+            for _ in range(3):
+                sh(f"input swipe {int(33 * E)} {int(100 * E)} {int(33 * E)} {int(360 * E)} 250")
+                time.sleep(0.8)
+        elif paso:
+            sh(f"input swipe {int(33 * E)} {int(330 * E)} {int(33 * E)} {int(120 * E)} 1200")
+            time.sleep(1)
         sh("uiautomator dump /sdcard/v.xml")
         for a, b, c, d in re.findall(rf'content-desc="{nombre}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh("cat /sdcard/v.xml")):
             if int(c) < 72 * E and int(d) - int(b) > 24 * E:
