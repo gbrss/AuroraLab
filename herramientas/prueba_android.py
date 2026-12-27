@@ -553,6 +553,7 @@ revisar("guarda la skin", hay("En uso: Atardecer"))
 foto("20-guardada")
 riel("Prisma|Coro")
 foto("20-con-foto")
+riel("Ácida")
 
 # Salir y volver, y muchos toques al azar.
 sh("input keyevent 3")
