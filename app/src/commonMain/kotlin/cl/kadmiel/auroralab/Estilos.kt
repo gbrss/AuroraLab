@@ -59,10 +59,11 @@ class Estilo(val nombre: String, val tempo: Int, val bateria: String, val partes
                 "0:X.....x.......x. 1:........X....... 4:x.x.x.x.x.x.x.x.",
                 "0:X..x......x..x.. 1:........X....... 4;x...x...x.x.x.x.x...x...xxxxxxxx 5:......x.........",
                 "0:X.....x...x..... 1;................X.......x.x.xxxX 4;x...x...xxxxx...x...x........... 6:.........x..x...")),
+            // Reggaetón: 0 bombo, 1 caja, 2 caja aguda, 3 tic, 4 plato, 5 abierto, 6 timbal, 7 bombo largo
             Estilo("Reggaetón", 94, "Perreo", listOf(
-                "0:X...X...X...X... 1:...x..X....x..X. 4:x.o.x.o.x.o.x.o.",
-                "0:X...X...X...X... 1:...x..X....x..X. 2:......o.......o. 4:x.oox.o.x.oox.o. 7:..x.......x.....",
-                "0:X...X...X....... 1:...x..X....xX.XX 4:x.o.x.o......... 6:.........x.x....")),
+                "0:X...X...X...X... 1:...X..X....X..X. 3:..x.............",
+                "0:X...X...X...X... 1:...X..X......... 2:...........X..X. 3:..x.......x..... 4:o.o.o.o.o.o.o.o.",
+                "0:X...X...X....... 1:...X..X.....X.XX 2:...........X..X. 3:..x............. 6:.........X.X....")),
             Estilo("House", 124, "Bodega", listOf(
                 "0:X...X...X...X... 2:....X.......X... 5:..x...x...x...x. 4:x..ox..ox..ox..o",
                 "0:X...X...X...X..x 2:....X.......X... 5:..x...x...x...x. 4:xoooxoooxoooxooo 3:...x..x....x..x.",

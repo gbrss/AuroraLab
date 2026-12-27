@@ -12,7 +12,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 [![Linux](https://img.shields.io/badge/⬇_Linux-Debian_y_Ubuntu-e85fd9?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-linux)
 [![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
-![Versión](https://img.shields.io/badge/versión-0.8.1_de_prueba-a855f7)
+![Versión](https://img.shields.io/badge/versión-0.8.2_de_prueba-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
 ![C++17](https://img.shields.io/badge/motor-C++17-00599c?logo=cplusplus&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/interfaz-Kotlin-7f52ff?logo=kotlin&logoColor=white)
@@ -383,6 +383,7 @@ app/src/
 herramientas/
   laboratorio/          Mide el sonido: clics, ruido digital, sonoridad y consumo
   instrumentos.py       Arma los instrumentos de Cinta con grabaciones de dominio público
+  golpes.py             Sintetiza las baterías Perreo y Dembow de Pulso
   prueba_android.py     Usa la app en un Android emulado
 ```
 
@@ -401,7 +402,7 @@ Los archivos de audio se abren con [dr_libs](https://github.com/mackron/dr_libs)
 
 ### 🎻 Instrumentos grabados
 
-Los instrumentos de Cinta y las baterías de Pulso parten de colecciones que sus autores dejaron en el dominio público ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.es)). Gracias a quienes las grabaron:
+Las baterías Perreo y Dembow de Pulso se sintetizaron para AuroraLab. Los instrumentos de Cinta y las demás baterías grabadas de Pulso parten de colecciones que sus autores dejaron en el dominio público ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.es)). Gracias a quienes las grabaron:
 
 | Colección | Autores | Qué aporta |
 | --- | --- | --- |

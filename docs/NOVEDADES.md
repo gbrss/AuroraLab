@@ -1,16 +1,11 @@
-Ritmos listos por estilo, quince baterías nuevas y una corrección importante al cambiar de máquina.
-
-**Corregido**
-- Al pasar de una máquina a otra mientras suena, **el sonido ya no se corta**. Tampoco al cambiar la escala.
-- En Android 12 o superior, la app ya no queda encogida si la pantalla cambia de tamaño.
+El reggaetón ahora suena a dembow: dos baterías nuevas y un ritmo corregido.
 
 **Pulso**
-- **Estilos**: 18 ritmos con base, variación y remate. Rock, metal, pop, funk, R&B, hip hop, trap, reggaetón, house, techno, cumbia, salsa, bachata, merengue, bossa nova, samba, balada y vals.
-- **15 baterías nuevas**: siete con grabaciones reales y percusión latina, y ocho sintetizadas.
-- Cada golpe muestra el nombre de lo que suena: tumba, clave, güiro, ride.
+- **Perreo** se rehízo desde cero: caja afinada que se corta en seco, bombo corto con clic y el toque previo a la caja.
+- **Dembow** es nueva: caja más grave y áspera, y un bombo que baja más.
+- El estilo **Reggaetón** tiene base, variación y remate nuevos.
 
-**Máquinas**
-- **Toca dos veces el título** de una máquina para cambiarle el nombre.
+Las canciones que ya usaban Perreo conservan su sonido anterior. Para cambiarlo, vuelve a elegir el preset.
 
 | Sistema | Archivo |
 | --- | --- |

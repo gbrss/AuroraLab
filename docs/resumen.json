@@ -1,8 +1,26 @@
 {
-  "es": ["El sonido ya no se corta al cambiar de máquina", "18 estilos de ritmo para Pulso, con base, variación y remate", "15 baterías nuevas, con percusión latina", "Toca dos veces el título de una máquina para cambiarle el nombre"],
-  "en": ["Sound no longer cuts out when switching machines", "18 rhythm styles for Pulso, with base, variation and fill", "15 new drum kits, with Latin percussion", "Double-tap a machine's title to rename it"],
-  "fr": ["Le son ne se coupe plus en changeant de machine", "18 styles de rythme pour Pulso, avec base, variation et break", "15 nouvelles batteries, avec percussions latines", "Touchez deux fois le titre d'une machine pour la renommer"],
-  "pt": ["O som não corta mais ao trocar de máquina", "18 estilos de ritmo para Pulso, com base, variação e virada", "15 baterias novas, com percussão latina", "Toque duas vezes no título de uma máquina para renomeá-la"],
-  "de": ["Der Ton bricht beim Maschinenwechsel nicht mehr ab", "18 Rhythmusstile für Pulso, mit Basis, Variation und Fill", "15 neue Drumkits, mit Latin-Percussion", "Titel einer Maschine doppelt antippen, um sie umzubenennen"],
-  "ru": ["Звук больше не прерывается при смене машины", "18 стилей ритма для Pulso: основа, вариация и сбивка", "15 новых ударных наборов, с латинской перкуссией", "Дважды коснитесь названия машины, чтобы переименовать её"]
+  "es": [
+    "El reggaetón ahora suena a dembow, con su ritmo corregido",
+    "Perreo rehecha desde cero y una batería nueva: Dembow"
+  ],
+  "en": [
+    "Reggaeton now sounds like true dembow, with a corrected rhythm",
+    "Perreo rebuilt from scratch, plus a new kit: Dembow"
+  ],
+  "fr": [
+    "Le reggaeton sonne enfin dembow, avec un rythme corrigé",
+    "Perreo refaite de zéro et une nouvelle batterie : Dembow"
+  ],
+  "pt": [
+    "O reggaeton agora soa a dembow, com o ritmo corrigido",
+    "Perreo refeita do zero e uma bateria nova: Dembow"
+  ],
+  "de": [
+    "Reggaeton klingt jetzt nach echtem Dembow, mit korrigiertem Rhythmus",
+    "Perreo neu gebaut, dazu ein neues Drumkit: Dembow"
+  ],
+  "ru": [
+    "Реггетон теперь звучит как настоящий дембоу, ритм исправлен",
+    "Perreo переделан с нуля, и новый набор: Dembow"
+  ]
 }

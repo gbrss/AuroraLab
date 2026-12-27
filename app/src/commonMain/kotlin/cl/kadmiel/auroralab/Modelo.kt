@@ -153,7 +153,9 @@ val JUEGOS = mapOf(
     "pulso_bachata" to listOf("Bombo", "Bongó grave", "Bongó", "Aro", "Güira", "Güira larga", "Timbal", "Cencerro"),
     "pulso_merengue" to listOf("Tambora", "Palo", "Conga seca", "Timbal", "Güira", "Güira larga", "Conga", "Cencerro"),
     "pulso_bossa" to listOf("Bombo", "Caja", "Triángulo", "Aro", "Plato", "Cabasa", "Conga", "Pandereta"),
-    "pulso_samba" to listOf("Surdo", "Caja", "Cuica", "Agogó grave", "Pandereta", "Caja china", "Tom", "Agogó"))
+    "pulso_samba" to listOf("Surdo", "Caja", "Cuica", "Agogó grave", "Pandereta", "Caja china", "Tom", "Agogó"),
+    "pulso_perreo" to listOf("Bombo", "Caja", "Caja aguda", "Tic", "Plato", "Abierto", "Timbal", "Bombo largo"),
+    "pulso_dembow" to listOf("Bombo", "Caja", "Caja aguda", "Tic", "Plato", "Abierto", "Timbal", "Bombo largo"))
 val NOTAS_PULSO = listOf(36, 38, 39, 37, 42, 46, 45, 56)
 
 /** Notas 27 a 87 de la batería General MIDI, llevadas a los ocho golpes. Igual que en el motor. */
