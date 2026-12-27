@@ -279,6 +279,7 @@ riel("Marea")
 riel("Mezcla")
 revisar("Mezcla recuerda su lugar", a != al_abrir and canales() == a, f"{canales()}")
 foto("5-mezcla")
+riel("Cinta")
 
 # Cinta: un sonido del teléfono, uno en el formato de los chats, y uno grabado aquí mismo.
 android = int(sh("getprop ro.build.version.sdk"))
