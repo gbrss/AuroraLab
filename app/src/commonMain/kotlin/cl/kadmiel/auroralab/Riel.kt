@@ -151,7 +151,8 @@ private fun Lista(e: Estudio, lista: List<Ir>, corte: Corte, ojo: Ojo?) {
         Tramo(e, lista, alto, Modifier.fillMaxWidth().height(arriba.dp)) { va }
         if (hueco > 0) {
             Diafragma(e, ojo!!, MENU + arriba, Modifier.fillMaxWidth().height(hueco.dp))
-            Spacer(Modifier.height(4.dp)); Tramo(e, lista, alto, Modifier.fillMaxWidth().height(abajo.dp)) { va + arriba * u }
+            // Empieza en la línea, con el espacio que separa a los botones: al deslizarlos asoman desde ella, igual que arriba.
+            if (abajo > 0) Tramo(e, lista, alto, Modifier.fillMaxWidth().height((abajo + 4).dp)) { va + (arriba - 4) * u }
         }
     }
 }

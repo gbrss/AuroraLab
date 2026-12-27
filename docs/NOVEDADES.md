@@ -4,6 +4,7 @@ Tocar con el teclado del computador, y todo sigue donde lo dejaste.
 - **El botón Menú va y vuelve**: al tocarlo otra vez regresas a la misma pantalla.
 - **Cada vista recuerda dónde quedó**: Mezcla, Efectos, Presets, Canción, el editor de notas y las demás listas.
 - **Tres dedos o más**: algunos teléfonos cortan el toque para dividir o capturar la pantalla. La app ya no se ofrece para pantalla dividida y, si el teléfono corta el toque igual, te avisa y te lleva a los ajustes.
+- **La barra izquierda se ve igual a los dos lados de la cámara**: quedaba una franja negra debajo del círculo al deslizarla.
 
 | Sistema | Archivo |
 | --- | --- |

@@ -85,6 +85,8 @@ jobs:
         if: always()
         with: { name: "fotos-android-${{ matrix.api }}", path: fotos }
       - name: Dejar las fotos en la rama "fotos-android-N"
+        # Son para mirarlas: si no se pueden subir, la prueba vale igual.
+        continue-on-error: true
         if: always() && github.event_name == 'push'
         run: |
           cd fotos
