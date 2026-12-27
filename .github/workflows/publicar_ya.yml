@@ -1,0 +1,19 @@
+name: Publicar lo compilado
+on: { push: { branches: [publicar-ya] } }
+permissions: { contents: write, actions: read }
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: b0961c6d72f798c6a34347b1948c0fd3bcfdae7c }
+      - uses: actions/download-artifact@v4
+        with: { name: AuroraLab-apk, path: apk, run-id: 52181912468, github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "paquetes-*", path: apk, merge-multiple: true, run-id: 52181912468, github-token: "${{ github.token }}" }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mv apk/*.apk apk/AuroraLab-Android.apk
+          (cd apk && sha256sum * > SHA256SUMS.txt)
+          gh release create v0.9.0 apk/* --latest --title "AuroraLab 0.9.0" --notes-file docs/NOVEDADES.md --target b0961c6d72f798c6a34347b1948c0fd3bcfdae7c
+          herramientas/rama_apk.sh v0.9.0
