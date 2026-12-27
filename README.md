@@ -12,7 +12,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 [![Linux](https://img.shields.io/badge/⬇_Linux-Debian_y_Ubuntu-e85fd9?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-linux)
 [![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
-![Versión](https://img.shields.io/badge/versión-0.8.2_de_prueba-a855f7)
+![Versión](https://img.shields.io/badge/versión-0.9.0-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
 ![C++17](https://img.shields.io/badge/motor-C++17-00599c?logo=cplusplus&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/interfaz-Kotlin-7f52ff?logo=kotlin&logoColor=white)
@@ -25,7 +25,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 
 ---
 
-> **Versión de prueba.** Está completa, pero todavía necesita uso real en más teléfonos y computadores. Si algo falla, [cuéntalo aquí](https://github.com/gbrss/AuroraLab/issues).
+> Si algo falla o se te ocurre una mejora, [cuéntalo aquí](https://github.com/gbrss/AuroraLab/issues).
 
 ## ✨ Características
 
@@ -60,6 +60,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 | ⏱️ **Ritmo** | Compases de 3/4 a 7/4, tempo de 40 a 240 BPM, marcación por toques, metrónomo y shuffle |
 | ⚡ **Baja latencia** | AAudio u OpenSL ES en Android, WASAPI en Windows, PulseAudio, ALSA o JACK en Linux |
 | 🔄 **Se actualiza sola** | Avisa cuando hay una versión nueva y la instala desde el menú |
+| 🎨 **Skins** | Nueve listas, claras y oscuras, y un editor para hacer la tuya: colores, estilo de perillas y foto de fondo |
 | 🌍 **Seis idiomas** | Español, inglés, francés, portugués, alemán y ruso |
 | 🔒 **Privado** | Nada tuyo sale del equipo. El micrófono se pide recién si quieres grabar |
 
@@ -155,6 +156,14 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 
 <img src="docs/editor.png" alt="Editor de notas con herramientas y fuerza" width="760">
 
+### Skins
+
+<img src="docs/skins.png" alt="Skins de fábrica" width="760">
+
+<img src="docs/skin-editor.png" alt="Editor de skins, con cinco colores y una foto de fondo" width="760">
+
+<img src="docs/skin-foto.png" alt="Prisma con una skin propia" width="760">
+
 </div>
 
 ## 🚀 Guía de uso
@@ -208,6 +217,18 @@ Con **Por máquina** sale un ZIP con un archivo de audio para cada una, todos de
 - En **Pulso**, abre **Estilos** y toca uno para oírlo en el patrón. Trae su batería y, si quieres, su tempo.
 - Toca dos veces el título de una máquina para cambiarle el nombre.
 - En **Rack** también puedes cambiarle el nombre, duplicarla con sus patrones o reemplazarla por otra sin perder los patrones, la canción ni la mezcla.
+
+### 🎨 Hacer una skin
+
+En **Menú**, entra a **Skins** y toca una para usarla. Con **Crear la mía** partes de la que tengas puesta:
+
+- Son cinco colores: fondo, paneles, dos acentos y texto. Los demás tonos salen de ellos, y cada máquina conserva uno propio.
+- Las perillas tienen cuatro estilos: luces, aguja, anillo y plano.
+- Puedes poner una foto de fondo, oscurecerla, desenfocarla y tomar los colores de ella.
+- Si algo cuesta leerlo, aparece un aviso, y **Corregir** ajusta la luz lo justo.
+- Mientras la haces puedes recorrer toda la app para verla. Al guardarla, queda junto a las demás.
+
+Una skin se exporta como archivo `.auroraskin`, con su foto adentro. La foto se achica y se le quitan los datos de la cámara, como el lugar y la fecha.
 
 ### 🔄 Actualizar
 
@@ -318,6 +339,8 @@ Un archivo `.aurora` es texto JSON. Cada parámetro va de 0 a 1 y los que falten
 - [x] Verbo, una voz que canta tu letra, y vocoder
 - [x] Trama, un sintetizador modular con cables
 - [x] Compases de 3/4 a 7/4, escalas, máster fijo, exportar por máquina y en OGG
+- [x] Skins, y un editor para hacer las propias
+- [ ] Estilos para bajos y acordes, primeros pasos y canciones de ejemplo
 - [ ] Ajustes según el uso real, y versión 1.0
 - [ ] [Comunidad](docs/COMUNIDAD.md): compartir sonidos, skins y canciones, remixes y colaboraciones
 
@@ -366,7 +389,7 @@ python3 herramientas/laboratorio/laboratorio.py               # todas las medici
 python3 herramientas/laboratorio/laboratorio.py clics prisma  # una medición y una máquina
 ```
 
-> `gradle/prueba.jks` es una clave **pública**, solo para que las versiones de prueba se actualicen entre sí. No firmes con ella nada que vayas a distribuir como definitivo.
+> `gradle/prueba.jks` es una clave **pública**: con ella se firma por ahora el APK, para que las versiones se actualicen entre sí. Descárgalo solo de este repositorio o de kadmiel.cl. Antes de la 1.0 pasará a una clave privada.
 
 ## 🧩 Arquitectura
 

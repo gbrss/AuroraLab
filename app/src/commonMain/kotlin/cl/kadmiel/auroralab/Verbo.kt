@@ -46,7 +46,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-private val MARCO = Color(0x6B040309)
+private val MARCO get() = T(0x6B040309)
 
 /** Verbo: arriba lo que canta y con qué; al lado, cómo es la voz. */
 @Composable

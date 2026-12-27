@@ -11,7 +11,7 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-enum class Vista { MAQUINA, GRABACIONES, PRESETS, AGREGAR, EFECTOS, MEZCLA, MASTER, CANCION, MIDI, MENU, ABRIR, EXPORTAR, ACTUALIZAR }
+enum class Vista { MAQUINA, GRABACIONES, PRESETS, AGREGAR, EFECTOS, MEZCLA, MASTER, CANCION, MIDI, MENU, ABRIR, EXPORTAR, ACTUALIZAR, SKINS }
 /** Los cuadros que se abren sobre la pantalla. */
 enum class Cuadrito { COMPAS, ESCALA, NOMBRE, ESTILOS }
 
@@ -27,6 +27,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     private var enMotor: Proyecto? = null
     val muestras = Muestrario(this, sistema)
     val teclado = Teclas(this)
+    val skins = Skins(this, sistema)
     /** Con qué fuerza sonó por última vez cada golpe de Pulso. */
     val fuerzas = FloatArray(8)
 
@@ -41,7 +42,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     val lugares = HashMap<String, Any>()
     private var antesDelMenu = Vista.MAQUINA
     /** El mismo botón abre el menú y vuelve a lo que había. */
-    fun alternarMenu() { if (vista == Vista.MENU) return cerrarMenu(); if (vista != Vista.ABRIR && vista != Vista.EXPORTAR && vista != Vista.ACTUALIZAR) antesDelMenu = vista; vista = Vista.MENU }
+    fun alternarMenu() { if (vista == Vista.MENU) return cerrarMenu(); if (vista != Vista.ABRIR && vista != Vista.EXPORTAR && vista != Vista.ACTUALIZAR && vista != Vista.SKINS) antesDelMenu = vista; vista = Vista.MENU }
     fun cerrarMenu() { vista = antesDelMenu }
 
     // Algunos teléfonos se quedan con los toques de tres dedos, para capturar o dividir la pantalla.
@@ -129,12 +130,12 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         val n = (sistema.leer(SESION) ?: vieja)?.let { Archivos.cancion(it, ::id) } ?: muestra(::id)
         partir = n.zona?.first?.takeIf { n.cancion && n.repetir } ?: 0
         poner(n)
-        ajustarVista()
+        ajustarVista(); skins.leer(a.skin)
     }
 
     fun guardar() {
         sistema.escribir(SESION, Archivos.cancion(p))
-        sistema.escribir(AJUSTES, Archivos.ajustes(Archivos.Ajustes(idiomaElegido, api, volMetro, controles, propios, avisar)))
+        sistema.escribir(AJUSTES, Archivos.ajustes(Archivos.Ajustes(idiomaElegido, api, volMetro, controles, propios, avisar, skins.id)))
     }
 
     fun decir(t: String, vararg a: Any?) { mensaje = tr(t, *a); mensajeN++ }
@@ -385,6 +386,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     fun recibir(l: List<Archivo>) { if (l.size == 1) recibir(l[0].nombre, l[0].bytes) else if (l.any { it.nombre.endsWith(".sfz", true) || muestras.esSonido(it) }) muestras.recibir(l) else l.firstOrNull()?.let { recibir(it.nombre, it.bytes) } }
     /** Recibe un MIDI, una canción, un preset, un sonido o un ZIP, y decide según el contenido. */
     fun recibir(nombre: String, b: ByteArray) {
+        if (Skins.esImagen(b)) return skins.recibirFoto(b)
         if (Midi.esMidi(b)) {
             val r = runCatching { Midi.leer(b, nombre, ::id) }.getOrNull() ?: return decir("Ese archivo MIDI no tiene notas que se puedan leer")
             abrirProyecto(r.proyecto); vista = Vista.CANCION
@@ -396,6 +398,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         if (!recibirTexto(b.decodeToString())) decir("No es un archivo que AuroraLab pueda abrir")
     }
     private fun recibirTexto(t: String): Boolean {
+        if (skins.recibir(t)) return true
         Archivos.preset(t)?.let { recibirPreset(it); return true }
         val q = Archivos.cancion(t, ::id) ?: return false
         abrirProyecto(q); vista = if (q.cancion) Vista.CANCION else Vista.MAQUINA; decir("{0} abierta", q.nombre.ifEmpty { tr("Canción") })

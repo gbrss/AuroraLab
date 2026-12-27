@@ -1,12 +1,11 @@
-El reggaetón ahora suena a dembow: dos baterías nuevas, un ritmo corregido y pads sensibles al toque.
+Ponle tus colores: nueve skins y un editor para hacer la tuya.
 
-**Pulso**
-- **Perreo** se rehízo desde cero: caja afinada que se corta en seco, bombo corto con clic y el toque previo a la caja.
-- **Dembow** es nueva: caja más grave y áspera, y un bombo que baja más.
-- **Los pads responden a dónde los tocas**: arriba suenan suave y, mientras más abajo, más fuerte. Al grabar queda esa fuerza.
-- El estilo **Reggaetón** tiene base, variación y remate nuevos.
-
-Las canciones que ya usaban Perreo conservan su sonido anterior. Para cambiarlo, vuelve a elegir el preset.
+**Skins**, en Menú
+- **Nueve listas**: Aurora, Carbón, Papel, Brasa, Bosque, Océano, Neón, Cerezo y Contraste. Dos son claras, para usar de día.
+- **Crea la tuya** con cinco colores: los demás tonos salen solos, y la app avisa y corrige si algo cuesta leerlo.
+- **Cuatro estilos de perillas**: luces, aguja, anillo y plano.
+- **Foto de fondo**, con control de oscuridad y desenfoque. También puede dar los colores.
+- **Exporta y comparte** tus skins como archivo.
 
 | Sistema | Archivo |
 | --- | --- |

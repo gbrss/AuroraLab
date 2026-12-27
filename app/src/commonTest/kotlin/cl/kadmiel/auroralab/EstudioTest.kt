@@ -75,6 +75,7 @@ open class SistemaFalso : Sistema {
         else -> "RIFF $nombre" }.encodeToByteArray()
     override fun huella(b: ByteArray): String { var h = 1125899906842597L; for (x in b) h = 31 * h + x; return h.toULong().toString(16).padStart(16, '0').repeat(4) }
     override fun traducir(b: ByteArray) = if (b.decodeToString().startsWith("M4A")) sonido(b[3].toInt()) else null
+    override fun achicar(b: ByteArray, lado: Int) = b.takeIf { it.size < 1000 }
     /** Un paquete de mentira: "PK" y cada archivo con su nombre y su largo. */
     override fun empaquetar(a: List<Archivo>) = "PK".encodeToByteArray() + a.map { "${it.nombre}|${it.bytes.size}|".encodeToByteArray() + it.bytes }.fold(ByteArray(0)) { x, y -> x + y }
     override fun desempaquetar(b: ByteArray): List<Archivo>? {

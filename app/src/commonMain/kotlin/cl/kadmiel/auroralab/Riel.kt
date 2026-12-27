@@ -98,7 +98,7 @@ internal class Corte(val alto: Float, val arriba: Float, val hueco: Float, val a
 @Composable
 internal fun Riel(e: Estudio) {
     val foco = androidx.compose.ui.platform.LocalFocusManager.current; val ojo = ojo(e, true); val esquina = ojo != null && ojo.y.value < MENU
-    Column(Modifier.width(66.dp).fillMaxHeight().background(C.riel).padding(5.dp, 5.dp, 5.dp, 0.dp)) {
+    Column(Modifier.width(66.dp).fillMaxHeight().background(C.riel.sobreFoto(.6f)).padding(5.dp, 5.dp, 5.dp, 0.dp)) {
         if (ojo != null && esquina) Spacer(Modifier.height((ojo.y + ojo.radio).coerceAtMost(60.dp)))
         Column(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(8.dp)).background(if (e.vista == Vista.MENU) C.activo else Color.Transparent).tocable("Menú") { foco.clearFocus(); e.alternarMenu() }, Arrangement.Center, Alignment.CenterHorizontally) {
             Box { Logo(Modifier.size(24.dp)); if (e.nueva != null) Box(Modifier.align(Alignment.TopEnd).offset(5.dp, (-2).dp).size(10.dp).clip(CircleShape).background(C.ambar)) }
@@ -107,12 +107,12 @@ internal fun Riel(e: Estudio) {
         Spacer(Modifier.height(5.dp))
         val enMaquina = e.vista == Vista.MAQUINA || e.vista == Vista.PRESETS || e.vista == Vista.GRABACIONES
         val lista = e.p.pistas.map { q -> Ir(q.nombre, enMaquina && e.p.sel == q.id, q.tipo.placa, q.tipo.color, { e.niveles[q.id] }) { e.elegirPista(q.id) } } + listOf(
-            Ir("Rack", e.vista == Vista.AGREGAR, listOf(Color(0xFF1D1940), C.riel), C.lila, { 0f }) { e.vista = Vista.AGREGAR },
-            Ir("Efectos", e.vista == Vista.EFECTOS, listOf(Color(0xFF17445E), Color(0xFF0A1424)), C.acida, { 0f }) { e.eligiendoEfecto = null; e.vista = Vista.EFECTOS },
-            Ir("Mezcla", e.vista == Vista.MEZCLA, listOf(Color(0xFF231E5C), Color(0xFF0F0C28)), C.calipso, { e.nivel }) { e.vista = Vista.MEZCLA },
-            Ir("Máster", e.vista == Vista.MASTER, listOf(Color(0xFF3B1C6B), Color(0xFF120A26)), C.calipso, { e.nivel }) { e.vista = Vista.MASTER },
-            Ir("Canción", e.vista == Vista.CANCION, listOf(Color(0xFF1B3A63), Color(0xFF0A1024)), C.calipso, { if (e.p.cancion && e.posicion >= 0) (e.posicion / e.p.porCompas / e.p.compases.coerceAtLeast(1)).toFloat() else 0f }) { e.vista = Vista.CANCION },
-            Ir("MIDI", e.vista == Vista.MIDI, listOf(Color(0xFF33206E), Color(0xFF100A2A)), C.fucsia, { if (e.controladores.isEmpty()) 0f else 1f }) { e.vista = Vista.MIDI })
+            Ir("Rack", e.vista == Vista.AGREGAR, listOf(T(0xFF1D1940), C.riel), C.lila, { 0f }) { e.vista = Vista.AGREGAR },
+            Ir("Efectos", e.vista == Vista.EFECTOS, listOf(T(0xFF17445E), T(0xFF0A1424)), C.acida, { 0f }) { e.eligiendoEfecto = null; e.vista = Vista.EFECTOS },
+            Ir("Mezcla", e.vista == Vista.MEZCLA, listOf(T(0xFF231E5C), T(0xFF0F0C28)), C.calipso, { e.nivel }) { e.vista = Vista.MEZCLA },
+            Ir("Máster", e.vista == Vista.MASTER, listOf(T(0xFF3B1C6B), T(0xFF120A26)), C.calipso, { e.nivel }) { e.vista = Vista.MASTER },
+            Ir("Canción", e.vista == Vista.CANCION, listOf(T(0xFF1B3A63), T(0xFF0A1024)), C.calipso, { if (e.p.cancion && e.posicion >= 0) (e.posicion / e.p.porCompas / e.p.compases.coerceAtLeast(1)).toFloat() else 0f }) { e.vista = Vista.CANCION },
+            Ir("MIDI", e.vista == Vista.MIDI, listOf(T(0xFF33206E), T(0xFF100A2A)), C.fucsia, { if (e.controladores.isEmpty()) 0f else 1f }) { e.vista = Vista.MIDI })
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val total = maxHeight.value
             val c = Corte.de(total, ojo?.takeIf { !esquina }?.let { it.y.value - MENU }, ojo?.radio?.value ?: 0f)
@@ -166,14 +166,14 @@ private fun Tramo(e: Estudio, lista: List<Ir>, paso: Float, modifier: Modifier, 
 
 @Composable
 private fun Ficha(e: Estudio, b: Ir) { val forma = RoundedCornerShape(8.dp)
-    Column(Modifier.fillMaxSize().clip(forma).background(Brush.verticalGradient(if (b.si) listOf(C.activo, Color(0xFF241F52)) else b.fondo)).then(if (b.si) Modifier.border(2.dp, C.calipso, forma) else Modifier).tocable(b.nombre, accion = b.accion).padding(horizontal = 6.dp), Arrangement.Center) {
+    Column(Modifier.fillMaxSize().clip(forma).background(Brush.verticalGradient(if (b.si) listOf(C.activo, T(0xFF241F52)) else b.fondo)).then(if (b.si) Modifier.border(2.dp, C.calipso, forma) else Modifier).tocable(b.nombre, accion = b.accion).padding(horizontal = 6.dp), Arrangement.Center) {
         Texto(b.nombre, 13.sp, if (b.si) C.claro else C.lila, FontWeight.SemiBold, Ancho.ANGOSTA)
         Spacer(Modifier.height(3.dp))
-        Canvas(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x73000000))) { e.pulso; drawRect(b.luz, size = Size(size.width * b.nivel().coerceIn(.04f, 1f), size.height)) }
+        Canvas(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(T(0x73000000))) { e.pulso; drawRect(b.luz, size = Size(size.width * b.nivel().coerceIn(.04f, 1f), size.height)) }
     }
 }
 
-private val AURORA = listOf(Color(0xFF2DD4BF), Color(0xFF4FB4DE), Color(0xFF7C86FF), Color(0xFF9A6BF7), Color(0xFFE765DB))
+private val AURORA get() = listOf(T(0xFF2DD4BF), T(0xFF4FB4DE), T(0xFF7C86FF), T(0xFF9A6BF7), T(0xFFE765DB))
 private fun aurora(t: Float): Color { val x = t.coerceIn(0f, 1f) * (AURORA.size - 1); val i = x.toInt().coerceAtMost(AURORA.size - 2); return lerp(AURORA[i], AURORA[i + 1], x - i) }
 
 /** El diseño que rodea la cámara: un aro de luz con las barras de AuroraLab, que se mueven con la música. [desde] es dónde empieza en la pantalla. */

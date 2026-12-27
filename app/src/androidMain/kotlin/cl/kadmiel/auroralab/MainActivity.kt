@@ -7,9 +7,13 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.ExifInterface
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
@@ -66,7 +70,7 @@ class MainActivity : ComponentActivity(), SistemaJvm {
         setContent {
             BackHandler(estudio.cuadrito != null || estudio.editando || estudio.muestras.editando || estudio.vista != Vista.MAQUINA) {
                 if (estudio.cuadrito == Cuadrito.ESTILOS) estudio.cerrarEstilos(false) else if (estudio.cuadrito != null) estudio.cuadrito = null
-                else when (estudio.vista) { Vista.MAQUINA -> if (estudio.muestras.editando) estudio.muestras.editar(false) else estudio.editar(false); Vista.ABRIR, Vista.EXPORTAR, Vista.ACTUALIZAR -> estudio.vista = Vista.MENU; Vista.MENU -> estudio.cerrarMenu(); else -> estudio.vista = Vista.MAQUINA }
+                else when (estudio.vista) { Vista.MAQUINA -> if (estudio.muestras.editando) estudio.muestras.editar(false) else estudio.editar(false); Vista.ABRIR, Vista.EXPORTAR, Vista.ACTUALIZAR -> estudio.vista = Vista.MENU; Vista.SKINS -> if (estudio.skins.editando) estudio.skins.cancelar() else estudio.vista = Vista.MENU; Vista.MENU -> estudio.cerrarMenu(); else -> estudio.vista = Vista.MAQUINA }
             }
             App(estudio)
         }
@@ -165,6 +169,17 @@ class MainActivity : ComponentActivity(), SistemaJvm {
     override val carpeta: File get() = filesDir
     override fun enInterfaz(f: () -> Unit) = runOnUiThread(f)
     override fun traducir(b: ByteArray): ByteArray? = Traductor.wav(b)
+    override fun achicar(b: ByteArray, lado: Int): ByteArray? = runCatching {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(b, 0, b.size, o)
+        val mayor = maxOf(o.outWidth, o.outHeight); if (mayor <= 0) return null
+        var de = 1; while (mayor / (de * 2) >= lado) de *= 2
+        val x = BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = de }) ?: return null
+        val gira = runCatching { ExifInterface(b.inputStream()).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }.getOrDefault(1)
+        val k = minOf(1f, lado / maxOf(x.width, x.height).toFloat())
+        val m = Matrix().apply { postScale(k, k); when (gira) { 2 -> postScale(-1f, 1f); 3 -> postRotate(180f); 4 -> postScale(1f, -1f); 5 -> { postRotate(90f); postScale(-1f, 1f) }; 6 -> postRotate(90f); 7 -> { postRotate(270f); postScale(-1f, 1f) }; 8 -> postRotate(270f) } }
+        val y = Bitmap.createBitmap(x, 0, 0, x.width, x.height, m, true)
+        java.io.ByteArrayOutputStream().also { y.compress(Bitmap.CompressFormat.JPEG, 86, it) }.toByteArray()
+    }.getOrNull()
     override fun entregar(nombre: String, compartir: Boolean, escribir: ((ByteArray, Int) -> Unit) -> Boolean) {
         thread(name = "archivo", priority = Thread.NORM_PRIORITY - 1) {
             val f = File(File(cacheDir, "compartir").apply { mkdirs() }, nombre)

@@ -111,6 +111,8 @@ interface Sistema {
     fun empaquetar(a: List<Archivo>): ByteArray
     /** Lo que trae un ZIP, o null si no lo es. */
     fun desempaquetar(b: ByteArray): List<Archivo>?
+    /** Una foto, derecha y sin sus datos, como JPEG con su lado mayor de hasta [lado] píxeles. Null si no se entiende. */
+    fun achicar(b: ByteArray, lado: Int): ByteArray?
     /** De a uno a la vez entre todos los hilos. */
     fun <T> turno(f: () -> T): T
     /** Hace [trabajo] en otro hilo, en el orden en que se pide, y después [luego] en el de la interfaz. */

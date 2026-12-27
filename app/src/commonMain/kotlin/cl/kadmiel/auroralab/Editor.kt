@@ -139,10 +139,10 @@ private fun Mapa(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(RoundedC
     awaitEachGesture { val d = awaitFirstDown(); d.consume(); ir(d.position.x); while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break; ir(c.position.x); c.consume() } }
 }) {
     val p = e.patron; val t = p.pasos.toFloat(); val u = 1.dp.toPx(); val lo = p.visibles.minOfOrNull { it.altura } ?: 0; val hi = max(lo + 1, p.visibles.maxOfOrNull { it.altura } ?: 1)
-    for (i in 1 until p.compases) drawLine(Color(0x80CFCBF1), Offset(size.width * i / p.compases, 0f), Offset(size.width * i / p.compases, size.height), u)
+    for (i in 1 until p.compases) drawLine(T(0x80CFCBF1), Offset(size.width * i / p.compases, 0f), Offset(size.width * i / p.compases, size.height), u)
     p.visibles.forEach { drawRect(e.pista.tipo.color, Offset(it.inicio / t * size.width, size.height * (.1f + .7f * (hi - it.altura) / (hi - lo))), Size(max(2 * u, it.largo / t * size.width), 3 * u)) }
     val x = e.inicioVista() / t * size.width; val w = e.ver() / t * size.width
-    drawRoundRect(Color(0x1AE9FFFB), Offset(x, 0f), Size(w, size.height), CornerRadius(6 * u)); drawRoundRect(C.claro, Offset(x + u, u), Size(w - 2 * u, size.height - 2 * u), CornerRadius(5 * u), Stroke(2 * u))
+    drawRoundRect(T(0x1AE9FFFB), Offset(x, 0f), Size(w, size.height), CornerRadius(6 * u)); drawRoundRect(C.claro, Offset(x + u, u), Size(w - 2 * u, size.height - 2 * u), CornerRadius(5 * u), Stroke(2 * u))
     if (e.posicion >= 0 && !e.p.cancion) { val q = (e.posicion % t).toFloat() / t * size.width; drawLine(C.claro, Offset(q, 0f), Offset(q, size.height), 2 * u) }
 }
 
@@ -164,8 +164,8 @@ private fun Notas(e: Estudio, modifier: Modifier) = Column(modifier.semantics { 
 }, Arrangement.spacedBy(1.dp)) {
     for (y in 0 until e.filas) {
         val n = e.notaDe(y); val negra = e.negra(y); val on = if (e.esPulso) e.teclas.any { golpeDe(it) == 7 - y } else n in e.teclas
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topEnd = 5.dp, bottomEnd = 5.dp)).background(if (on) e.pista.tipo.color else if (negra) Color(0xFF17133A) else C.lila).padding(end = 6.dp), Alignment.CenterEnd) {
-            Texto(if (e.esPulso) e.pista.golpes[7 - y] else nombreNota(n), 13.sp, if (negra && !on) C.claro else C.tecla, FontWeight.SemiBold, if (e.esPulso) Ancho.ANGOSTA else Ancho.NORMAL)
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topEnd = 5.dp, bottomEnd = 5.dp)).background(if (on) e.pista.tipo.color else if (negra) Tp(0xFF17133A) else Tp(0xFFCFCBF1)).padding(end = 6.dp), Alignment.CenterEnd) {
+            Texto(if (e.esPulso) e.pista.golpes[7 - y] else nombreNota(n), 13.sp, if (on) C.fondo else if (negra) Tp(0xFFE9FFFB) else Tp(0xFF1D1940), FontWeight.SemiBold, if (e.esPulso) Ancho.ANGOSTA else Ancho.NORMAL)
         }
     }
 }
@@ -175,7 +175,7 @@ private enum class Gesto { NUEVA, MOVER, LARGO, LAZO }
 @Composable
 private fun Rejilla(e: Estudio, modifier: Modifier) {
     var lazo by remember { mutableStateOf<Rect?>(null) }; val medidor = rememberTextMeasurer(); val letra = LocalLetras.current.normal; val dicen = e.dichas()
-    Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF231E50)).semantics { contentDescription = tr("Rejilla de notas") }.pointerInput(e.p.sel) {
+    Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(T(0xFF231E50)).semantics { contentDescription = tr("Rejilla de notas") }.pointerInput(e.p.sel) {
         var ultima = -1; var cuando = -1000L
         awaitEachGesture {
             val d = awaitFirstDown(); d.consume(); val pista = e.p.sel
@@ -249,11 +249,11 @@ private fun Rejilla(e: Estudio, modifier: Modifier) {
     }) {
         val per = e.p.porCompas; val ver = e.ver(); val desde = e.inicioVista(); val px = size.width / ver; val alto = size.height / e.filas; val u = 1.dp.toPx()
         for (y in 0 until e.filas) {
-            if (e.negra(y)) drawRect(Color(0x80040309), Offset(0f, y * alto), Size(size.width, alto))
-            if (y > 0) drawLine(Color(0xB3040309), Offset(0f, y * alto), Offset(size.width, y * alto), u)
+            if (e.negra(y)) drawRect(T(0x80040309), Offset(0f, y * alto), Size(size.width, alto))
+            if (y > 0) drawLine(T(0xB3040309), Offset(0f, y * alto), Offset(size.width, y * alto), u)
         }
         for (s in 0..ver) {
-            val c = if (s % per == 0) Color(0xBFCFCBF1) else if (s % 4 == 0) Color(0x57CFCBF1) else if (ver <= 2 * per) Color(0x21CFCBF1) else continue
+            val c = if (s % per == 0) T(0xBFCFCBF1) else if (s % 4 == 0) T(0x57CFCBF1) else if (ver <= 2 * per) T(0x21CFCBF1) else continue
             drawLine(c, Offset(s * px, 0f), Offset(s * px, size.height), if (s % per == 0) 2 * u else u)
         }
         for (n in e.patron.visibles) {
@@ -261,12 +261,12 @@ private fun Rejilla(e: Estudio, modifier: Modifier) {
             if (f !in 0 until e.filas || n.inicio + n.largo <= desde || n.inicio >= desde + ver) continue
             val o = Offset((n.inicio - desde) * px + u, f * alto + u); val t = Size(max(3 * u, n.largo * px - 2 * u), alto - 2 * u); val r = CornerRadius(5 * u)
             drawRoundRect(e.pista.tipo.color, o, t, r, alpha = if (n.elegida) 1f else .42f + n.fuerza * .5f)
-            if (t.width > 14 * u) drawRoundRect(Color(0x8CE9FFFB), Offset(o.x + t.width - 6 * u, o.y), Size(6 * u, t.height), CornerRadius(3 * u))
-            if (n.elegida) drawRoundRect(Color.White, o, t, r, Stroke(2 * u))
+            if (t.width > 14 * u) drawRoundRect(T(0x8CE9FFFB), Offset(o.x + t.width - 6 * u, o.y), Size(6 * u, t.height), CornerRadius(3 * u))
+            if (n.elegida) drawRoundRect(T(0xFFFFFFFF), o, t, r, Stroke(2 * u))
             // En Verbo, cada nota lleva escrita su sílaba.
             dicen[n.id]?.let { s -> if (t.width > 12 * u && t.height > 11 * u) medidor.measure(s, TextStyle(C.fondo, 12.sp, FontWeight.Bold, fontFamily = letra), maxLines = 1, softWrap = false).let { m -> if (m.size.width < t.width - 2 * u) drawText(m, topLeft = Offset(o.x + 4 * u, o.y + (t.height - m.size.height) / 2)) } }
         }
-        lazo?.let { drawRect(Color(0x1FE9FFFB), Offset((it.left - desde) * px, it.top * alto), Size(it.width * px, it.height * alto)); drawRect(C.claro, Offset((it.left - desde) * px, it.top * alto), Size(it.width * px, it.height * alto), style = Stroke(2 * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * u, 4 * u)))) }
+        lazo?.let { drawRect(T(0x1FE9FFFB), Offset((it.left - desde) * px, it.top * alto), Size(it.width * px, it.height * alto)); drawRect(C.claro, Offset((it.left - desde) * px, it.top * alto), Size(it.width * px, it.height * alto), style = Stroke(2 * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6 * u, 4 * u)))) }
         if (e.posicion >= 0 && !e.p.cancion) { val q = (e.posicion % e.patron.pasos).toFloat() - desde; if (q >= 0 && q < ver) drawLine(C.claro, Offset(q * px, 0f), Offset(q * px, size.height), 2 * u) }
     }
 }
@@ -284,8 +284,8 @@ private fun Fuerzas(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(Round
     awaitEachGesture { val d = awaitFirstDown(); d.consume(); e.marcar(); poner(d.position); while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break; poner(c.position); c.consume() } }
 }) {
     val px = size.width / e.ver(); val desde = e.inicioVista(); val u = 1.dp.toPx()
-    drawLine(Color(0x66FFFFFF), Offset(0f, size.height * .12f), Offset(size.width, size.height * .12f), u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * u, 5 * u)))
-    for (n in e.patron.visibles) if (n.inicio >= desde && n.inicio < desde + e.ver()) drawRoundRect(if (n.elegida) Color.White else e.pista.tipo.color, Offset((n.inicio - desde) * px + 3 * u, size.height * (1 - n.fuerza)), Size(9 * u, size.height * n.fuerza), CornerRadius(4 * u))
+    drawLine(T(0x66FFFFFF), Offset(0f, size.height * .12f), Offset(size.width, size.height * .12f), u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * u, 5 * u)))
+    for (n in e.patron.visibles) if (n.inicio >= desde && n.inicio < desde + e.ver()) drawRoundRect(if (n.elegida) T(0xFFFFFFFF) else e.pista.tipo.color, Offset((n.inicio - desde) * px + 3 * u, size.height * (1 - n.fuerza)), Size(9 * u, size.height * n.fuerza), CornerRadius(4 * u))
 }
 
 /** Todo lo que se puede automatizar en esta máquina. Lo que ya tiene curva va marcado. */
@@ -296,7 +296,7 @@ private fun ElegirCarril(e: Estudio, modifier: Modifier) {
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(5), modifier, rejilla(e, "carril ${e.p.sel}"), verticalArrangement = Arrangement.spacedBy(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         items(lista.size) { k ->
             val i = lista[k]; val con = i != null && e.patron.curvas.containsKey(i)
-            Boton(if (i == null) "Fuerza" else e.nombreParam(i), Modifier.fillMaxWidth().height(44.dp), i == e.carril, if (con) Color(0xFFFFB45C) else C.calipso, tenue = false, etiqueta = (if (i == null) tr("Fuerza") else e.nombreParam(i)) + if (con) ", " + tr("con curva") else "") { e.carril = i; e.eligiendoCarril = false }
+            Boton(if (i == null) "Fuerza" else e.nombreParam(i), Modifier.fillMaxWidth().height(44.dp), i == e.carril, if (con) C.ambar else C.calipso, tenue = false, etiqueta = (if (i == null) tr("Fuerza") else e.nombreParam(i)) + if (con) ", " + tr("con curva") else "") { e.carril = i; e.eligiendoCarril = false }
         }
     }
 }
@@ -312,9 +312,9 @@ private fun Curva(e: Estudio, i: Int, modifier: Modifier) = Canvas(modifier.clip
     }
 }) {
     val px = size.width / e.ver(); val desde = e.inicioVista(); val u = 1.dp.toPx(); val color = e.pista.tipo.color; val h = size.height - 10 * u
-    for (s in 0..e.ver()) if (s % 4 == 0) drawLine(if (s % e.p.porCompas == 0) Color(0x59CFCBF1) else Color(0x24CFCBF1), Offset(s * px, 0f), Offset(s * px, size.height), u)
+    for (s in 0..e.ver()) if (s % 4 == 0) drawLine(if (s % e.p.porCompas == 0) T(0x59CFCBF1) else T(0x24CFCBF1), Offset(s * px, 0f), Offset(s * px, size.height), u)
     val base = 5 * u + h * (1 - e.valor(e.p.sel, i))
-    drawLine(Color(0x99CFCBF1), Offset(0f, base), Offset(size.width, base), u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4 * u, 5 * u)))
+    drawLine(T(0x99CFCBF1), Offset(0f, base), Offset(size.width, base), u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4 * u, 5 * u)))
     if (e.patron.curvas.containsKey(i)) {
         val l = ArrayList<Offset>(); e.patron.puntos { t, p, v -> if (p == i) l += Offset((t - desde) * px, 5 * u + h * (1 - v)) }
         val linea = androidx.compose.ui.graphics.Path(); l.forEachIndexed { k, o -> if (k == 0) linea.moveTo(o.x, o.y) else { if (o.x - l[k - 1].x > px * .26f) linea.lineTo(o.x, l[k - 1].y); linea.lineTo(o.x, o.y) } }

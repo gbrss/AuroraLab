@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   android:
-    name: APK de prueba
+    name: APK de Android
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -245,7 +245,7 @@ jobs:
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "fotos-${{ matrix.nombre }}"
 
   publicar:
-    name: Publicar versión de prueba
+    name: Publicar la versión
     needs: [emulador, escritorio]
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[publicar]')
     runs-on: ubuntu-latest

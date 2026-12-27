@@ -53,6 +53,15 @@ private fun cargarMotor() {
     System.load(f.absolutePath)
 }
 
+/** Skia ya entrega la foto derecha, según lo que anotó la cámara. */
+internal fun achicarFoto(b: ByteArray, lado: Int): ByteArray? = runCatching {
+    val x = org.jetbrains.skia.Image.makeFromEncoded(b); if (x.width.toLong() * x.height > 120_000_000L) return null
+    val k = minOf(1f, lado / maxOf(x.width, x.height).toFloat()); val w = (x.width * k).toInt().coerceAtLeast(1); val h = (x.height * k).toInt().coerceAtLeast(1)
+    val s = org.jetbrains.skia.Surface.makeRasterN32Premul(w, h); s.canvas.clear(-0x1000000)
+    s.canvas.drawImageRect(x, org.jetbrains.skia.Rect.makeWH(x.width.toFloat(), x.height.toFloat()), org.jetbrains.skia.Rect.makeWH(w.toFloat(), h.toFloat()), org.jetbrains.skia.SamplingMode.MITCHELL, null, true)
+    s.makeImageSnapshot().encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 86)!!.bytes
+}.getOrNull()
+
 class SistemaEscritorio : SistemaJvm {
     lateinit var estudio: Estudio
     var ventana: Frame? = null
@@ -62,6 +71,7 @@ class SistemaEscritorio : SistemaJvm {
     override val carpeta get() = datos
     override fun enInterfaz(f: () -> Unit) = EventQueue.invokeLater(f)
     override fun traducir(b: ByteArray): ByteArray? = null
+    override fun achicar(b: ByteArray, lado: Int): ByteArray? = achicarFoto(b, lado)
 
     private fun dialogo(titulo: String, modo: Int, nombre: String? = null): List<File> = FileDialog(ventana, titulo, modo).apply { isMultipleMode = modo == FileDialog.LOAD; if (nombre != null) file = nombre; isVisible = true }.files.toList()
     /** En la prueba sin manos, dónde quedan los archivos en vez de preguntar. */
@@ -284,6 +294,13 @@ private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
                 val partes = sistema.desempaquetar(guardar("zip").readBytes()).orEmpty(); val suenanTodas = partes.map { it.nombre to revisar(it.bytes) }
                 ver("exporta por máquina", suenanTodas.size == 4 && suenanTodas.all { (n, a) -> n.endsWith(".ogg") && a != null && kotlin.math.abs(a.first - cuadros) < 3000 && a.second > .01f }, suenanTodas)
                 sistema.paraPrueba = null; EventQueue.invokeAndWait { e.porMaquina = false; e.formato = 0; e.queExportar = 0; e.poner(antes) }
+                // Una skin con una foto grande.
+                val foto = java.io.ByteArrayOutputStream().also { o -> ImageIO.write(java.awt.image.BufferedImage(3200, 1800, java.awt.image.BufferedImage.TYPE_INT_RGB).also { b -> b.createGraphics().run { paint = java.awt.GradientPaint(0f, 0f, java.awt.Color(20, 30, 90), 3200f, 1800f, java.awt.Color(240, 130, 90)); fillRect(0, 0, 3200, 1800); dispose() } }, "png", o) }.toByteArray()
+                EventQueue.invokeAndWait { e.recibir("foto.png", foto) }
+                ver("pone una foto en la skin", esperar { e.skins.foto != null && e.skins.colores != null } && ImageIO.read(e.skins.foto!!.inputStream()).let { it.width == 1600 && it.height == 900 }, "${foto.size} a ${e.skins.foto?.size} bytes")
+                EventQueue.invokeAndWait { e.skins.coloresDeLaFoto() }; Thread.sleep(700); runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "skin.png")) }
+                EventQueue.invokeAndWait { e.skins.guardar("De prueba") }; ver("la guarda y la reconoce", Estudio(sistema.motorAparte(48000), sistema).skins.let { it.actual.nombre == "De prueba" && it.foto != null }, e.skins.actual.nombre)
+                EventQueue.invokeAndWait { e.skins.borrar(e.skins.actual); e.vista = Vista.CANCION }
                 // Un compás de 3/4 en el motor de verdad: la canción dura tres cuartos.
                 EventQueue.invokeAndWait { e.ponerPulsos(3); e.partir = 13; e.modoCancion(true); e.tocar() }; Thread.sleep(400); val en = e.posicion
                 ver("toca en 3/4", en in 156.0..168.0 && esperar { !e.sonando }, en); EventQueue.invokeAndWait { e.ponerPulsos(4) }

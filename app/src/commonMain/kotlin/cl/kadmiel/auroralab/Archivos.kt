@@ -19,6 +19,7 @@ import kotlinx.serialization.json.put
 object Archivos {
     const val PRESET = "aurora"
     const val CANCION = "auroralab"
+    const val SKIN = "auroraskin"
     /** Ocho compases de 7/4. */
     private const val ULTIMO = 223.9f
     private val CLAVE = Regex("[A-H][1-8]")
@@ -184,10 +185,37 @@ object Archivos {
         Muestrario.Guardada(o.tex("audio")?.takeIf { it.startsWith("#") && AUDIO.matches(it) } ?: return@mapNotNull null, limpiar(o.tex("nombre") ?: "", 40).ifEmpty { "?" }, (o.num("segundos") ?: 0f).coerceAtLeast(0f), (o.ent("bytes") ?: 0).coerceAtLeast(0))
     }
 
-    data class Ajustes(val idioma: String = "", val api: Int = 0, val volMetro: Float = .5f, val controles: Map<Int, Int> = emptyMap(), val propios: List<Preset> = emptyList(), val avisar: Boolean = true)
+    private fun JsonObjectBuilder.colores(s: Skin) {
+        put("nombre", s.nombre); Skin.COLORES.indices.forEach { put(CLAVES[it], Lab.hex(s.colores[it])) }
+        put("perillas", s.perillas); put("sombra", s.sombra); put("desenfoque", s.desenfoque)
+    }
+    private val CLAVES = listOf("fondo", "paneles", "acento", "segundo", "texto")
+    private fun skin(o: JsonObject, id: String): Skin? {
+        val c = CLAVES.map { Lab.deHex(o.tex(it)) ?: return null }
+        return Skin(id, limpiar(o.tex("nombre") ?: "").ifEmpty { "Importada" }, c[0], c[1], c[2], c[3], c[4], (o.ent("perillas") ?: 0).coerceIn(0, 3), "", (o.num("sombra") ?: .42f).coerceIn(0f, 1f), (o.num("desenfoque") ?: .08f).coerceIn(0f, 1f))
+    }
+    private val FOTO = Regex("[0-9a-f]{32}\\.jpg")
+    /** Las propias, como quedan en el equipo: la foto va aparte. */
+    fun skins(l: List<Skin>): String = buildJsonArray { l.forEach { s -> add(buildJsonObject { put("id", s.id); colores(s); if (s.imagen.isNotEmpty()) put("imagen", s.imagen) }) } }.toString()
+    fun skins(texto: String): List<Skin> = (runCatching { Json.parseToJsonElement(texto) }.getOrNull() as? JsonArray).orEmpty().mapNotNull { x ->
+        val o = x as? JsonObject ?: return@mapNotNull null; val id = o.tex("id")?.takeIf { it.startsWith(Skin.PROPIA) } ?: return@mapNotNull null
+        skin(o, id)?.copy(imagen = o.tex("imagen")?.takeIf(FOTO::matches) ?: "")
+    }.distinctBy { it.id }
+    /** Una skin para compartir, con su foto adentro. */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    fun skin(s: Skin, foto: ByteArray?): String = Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), buildJsonObject {
+        put("formato", "auroralab-skin"); put("version", 1); colores(s); if (foto != null) put("foto", kotlin.io.encoding.Base64.encode(foto))
+    })
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    fun skin(texto: String): Pair<Skin, ByteArray?>? {
+        val o = raiz(texto)?.takeIf { it.tex("formato") == "auroralab-skin" } ?: return null
+        return (skin(o, "") ?: return null) to o.tex("foto")?.takeIf { it.length < 12_000_000 }?.let { runCatching { kotlin.io.encoding.Base64.decode(it) }.getOrNull() }?.takeIf(Skins::esImagen)
+    }
+
+    data class Ajustes(val idioma: String = "", val api: Int = 0, val volMetro: Float = .5f, val controles: Map<Int, Int> = emptyMap(), val propios: List<Preset> = emptyList(), val avisar: Boolean = true, val skin: String = "")
 
     fun ajustes(a: Ajustes): String = buildJsonObject {
-        put("version", 2); put("idioma", a.idioma); put("api", a.api); put("volMetro", a.volMetro); put("avisar", a.avisar)
+        put("version", 2); put("idioma", a.idioma); put("api", a.api); put("volMetro", a.volMetro); put("avisar", a.avisar); put("skin", a.skin)
         put("controles", buildJsonObject { a.controles.forEach { (cc, d) -> put(cc.toString(), d) } })
         put("propios", buildJsonArray { a.propios.forEach { p -> add(buildJsonObject { put("maquina", p.tipo.clave); put("nombre", p.nombre); put("parametros", valores(p.tipo.params) { p.valor(it) }); formulas(p.formulas)?.let { put("formulas", it) }; montaje(p.montaje); grabaciones(p.grabaciones)?.let { put("grabaciones", it) }; p.letra?.let { put("letra", it) } }) } })
     }.toString()
@@ -213,6 +241,6 @@ object Archivos {
                 val p = e as? JsonObject ?: return@mapNotNull null
                 val t = tipo(p.tex("maquina") ?: "acida") ?: return@mapNotNull null
                 Preset(t, limpiar(p.tex("nombre") ?: "").ifEmpty { return@mapNotNull null }, valores(t.params, p.obj("parametros")), formulas(p, t), grabaciones(p, t), letra(p, t), montaje(p, t))
-            }, o.sino("avisar") ?: true)
+            }, o.sino("avisar") ?: true, o.tex("skin") ?: "")
     }
 }

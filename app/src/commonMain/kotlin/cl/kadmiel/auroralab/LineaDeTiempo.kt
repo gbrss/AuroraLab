@@ -47,7 +47,7 @@ private val NOMBRES = 92.dp
 
 /** La canción: una fila por máquina y un trozo por cada vez que suena un patrón. */
 @Composable
-fun Cancion(e: Estudio) = Placa(listOf(Color(0xFF1B3A63), Color(0xFF0A1024))) {
+fun Cancion(e: Estudio) = Placa(listOf(T(0xFF1B3A63), T(0xFF0A1024))) {
     val total = e.p.compases
     if (e.ajustando) AjustarCompases(e) else Cabecera(e, "Canción", "Línea de tiempo", if (total == 0) "Toca la línea para poner el patrón elegido" else if (e.p.repetir) e.p.zona?.let { tr("Se repite del {0} al {1}, de {2}", it.first + 1, it.second, total) } ?: tr("Se repite entera, {0} compases", total) else tr("{0} compases, {1}", total, duracion(total * e.p.pulsos, e.p.tempo))) {
         val m = Modifier.fillMaxHeight()
@@ -95,7 +95,7 @@ private fun duracion(negras: Int, tempo: Int): String { val s = negras * 60 / te
 @Composable
 private fun Trozos(e: Estudio, modifier: Modifier, subir: (Float) -> Unit) {
     val medidor = rememberTextMeasurer(); val l = LocalLetras.current
-    Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF17133A)).semantics { contentDescription = tr("Línea de tiempo: toca un espacio para poner un patrón, arrastra un trozo para moverlo y tócalo dos veces para abrirlo") }.pointerInput(Unit) {
+    Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(T(0xFF17133A)).semantics { contentDescription = tr("Línea de tiempo: toca un espacio para poner un patrón, arrastra un trozo para moverlo y tócalo dos veces para abrirlo") }.pointerInput(Unit) {
         var ultimo = -1; var cuando = -1000L
         awaitEachGesture {
             val d = awaitFirstDown(); d.consume()
@@ -138,8 +138,8 @@ private fun Trozos(e: Estudio, modifier: Modifier, subir: (Float) -> Unit) {
         }
     }) {
         val n = e.p.pistas.size; val alto = size.height / n; val px = size.width / e.verCompases; val u = 1.dp.toPx(); val desde = e.verDesde
-        for (i in 0 until n) { if (i % 2 == 1) drawRect(Color(0x40040309), Offset(0f, i * alto), Size(size.width, alto)); drawLine(Color(0xB3040309), Offset(0f, (i + 1) * alto), Offset(size.width, (i + 1) * alto), 2 * u) }
-        for (b in 0..e.verCompases) if (e.verCompases <= 32 || (desde + b) % 4 == 0) drawLine(if ((desde + b) % 4 == 0) Color(0x66CFCBF1) else Color(0x24CFCBF1), Offset(b * px, 0f), Offset(b * px, size.height), u)
+        for (i in 0 until n) { if (i % 2 == 1) drawRect(T(0x40040309), Offset(0f, i * alto), Size(size.width, alto)); drawLine(T(0xB3040309), Offset(0f, (i + 1) * alto), Offset(size.width, (i + 1) * alto), 2 * u) }
+        for (b in 0..e.verCompases) if (e.verCompases <= 32 || (desde + b) % 4 == 0) drawLine(if ((desde + b) % 4 == 0) T(0x66CFCBF1) else T(0x24CFCBF1), Offset(b * px, 0f), Offset(b * px, size.height), u)
         e.p.pistas.forEachIndexed { i, q ->
             val color = q.tipo.color
             for (c in q.clips) {
@@ -154,23 +154,23 @@ private fun Trozos(e: Estudio, modifier: Modifier, subir: (Float) -> Unit) {
                         while (b < c.fin) {
                             if (b + p.compases > desde && b < desde + e.verCompases) {
                                 val x = (b - desde) * px
-                                if (b > c.inicio) drawLine(Color(0x55040309), Offset(x, o.y), Offset(x, o.y + t.height), u)
-                                if (h > 6 * u) for (m in vis) drawRect(Color(0xCC040309), Offset(x + m.inicio / p.porCompas * px, y0 + h * (hi - m.altura) / (hi - lo)), Size(max(1.5f * u, min(m.largo, p.pasos - m.inicio) / p.porCompas * px - u), 2.4f * u))
+                                if (b > c.inicio) drawLine(T(0x55040309), Offset(x, o.y), Offset(x, o.y + t.height), u)
+                                if (h > 6 * u) for (m in vis) drawRect(T(0xCC040309), Offset(x + m.inicio / p.porCompas * px, y0 + h * (hi - m.altura) / (hi - lo)), Size(max(1.5f * u, min(m.largo, p.pasos - m.inicio) / p.porCompas * px - u), 2.4f * u))
                             }
                             b += p.compases
                         }
                     }
                     if (t.width > 20 * u) drawText(medidor.measure(c.patron, TextStyle(C.fondo, 13.sp, FontWeight.Bold, fontFamily = l.normal)), topLeft = Offset(max(o.x, 0f) + 6 * u, o.y + u))
                 }
-                if (t.width > 26 * u) drawRoundRect(Color(0x66E9FFFB), Offset(o.x + t.width - 6 * u, o.y), Size(6 * u, t.height), CornerRadius(3 * u))
-                if (c.elegido) drawRoundRect(Color.White, o, t, r, Stroke(2.5f * u))
+                if (t.width > 26 * u) drawRoundRect(T(0x66E9FFFB), Offset(o.x + t.width - 6 * u, o.y), Size(6 * u, t.height), CornerRadius(3 * u))
+                if (c.elegido) drawRoundRect(T(0xFFFFFFFF), o, t, r, Stroke(2.5f * u))
             }
         }
         if (e.ajustando) { val (a, b) = e.tramo; drawRect(C.ambar.copy(alpha = .2f), Offset((a - desde) * px, 0f), Size((b - a) * px, size.height)); for (x in listOf(a, b)) drawLine(C.ambar, Offset((x - desde) * px, 0f), Offset((x - desde) * px, size.height), 2 * u) }
         val z = e.p.zona
-        if (e.p.repetir && z != null) { drawRect(Color(0x73040309), Offset.Zero, Size(((z.first - desde) * px).coerceIn(0f, size.width), size.height)); val x = ((z.second - desde) * px).coerceIn(0f, size.width); drawRect(Color(0x73040309), Offset(x, 0f), Size(size.width - x, size.height)) }
+        if (e.p.repetir && z != null) { drawRect(T(0x73040309), Offset.Zero, Size(((z.first - desde) * px).coerceIn(0f, size.width), size.height)); val x = ((z.second - desde) * px).coerceIn(0f, size.width); drawRect(T(0x73040309), Offset(x, 0f), Size(size.width - x, size.height)) }
         val x = ((if (e.p.cancion && e.posicion >= 0) (e.posicion / e.p.porCompas).toFloat() else e.partir.toFloat()) - desde) * px
-        if (x >= 0 && x <= size.width) drawLine(if (e.p.cancion && e.posicion >= 0) C.claro else Color(0xFFFFB45C), Offset(x + u, 0f), Offset(x + u, size.height), 2 * u)
+        if (x >= 0 && x <= size.width) drawLine(if (e.p.cancion && e.posicion >= 0) C.claro else C.ambar, Offset(x + u, 0f), Offset(x + u, size.height), 2 * u)
     }
 }
 
@@ -198,6 +198,6 @@ private fun Regla(e: Estudio, modifier: Modifier) {
         val cada = when { e.verCompases <= 16 -> 1; e.verCompases <= 32 -> 2; e.verCompases <= 64 -> 4; else -> 8 }
         for (b in 0 until e.verCompases) if ((desde + b) % cada == 0) { val m = medidor.measure("${desde + b + 1}", TextStyle(C.calipso, 13.sp, FontWeight.SemiBold, fontFamily = l.normal)); val x = b * px + if (cada == 1) (px - m.size.width) / 2 else 3 * u; drawText(m, topLeft = Offset(x, (size.height - m.size.height) / 2)) }
         val x = (e.partir - desde) * px
-        if (x >= 0 && x <= size.width) drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(x, 0f); lineTo(x + 13 * u, 0f); lineTo(x, 13 * u); close() }, Color(0xFFFFB45C))
+        if (x >= 0 && x <= size.width) drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(x, 0f); lineTo(x + 13 * u, 0f); lineTo(x, 13 * u); close() }, C.ambar)
     }
 }

@@ -67,11 +67,13 @@ private object SistemaMudo : Sistema {
     var guardadas = emptyList<Muestrario.Guardada>()
     override fun leer(nombre: String): String? = if (nombre == Muestrario.LISTA) Archivos.guardadas(guardadas) else null
     override val audios = AudiosMudos
-    override fun leerBytes(nombre: String) = ByteArray(9)
-    override fun escribirBytes(nombre: String, b: ByteArray) = true
+    override fun leerBytes(nombre: String) = if (nombre.endsWith(".jpg")) fotos[nombre] else ByteArray(9)
+    val fotos = HashMap<String, ByteArray>()
+    override fun escribirBytes(nombre: String, b: ByteArray): Boolean { if (nombre.endsWith(".jpg")) fotos[nombre] = b; return true }
     override fun recurso(nombre: String): ByteArray? = File("src/commonMain/composeResources/files", nombre).takeIf { it.isFile }?.readBytes()
     override fun huella(b: ByteArray) = "0".repeat(64)
     override fun traducir(b: ByteArray): ByteArray? = null
+    override fun achicar(b: ByteArray, lado: Int) = achicarFoto(b, lado)
     override fun empaquetar(a: List<Archivo>) = ByteArray(0)
     override fun desempaquetar(b: ByteArray): List<Archivo>? = null
     override fun <T> turno(f: () -> T) = f()
@@ -191,10 +193,22 @@ fun main(args: Array<String>) {
     foto("midi") { conexion(listOf("Controlador de prueba"), false); mensajeN = 0; vista = Vista.MIDI }
     foto("menu") { vista = Vista.MENU }
     foto("abrir") { verCanciones() }
+    val atardecer = File("../herramientas/atardecer.jpg").readBytes()
+    foto("skins") { vista = Vista.SKINS }
+    foto("skin-editor") { skins.recibirFoto(atardecer); skins.cambiar(skins.actual.copy(nombre = "Atardecer", fondo = 0x1A1330, panel = 0x2C2148, acento = 0xFFB36B, acento2 = 0xF0708A, texto = 0xFFF4EA, sombra = .5f, desenfoque = .1f)) }
+    foto("skin-foto") { skins.recibirFoto(atardecer); skins.cambiar(skins.actual.copy(nombre = "Atardecer", fondo = 0x1A1330, panel = 0x2C2148, acento = 0xFFB36B, acento2 = 0xF0708A, texto = 0xFFF4EA, sombra = .4f, desenfoque = 0f, perillas = 2)); vista = Vista.MAQUINA; elegirPista(2) }
     // Una hoja por idioma, para revisar que los textos quepan. No van al README.
     args.getOrNull(2)?.let { d ->
-        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "cinta" to { agregar(Tipo.CINTA) }, "verbo" to { verbo() }, "trama" to { agregar(Tipo.TRAMA) }, "trama-cables" to { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Marioneta")); lugar = 5; editandoTrama = true }, "verbo-letra" to { verbo(); editandoLetra = true }, "cinta-editor" to { agregar(Tipo.CINTA); muestras.editar(true) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR; porMaquina = true }, "compas" to { cuadrito = Cuadrito.COMPAS }, "escala" to { cuadrito = Cuadrito.ESCALA }, "estilos" to { elegirPista(1); abrirEstilos(); ponerEstilo(10) }, "pulso-cumbia" to { elegirPista(1); abrirEstilos(); ponerEstilo(10); cerrarEstilos(true) }, "compases" to { modoCancion(true); vista = Vista.CANCION; ajustando = true; ponerZona(2, 5) }, "reemplazar" to { vista = Vista.AGREGAR; reemplazando = true }, "editor-elegir" to { eligiendo = true; ponerEscala(9, 6); editar(true) }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "pulso" to { elegirPista(1) }))
+        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "cinta" to { agregar(Tipo.CINTA) }, "verbo" to { verbo() }, "trama" to { agregar(Tipo.TRAMA) }, "trama-cables" to { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Marioneta")); lugar = 5; editandoTrama = true }, "verbo-letra" to { verbo(); editandoLetra = true }, "cinta-editor" to { agregar(Tipo.CINTA); muestras.editar(true) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR; porMaquina = true }, "compas" to { cuadrito = Cuadrito.COMPAS }, "escala" to { cuadrito = Cuadrito.ESCALA }, "estilos" to { elegirPista(1); abrirEstilos(); ponerEstilo(10) }, "pulso-cumbia" to { elegirPista(1); abrirEstilos(); ponerEstilo(10); cerrarEstilos(true) }, "compases" to { modoCancion(true); vista = Vista.CANCION; ajustando = true; ponerZona(2, 5) }, "reemplazar" to { vista = Vista.AGREGAR; reemplazando = true }, "editor-elegir" to { eligiendo = true; ponerEscala(9, 6); editar(true) }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "skins" to { vista = Vista.SKINS }, "skin-editor" to { skins.recibirFoto(atardecer) }, "pulso" to { elegirPista(1) }))
             foto("../$d/$c-$n", 1098, 494) { elegirIdioma(c); f() }
+        // Y una por skin, para revisar que todo se lea.
+        val pantallas = listOf<Pair<String, Estudio.() -> Unit>>("acida" to { tocar() }, "pulso" to { elegirPista(1); tocar() }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "cinta" to { agregar(Tipo.CINTA); muestras.editar(true) }, "verbo" to { verbo() }, "trama" to { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Marioneta")); lugar = 5; editandoTrama = true },
+            "editor" to { editar(true) }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "efectos" to { vista = Vista.EFECTOS }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "midi" to { vista = Vista.MIDI }, "estilos" to { elegirPista(1); abrirEstilos(); ponerEstilo(10) }, "asignar" to { modoAsignar() }, "skins" to { vista = Vista.SKINS })
+        for (k in Skin.fabrica) for ((n, f) in pantallas) foto("../$d/skin-${k.id}-$n", 1098, 494) { skins.elegir(k); f() }
+        foto("../$d/skin-mala", 1098, 494) { skins.editar(); skins.cual = 4; skins.ponerColor(0x2A2550); skins.cual = 0 }
+        foto("../$d/skin-defoto", 1098, 494) { skins.recibirFoto(atardecer) }
+        foto("../$d/skin-girada", 1098, 494) { skins.recibirFoto(File("../herramientas/foto-girada.jpg").readBytes()); skins.cambiar(skins.actual.copy(sombra = .3f, desenfoque = 0f)); vista = Vista.MAQUINA }
+        for (i in 0..3) foto("../$d/perillas-$i", 1098, 494) { skins.editar(); skins.cambiar(skins.actual.copy(perillas = i)); vista = Vista.MAQUINA }
     }
     // Los sonidos de fábrica, para medirlos con herramientas/laboratorio.
     File(dir, "../herramientas/laboratorio").takeIf { it.isDirectory }?.let { d ->

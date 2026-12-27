@@ -116,7 +116,7 @@ private fun Conexiones(e: Estudio) {
 @Composable
 internal fun Giro(e: Estudio) = Cuerpo(e, Tipo.GIRO) {
     val c = Tipo.GIRO.color
-    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp)).background(Color(0x6B040309)).padding(8.dp, 5.dp, 8.dp, 5.dp), Arrangement.spacedBy(3.dp)) {
+    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp)).background(T(0x6B040309)).padding(8.dp, 5.dp, 8.dp, 5.dp), Arrangement.spacedBy(3.dp)) {
         Texto("Barras", 12.sp, C.lila, FontWeight.SemiBold); Barras(e, 9, Modifier.fillMaxWidth().weight(1f), BARRAS)
     }
     Grupo(e, "Golpe", c, Gi.PERCUSION, Gi.CAIDA, Gi.CLIC, Gi.SAT)

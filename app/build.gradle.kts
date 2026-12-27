@@ -46,8 +46,8 @@ android {
         applicationId = "cl.kadmiel.auroralab"
         minSdk = 28
         targetSdk = 35
-        versionCode = if (versionDePrueba != null) 1 else 15
-        versionName = versionDePrueba ?: "0.8.2"
+        versionCode = if (versionDePrueba != null) 1 else 16
+        versionName = versionDePrueba ?: "0.9.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         externalNativeBuild {
             cmake { arguments += listOf("-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON") }
@@ -56,8 +56,8 @@ android {
     buildFeatures { prefab = true; buildConfig = true }
     externalNativeBuild { cmake { path = file("src/androidMain/cpp/CMakeLists.txt") } }
     signingConfigs {
-        // Clave pública solo para las versiones de prueba: permite actualizar sin
-        // desinstalar. La versión final usará una clave privada y otro identificador.
+        // Clave pública: permite actualizar sin desinstalar. Antes de la 1.0 se pasará a una
+        // privada y a otro identificador, con una forma de llevarse las canciones.
         create("prueba") {
             storeFile = rootProject.file("gradle/prueba.jks")
             storePassword = "android"; keyAlias = "prueba"; keyPassword = "android"
@@ -67,7 +67,6 @@ android {
         create("prueba") {
             initWith(getByName("release"))
             applicationIdSuffix = ".prueba"
-            versionNameSuffix = "-prueba"
             signingConfig = signingConfigs.getByName("prueba")
             isMinifyEnabled = false
             matchingFallbacks += "release"

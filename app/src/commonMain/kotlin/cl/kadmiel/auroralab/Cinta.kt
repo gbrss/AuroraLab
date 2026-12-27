@@ -61,7 +61,7 @@ import kotlinx.coroutines.delay
 private const val CASETE = "M3 6h18v12H3zM6 11.500a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 11.500a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
 internal const val MICROFONO = "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"
 private const val BASURERO = "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"
-private val MARCO = Color(0x6B040309)
+private val MARCO get() = T(0x6B040309)
 
 @Composable
 internal fun Cinta(e: Estudio) = if (e.muestras.editando) EditorDeGrabaciones(e) else Cuerpo(e, Tipo.CINTA) {
@@ -303,7 +303,7 @@ private fun Mapa(e: Estudio, color: Color, modifier: Modifier) {
         }
         for (n in DESDE..HASTA) {
             val x = (n - DESDE) * k; val suena = n in e.teclas
-            drawRect(if (suena) C.calipso else if (n == todas.getOrNull(elegida ?: -1)?.raiz) C.ambar else if (esNegra(n)) Color(0xFF241F52) else Color(0xFFB7B1E6), Offset(x, alto + q), Size(k - .5f * q, piano - q))
+            drawRect(if (suena) C.calipso else if (n == todas.getOrNull(elegida ?: -1)?.raiz) C.ambar else if (esNegra(n)) Tp(0xFF241F52) else Tp(0xFFB7B1E6), Offset(x, alto + q), Size(k - .5f * q, piano - q))
         }
     }
 }
