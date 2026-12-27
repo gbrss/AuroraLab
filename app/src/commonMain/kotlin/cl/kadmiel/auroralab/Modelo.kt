@@ -160,6 +160,8 @@ val NOTAS_PULSO = listOf(36, 38, 39, 37, 42, 46, 45, 56)
 
 /** Notas 27 a 87 de la batería General MIDI, llevadas a los ocho golpes. Igual que en el motor. */
 private const val TABLA_GM = "3233333700312164646566564544575446666666774477333336645455300"
+/** La fuerza de un golpe según dónde se toca el pad: 0 es el borde de arriba y 1 el de abajo. Cerca del borde de abajo ya suena a fondo. */
+fun fuerzaDelPad(y: Float) = .2f + .8f * (y / .88f).coerceIn(0f, 1f)
 fun golpeDe(n: Int) = if (n in 27..87) TABLA_GM[n - 27] - '0' else n and 7
 
 /** En inglés y alemán las notas se nombran con letras. */

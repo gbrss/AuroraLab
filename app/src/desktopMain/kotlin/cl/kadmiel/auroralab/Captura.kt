@@ -28,7 +28,8 @@ private object MotorMudo : Motor {
     override fun detener() {}
     override fun silencio() {}
     override fun soltarTeclas() {}
-    override fun notaOn(pista: Int, n: Int, fuerza: Float, libre: Boolean) {}
+    val tocadas = ArrayList<Pair<Int, Float>>()
+    override fun notaOn(pista: Int, n: Int, fuerza: Float, libre: Boolean) { tocadas += n to fuerza }
     override fun compas(pasos: Int) {}
     override fun escala(pista: Int, mascara: Int) {}
     override fun notaOff(pista: Int, n: Int) {}
@@ -123,6 +124,15 @@ fun main(args: Array<String>) {
         check(abre(240f, 40f, 0, 150)) { "dos toques en el título no abren el nombre" }
         check(!abre(240f, 40f, 0) && !abre(240f, 40f, 0, 900) && !abre(64f, 150f, 0, 150)) { "el nombre se abre cuando no debe" }
         println("doble toque listo")
+    }
+    // En los pads de Pulso, más abajo suena más fuerte.
+    run {
+        val e = Estudio(MotorMudo, SistemaMudo).apply { elegirPista(1) }; val s = ImageComposeScene(1830, 824, Density(2f)) { App(e, animar = false) }; var t = 0L
+        repeat(5) { s.render(t); t += 16_000_000; Thread.sleep(20) }; MotorMudo.tocadas.clear()
+        for ((k, y) in listOf(536f, 670f, 806f).withIndex()) for (tipo in listOf(PointerEventType.Press, PointerEventType.Release)) { s.sendPointerEvent(tipo, Offset(440f, y), timeMillis = 5000L + k * 400 + if (tipo == PointerEventType.Press) 0 else 60, type = PointerType.Touch); s.render(t); t += 16_000_000 }
+        s.close(); val f = MotorMudo.tocadas.toList()
+        check(f.map { it.first } == listOf(38, 38, 38) && f[0].second < .25f && f[1].second in .55f..<.8f && f[2].second == 1f) { "la fuerza de los pads no sigue al dedo: $f" }
+        println("fuerza de los pads lista")
     }
     foto("acida") { tocar() }
     foto("pulso") { elegirPista(1); tocar() }

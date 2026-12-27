@@ -262,7 +262,7 @@ fun Aurora(e: Estudio, tiempo: () -> Float, modifier: Modifier = Modifier) {
 }
 
 /** Varios dedos a la vez y arrastre entre teclas. Cada dedo recuerda en qué pista tocó. */
-private fun Modifier.dedos(e: Estudio, clave: Any, nota: (Float, Float, Float, Float) -> Int): Modifier = pointerInput(clave) {
+private fun Modifier.dedos(e: Estudio, clave: Any, fuerza: (Float) -> Float = { .8f + .2f * it.coerceIn(0f, 1f) }, nota: (Float, Float, Float, Float) -> Int): Modifier = pointerInput(clave) {
     val pista = e.p.sel
     awaitPointerEventScope {
         val dedos = HashMap<Long, Int>()
@@ -273,7 +273,7 @@ private fun Modifier.dedos(e: Estudio, clave: Any, nota: (Float, Float, Float, F
                     val id = c.id.value; val antes = dedos[id]
                     val n = if (c.pressed) nota(c.position.x, c.position.y, size.width.toFloat(), size.height.toFloat()) else null
                     if (n != antes && (antes != null || !c.previousPressed)) {
-                        if (n != null) { e.motor.notaOn(pista, n, .8f + .2f * (c.position.y / size.height).coerceIn(0f, 1f)); dedos[id] = n }
+                        if (n != null) { e.motor.notaOn(pista, n, fuerza(c.position.y / size.height)); dedos[id] = n }
                         if (antes != null) { if (dedos.none { it.key != id && it.value == antes }) e.motor.notaOff(pista, antes); if (n == null) dedos.remove(id) }
                     }
                     c.consume()
@@ -298,7 +298,7 @@ fun Teclado(e: Estudio, modifier: Modifier = Modifier, zona: IntRange? = null) {
     val escala = if (e.pista.esBateria) Escalas.TODAS else e.p.mascara
     val l = LocalLetras.current
     val medidor = androidx.compose.ui.text.rememberTextMeasurer()
-    Canvas(modifier.clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)).background(C.fondo).semantics { contentDescription = tr("Teclado") + if (e.teclas.isEmpty()) "" else ". " + tr("Suena {0}", e.teclas.sorted().joinToString(", ") { nombreNota(it) }) }.dedos(e, e.p.sel to base, ::nota)) {
+    Canvas(modifier.clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)).background(C.fondo).semantics { contentDescription = tr("Teclado") + if (e.teclas.isEmpty()) "" else ". " + tr("Suena {0}", e.teclas.sorted().joinToString(", ") { nombreNota(it) }) }.dedos(e, e.p.sel to base, nota = ::nota)) {
         fun letra(t: String, o: Offset, c: Color) { val m = medidor.measure(t, TextStyle(c, 17.sp, FontWeight.Bold, fontFamily = l.normal)); drawText(m, topLeft = o - Offset(m.size.width / 2f, m.size.height / 2f)) }
         val k = size.width / 15; val u = 1.dp.toPx(); val r = CornerRadius(6 * u); val luz = Brush.verticalGradient(listOf(color, C.calipso))
         for (i in 0 until 15) {
@@ -323,18 +323,18 @@ fun Teclado(e: Estudio, modifier: Modifier = Modifier, zona: IntRange? = null) {
     }
 }
 
-/** Los ocho golpes de Pulso. Se encienden al tocarlos y cuando los toca el patrón. */
+/** Los ocho golpes de Pulso. Mientras más abajo se tocan, más fuerte suenan. Se encienden según su fuerza, con el dedo o con el patrón. */
 @Composable
 fun Golpes(e: Estudio, modifier: Modifier = Modifier, elegido: Int = -1) {
     val l = LocalLetras.current; val medidor = androidx.compose.ui.text.rememberTextMeasurer()
-    Canvas(modifier.semantics { contentDescription = tr("Golpes") }.dedos(e, e.p.sel) { x, _, w, _ -> NOTAS_PULSO[(x / w * 8).toInt().coerceIn(0, 7)] }) {
+    Canvas(modifier.semantics { contentDescription = tr("Golpes") }.dedos(e, e.p.sel, ::fuerzaDelPad) { x, _, w, _ -> NOTAS_PULSO[(x / w * 8).toInt().coerceIn(0, 7)] }) {
         val g = 5.dp.toPx(); val k = (size.width + g) / 8; val u = 1.dp.toPx(); val r = CornerRadius(12 * u)
         val pos = if (e.posicion >= 0 && !e.p.cancion) (e.posicion % e.patron.pasos).toFloat() else -9f
         for (i in 0 until 8) {
-            var luz = if (e.teclas.any { golpeDe(it) == i }) 1f else 0f
+            var luz = if (e.teclas.any { golpeDe(it) == i }) .25f + .75f * e.fuerzas[i] else 0f
             if (pos >= 0) for (n in e.patron.visibles) { val d = pos - n.inicio; if (d in 0f..1.6f && golpeDe(n.altura) == i) luz = max(luz, (1 - d / 1.6f) * (.4f + .6f * n.fuerza)) }
             val o = Offset(i * k, 0f); val t = Size(k - g, size.height)
-            drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF2A1454), Color(0xFF4A2288))), o, t, r)
+            drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF1C0D3A), Color(0xFF5B2BA6))), o, t, r)
             if (luz > 0) drawRoundRect(Brush.radialGradient(listOf(C.claro.copy(alpha = luz * .9f), C.violeta.copy(alpha = luz * .85f), C.violeta.copy(alpha = 0f)), Offset(o.x + t.width / 2, size.height * .5f), size.height * .85f), o, t, r)
             if (i == elegido) drawRoundRect(C.calipso, o + Offset(u, u), Size(t.width - 2 * u, t.height - 2 * u), r, Stroke(2 * u)) else drawRoundRect(Color(0x33E9FFFB), o, t, r, Stroke(u))
             val m = medidor.measure(tr(e.pista.golpes[i]), TextStyle(C.claro, 15.sp, FontWeight.SemiBold, fontFamily = l.normal))

@@ -27,6 +27,8 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     private var enMotor: Proyecto? = null
     val muestras = Muestrario(this, sistema)
     val teclado = Teclas(this)
+    /** Con qué fuerza sonó por última vez cada golpe de Pulso. */
+    val fuerzas = FloatArray(8)
 
     var vista by mutableStateOf(Vista.MAQUINA)
     var editando by mutableStateOf(false); private set
@@ -758,7 +760,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         for (i in 0 until n) {
             val a = lector[i * 5 + 1].toInt(); val b = lector[i * 5 + 2].toFloat(); val pos = lector[i * 5 + 3]; val d = lector[i * 5 + 4].toInt()
             when (lector[i * 5].toInt()) {
-                1 -> { teclas = teclas + a; if (muestras.editando) muestras.seguir(a); if (grabando && pos >= 0) { if (pista.tipo == Tipo.PULSO) grabar(NOTAS_PULSO[golpeDe(a)], pos, pos + 1, b) else tomadas[a] = pos to b } }
+                1 -> { teclas = teclas + a; if (pista.tipo == Tipo.PULSO) fuerzas[golpeDe(a)] = b; if (muestras.editando) muestras.seguir(a); if (grabando && pos >= 0) { if (pista.tipo == Tipo.PULSO) grabar(NOTAS_PULSO[golpeDe(a)], pos, pos + 1, b) else tomadas[a] = pos to b } }
                 2 -> { teclas = teclas - a; tomadas.remove(a)?.let { (en, f) -> if (pos >= 0) grabar(a, en, pos, f) } }
                 3 -> {
                     ultimoControl = a to b

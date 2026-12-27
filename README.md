@@ -204,6 +204,7 @@ Con **Por máquina** sale un ZIP con un archivo de audio para cada una, todos de
 
 - Toca **4/4**, a la derecha, para cambiar el compás de toda la canción.
 - En **Canción**, abre **Compases**, elige un tramo en la regla y pulsa **Insertar** o **Quitar**: lo que sigue se corre solo, y los patrones cortados continúan donde iban.
+- Los golpes de **Pulso** responden a dónde los tocas: arriba suenan suave y, mientras más abajo, más fuerte. Al grabar queda esa fuerza.
 - En **Pulso**, abre **Estilos** y toca uno para oírlo en el patrón. Trae su batería y, si quieres, su tempo.
 - Toca dos veces el título de una máquina para cambiarle el nombre.
 - En **Rack** también puedes cambiarle el nombre, duplicarla con sus patrones o reemplazarla por otra sin perder los patrones, la canción ni la mezcla.
