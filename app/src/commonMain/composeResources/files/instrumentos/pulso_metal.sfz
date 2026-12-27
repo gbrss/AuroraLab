@@ -1,0 +1,23 @@
+// Batería de metal
+// Virtuosity Drums, Versilian Studios, CC0 1.0
+// Palmas: Versilian Community Sample Library, CC0 1.0
+// Preparado por herramientas/instrumentos.py
+<global> global_volume=12.6 loop_mode=one_shot
+<region> key=0 sample=bateria.ogg hivel=84 offset=0 end=30868 volume=-4.6 seq_length=2 seq_position=1
+<region> key=0 sample=bateria.ogg hivel=84 offset=31893 end=62761 volume=-4.5 seq_length=2 seq_position=2
+<region> key=0 sample=bateria.ogg lovel=85 offset=63786 end=94654 volume=-4.1 seq_length=2 seq_position=1
+<region> key=0 sample=bateria.ogg lovel=85 offset=95679 end=126547 volume=-4.1 seq_length=2 seq_position=2
+<region> key=1 sample=bateria.ogg offset=266016 end=290270 volume=-0.5 seq_length=2 seq_position=1
+<region> key=1 sample=bateria.ogg offset=291295 end=315549 volume=-0.2 seq_length=2 seq_position=2
+<region> key=2 sample=bateria.ogg offset=781908 end=896567 volume=-8.9
+<region> key=3 sample=bateria.ogg hivel=84 offset=709300 end=744579 volume=-1.4
+<region> key=3 sample=bateria.ogg lovel=85 offset=745604 end=780883 volume=-2.6
+<region> key=4 sample=bateria.ogg hivel=80 offset=349490 end=367129 volume=-6.7 seq_length=2 seq_position=1 group=1 off_by=1
+<region> key=4 sample=bateria.ogg hivel=80 offset=368154 end=385793 volume=-7.0 seq_length=2 seq_position=2 group=1 off_by=1
+<region> key=4 sample=bateria.ogg lovel=81 offset=386818 end=404457 volume=-10.9 seq_length=2 seq_position=1 group=1 off_by=1
+<region> key=4 sample=bateria.ogg lovel=81 offset=405482 end=423121 volume=-9.6 seq_length=2 seq_position=2 group=1 off_by=1
+<region> key=5 sample=bateria.ogg hivel=84 offset=440604 end=519983 volume=-8.1 group=1 off_by=1
+<region> key=5 sample=bateria.ogg lovel=85 offset=521008 end=600387 volume=-10.5 group=1 off_by=1
+<region> key=6 sample=bateria.ogg hivel=84 offset=601412 end=654331 volume=-3.6
+<region> key=6 sample=bateria.ogg lovel=85 offset=655356 end=708275 volume=-2.9
+<region> key=7 sample=bateria.ogg offset=897592 end=976971 volume=-10.2

@@ -12,7 +12,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 [![Linux](https://img.shields.io/badge/⬇_Linux-Debian_y_Ubuntu-e85fd9?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-linux)
 [![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
-![Versión](https://img.shields.io/badge/versión-0.8.0_de_prueba-a855f7)
+![Versión](https://img.shields.io/badge/versión-0.8.1_de_prueba-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
 ![C++17](https://img.shields.io/badge/motor-C++17-00599c?logo=cplusplus&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/interfaz-Kotlin-7f52ff?logo=kotlin&logoColor=white)
@@ -52,6 +52,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 | 🗂️ **Canción** | Línea de tiempo para poner, mover, alargar y repetir patrones, de hasta 999 compases, e insertar o quitar compases en medio |
 | 🎼 **Patrones** | 64 patrones de 1 a 8 compases, con notas de cualquier largo y fuerza propia |
 | ✏️ **Editor táctil** | Dibujar, elegir por zona o por tiempo, transponer, copiar, pegar, imán, zoom, y 80 pasos de deshacer y rehacer |
+| 🥁 **Estilos** | 18 ritmos listos para Pulso, de rock y metal a cumbia, salsa y reggaetón, cada uno con base, variación y remate |
 | 🎶 **Escalas** | Fija el teclado a una de doce escalas y no hay nota fuera de lugar, tampoco desde tu controlador |
 | ⏺️ **Grabación en vivo** | Compensa la latencia de la salida de audio y ajusta las notas a la rejilla |
 | 🎹 **Controlador USB** | Reconoce controladores MIDI al conectarlos y maneja cualquier perilla de la app, y también reproducir, detener y grabar |
@@ -203,7 +204,9 @@ Con **Por máquina** sale un ZIP con un archivo de audio para cada una, todos de
 
 - Toca **4/4**, a la derecha, para cambiar el compás de toda la canción.
 - En **Canción**, abre **Compases**, elige un tramo en la regla y pulsa **Insertar** o **Quitar**: lo que sigue se corre solo, y los patrones cortados continúan donde iban.
-- En **Rack** puedes cambiarle el nombre a una máquina, duplicarla con sus patrones o reemplazarla por otra sin perder los patrones, la canción ni la mezcla.
+- En **Pulso**, abre **Estilos** y toca uno para oírlo en el patrón. Trae su batería y, si quieres, su tempo.
+- Toca dos veces el título de una máquina para cambiarle el nombre.
+- En **Rack** también puedes cambiarle el nombre, duplicarla con sus patrones o reemplazarla por otra sin perder los patrones, la canción ni la mezcla.
 
 ### 🔄 Actualizar
 

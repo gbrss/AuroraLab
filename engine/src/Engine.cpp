@@ -336,6 +336,7 @@ void Motor::ponerZona(double a, double b, bool rep) { if (std::isfinite(a) && st
 void Motor::ponerCancion(bool a) { enviar({Op::Cancion, a}); }
 void Motor::detener() { enviar({Op::Detener}); }
 void Motor::silencio() { enviar({Op::Silencio}); }
+void Motor::soltarTeclas() { enviar({Op::Teclas}); }
 void Motor::notaOn(int p, int n, float f, bool libre) { if (pistaValida(p) && n >= 0 && n < 128) enviar({Op::NotaOn, p, n, std::clamp(f, 0.f, 1.f), libre ? 1.0 : 0.0}); }
 void Motor::notaOff(int p, int n) { if (pistaValida(p) && n >= 0 && n < 128) enviar({Op::NotaOff, p, n}); }
 void Motor::pistaMidi(int p) { if (pistaValida(p)) enviar({Op::PistaMidi, p}); }
@@ -433,8 +434,14 @@ int Motor::enEscala(int pista, int n) const noexcept {
 int Motor::apagar(int pista, int n) noexcept {
     auto& s = suenaPor_[size_t(pista)]; const int q = s[size_t(n)] < 0 ? n : s[size_t(n)]; s[size_t(n)] = -1;
     for (int8_t x : s) if (x == q) return -1;
-    if (auto* m = pistas_[size_t(pista)]->m) m->off(q);
+    // Si la canción está tocando esa misma nota, la termina ella.
+    const Pista& p = *pistas_[size_t(pista)];
+    for (int i = 0; i < p.nSonando; ++i) if (p.sonando[size_t(i)].altura == q) return q;
+    if (p.m) p.m->off(q);
     return q;
+}
+void Motor::soltarManos(int pista) noexcept {
+    for (int n = 0; n < 128; ++n) if (suenaPor_[size_t(pista)][size_t(n)] >= 0) { const int q = apagar(pista, n); if (q >= 0) avisar(TipoEvento::NotaOff, q, 0); }
 }
 
 void Motor::aplicar(const Orden& o) noexcept {
@@ -467,6 +474,7 @@ void Motor::aplicar(const Orden& o) noexcept {
             for (auto& p : pistas_) p->soltarPuntos();
             break;
         case Op::Silencio: sostenidas_.reset(); pedal_ = false; for (auto& x : suenaPor_) x.fill(-1); for (auto& p : pistas_) { if (p->m) p->m->soltarTodo(); p->nSonando = 0; } break;
+        case Op::Teclas: soltarPedal(); for (int i = 0; i < kMaxPistas; ++i) soltarManos(i); break;
         case Op::NotaOn: if (o.a < 0 || o.a == pistaMidi_) sostenidas_.reset(size_t(o.b)); {
             const int t = o.a < 0 ? pistaMidi_ : o.a, q = o.w > 0 ? o.b : enEscala(t, o.b); suenaPor_[size_t(t)][size_t(o.b)] = int8_t(q);
             if (auto* m = maquina(o.a)) m->on(q, float(o.v));
@@ -479,12 +487,12 @@ void Motor::aplicar(const Orden& o) noexcept {
             break;
         case Op::Flexion: if (auto* m = maquina(-1)) m->flexion(float(o.v)); break;
         case Op::PistaMidi:
-            if (o.a != pistaMidi_) { soltarPedal(); if (auto* m = maquina(-1)) { m->soltarTodo(); m->flexion(0); } suenaPor_[size_t(pistaMidi_)].fill(-1); pistaMidi_ = o.a; }
+            if (o.a != pistaMidi_) { soltarPedal(); soltarManos(pistaMidi_); if (auto* m = maquina(-1)) m->flexion(0); pistaMidi_ = o.a; }
             break;
         case Op::Aprender: aprender_ = o.a; break;
         case Op::Asignar: controles_[size_t(o.a)] = int16_t(o.b); break;
         case Op::Control: {
-            if (o.a == 120 || o.a == 123) { sostenidas_.reset(); suenaPor_[size_t(pistaMidi_)].fill(-1); if (auto* m = maquina(-1)) m->soltarTodo(); break; }
+            if (o.a == 120 || o.a == 123) { soltarPedal(); soltarManos(pistaMidi_); if (auto* m = maquina(-1); m && !pistas_[size_t(pistaMidi_)]->nSonando) m->soltarTodo(); break; }
             if (o.a > 119) break;
             if (aprender_ >= 0) {
                 for (auto& c : controles_) if (c == aprender_) c = -1;

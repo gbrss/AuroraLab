@@ -130,6 +130,7 @@ JNI(void, zona)(JNIEnv*, jobject, jlong h, jdouble a, jdouble b, jboolean r) { e
 JNI(void, tocar)(JNIEnv*, jobject, jlong h, jdouble d) { en(h).tocar(d); }
 JNI(void, detener)(JNIEnv*, jobject, jlong h) { en(h).detener(); }
 JNI(void, silencio)(JNIEnv*, jobject, jlong h) { en(h).silencio(); }
+JNI(void, soltarTeclas)(JNIEnv*, jobject, jlong h) { en(h).soltarTeclas(); }
 JNI(void, notaOn)(JNIEnv*, jobject, jlong h, jint t, jint n, jfloat f, jboolean libre) { en(h).notaOn(t, n, f, libre); }
 JNI(void, notaOff)(JNIEnv*, jobject, jlong h, jint t, jint n) { en(h).notaOff(t, n); }
 JNI(void, pistaMidi)(JNIEnv*, jobject, jlong h, jint t) { en(h).pistaMidi(t); }

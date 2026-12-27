@@ -32,7 +32,8 @@ class MotorFalso : MotorAparte {
     override fun zona(desde: Double, hasta: Double, repetir: Boolean) { zona = Triple(desde, hasta, repetir) }
     override fun tocar(desde: Double) { this.desde = desde }
     override fun detener() {}
-    override fun silencio() {}
+    var silencios = 0; override fun silencio() { silencios++ }
+    override fun soltarTeclas() {}
     val tocadas = ArrayList<Triple<Int, Int, Float>>()
     override fun compas(pasos: Int) { porCompas = pasos }
     override fun escala(pista: Int, mascara: Int) { escalas[pista] = mascara }

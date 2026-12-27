@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity(), SistemaJvm {
         midi.iniciar()
         setContent {
             BackHandler(estudio.cuadrito != null || estudio.editando || estudio.muestras.editando || estudio.vista != Vista.MAQUINA) {
-                if (estudio.cuadrito != null) estudio.cuadrito = null
+                if (estudio.cuadrito == Cuadrito.ESTILOS) estudio.cerrarEstilos(false) else if (estudio.cuadrito != null) estudio.cuadrito = null
                 else when (estudio.vista) { Vista.MAQUINA -> if (estudio.muestras.editando) estudio.muestras.editar(false) else estudio.editar(false); Vista.ABRIR, Vista.EXPORTAR, Vista.ACTUALIZAR -> estudio.vista = Vista.MENU; Vista.MENU -> estudio.cerrarMenu(); else -> estudio.vista = Vista.MAQUINA }
             }
             App(estudio)
@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity(), SistemaJvm {
         dejarDeGrabar()
         estudio.parar()
         estudio.guardar()
-        estudio.callar()
+        estudio.callarTodo()
         Jni.cerrar()
     }
     override fun onDestroy() { midi.terminar(); super.onDestroy() }

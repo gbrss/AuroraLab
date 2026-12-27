@@ -42,6 +42,8 @@ interface Motor {
     fun tocar(desde: Double)
     fun detener()
     fun silencio()
+    /** Suelta solo lo que se toca a mano. Lo que toca la canción sigue sonando. */
+    fun soltarTeclas()
     /** Si es [libre], suena esa nota aunque la pista tenga una escala. */
     fun notaOn(pista: Int, n: Int, fuerza: Float, libre: Boolean = false)
     fun notaOff(pista: Int, n: Int)
@@ -142,6 +144,16 @@ private fun pares(vararg p: Triple<String, String, Float>, centrados: Set<String
     p.mapIndexed { i, (c, n, v) -> Par(desde + i, c, n, v, c in centrados) }
 
 val GOLPES = listOf("Bombo", "Caja", "Palma", "Aro", "Plato", "Abierto", "Tom", "Cencerro")
+/** Qué hay en cada golpe de las baterías grabadas que no son una batería común. */
+val JUEGOS = mapOf(
+    "pulso_latina" to listOf("Tumba", "Timbal", "Bongó", "Clave", "Maraca", "Güiro", "Conga", "Cencerro"),
+    "pulso_rock" to listOf("Bombo", "Caja", "Crash", "Tom agudo", "Plato", "Abierto", "Tom grave", "Ride"),
+    "pulso_metal" to listOf("Bombo", "Caja", "Crash", "Tom agudo", "Plato", "Abierto", "Tom grave", "China"),
+    "pulso_cumbia" to listOf("Bombo", "Timbal", "Llamador", "Bongó", "Güiro", "Güiro largo", "Conga", "Cencerro"),
+    "pulso_bachata" to listOf("Bombo", "Bongó grave", "Bongó", "Aro", "Güira", "Güira larga", "Timbal", "Cencerro"),
+    "pulso_merengue" to listOf("Tambora", "Palo", "Conga seca", "Timbal", "Güira", "Güira larga", "Conga", "Cencerro"),
+    "pulso_bossa" to listOf("Bombo", "Caja", "Triángulo", "Aro", "Plato", "Cabasa", "Conga", "Pandereta"),
+    "pulso_samba" to listOf("Surdo", "Caja", "Cuica", "Agogó grave", "Pandereta", "Caja china", "Tom", "Agogó"))
 val NOTAS_PULSO = listOf(36, 38, 39, 37, 42, 46, 45, 56)
 
 /** Notas 27 a 87 de la batería General MIDI, llevadas a los ocho golpes. Igual que en el motor. */
@@ -330,6 +342,8 @@ data class Pista(
     val mudo get() = valores[Ca.MUDO] > .5f
     val patron get() = patrones[actual] ?: Patron(porCompas = porCompas)
     /** Las baterías no siguen la escala: cada tecla es un golpe. */
+    /** Los nombres de sus ocho golpes, si es Pulso. */
+    val golpes get() = JUEGOS[grabaciones?.instrumento] ?: GOLPES
     val esBateria get() = tipo == Tipo.PULSO || grabaciones?.instrumento == "bateria"
     fun lleno(k: String) = patrones[k]?.vacio == false
     val automatizados get() = patrones.values.flatMapTo(HashSet()) { it.curvas.keys }

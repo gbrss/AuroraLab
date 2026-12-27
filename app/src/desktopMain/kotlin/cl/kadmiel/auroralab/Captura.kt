@@ -24,6 +24,7 @@ private object MotorMudo : Motor {
     override fun tocar(desde: Double) {}
     override fun detener() {}
     override fun silencio() {}
+    override fun soltarTeclas() {}
     override fun notaOn(pista: Int, n: Int, fuerza: Float, libre: Boolean) {}
     override fun compas(pasos: Int) {}
     override fun escala(pista: Int, mascara: Int) {}
@@ -151,6 +152,9 @@ fun main(args: Array<String>) {
     foto("rack") { listOf(Tipo.COBRE, Tipo.GIRO, Tipo.FIBRA).forEach { agregar(it) }; mensajeN = 0; vista = Vista.AGREGAR }
     foto("rack-reemplazar") { renombrar("Bajo del coro"); reemplazando = true; mensajeN = 0; vista = Vista.AGREGAR }
     foto("compas") { ponerPulsos(3); mensajeN = 0; cuadrito = Cuadrito.COMPAS; tocar() }
+    foto("estilos") { elegirPista(1); abrirEstilos(); ponerEstilo(10); mensajeN = 0 }
+    foto("pulso-cumbia") { elegirPista(1); abrirEstilos(); ponerEstilo(10); cerrarEstilos(true); mensajeN = 0; tocar() }
+    foto("nombre") { elegirPista(0); mensajeN = 0; cuadrito = Cuadrito.NOMBRE }
     foto("escala") { elegirPista(2); ponerEscala(9, 6); mensajeN = 0; cuadrito = Cuadrito.ESCALA; tocar() }
     foto("escala-teclado") { elegirPista(2); ponerEscala(9, 6); mensajeN = 0; tocar() }
     foto("editor-elegir") { elegirPista(2); ponerEscala(0, 2); eligiendo = true; porTiempo = true; notas { l -> l.map { it.copy(elegida = it.inicio in 4f..10f) } }; mensajeN = 0; tocar(); editar(true) }
@@ -164,7 +168,7 @@ fun main(args: Array<String>) {
     foto("abrir") { verCanciones() }
     // Una hoja por idioma, para revisar que los textos quepan. No van al README.
     args.getOrNull(2)?.let { d ->
-        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "cinta" to { agregar(Tipo.CINTA) }, "verbo" to { verbo() }, "trama" to { agregar(Tipo.TRAMA) }, "trama-cables" to { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Marioneta")); lugar = 5; editandoTrama = true }, "verbo-letra" to { verbo(); editandoLetra = true }, "cinta-editor" to { agregar(Tipo.CINTA); muestras.editar(true) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR; porMaquina = true }, "compas" to { cuadrito = Cuadrito.COMPAS }, "escala" to { cuadrito = Cuadrito.ESCALA }, "compases" to { modoCancion(true); vista = Vista.CANCION; ajustando = true; ponerZona(2, 5) }, "reemplazar" to { vista = Vista.AGREGAR; reemplazando = true }, "editor-elegir" to { eligiendo = true; ponerEscala(9, 6); editar(true) }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "pulso" to { elegirPista(1) }))
+        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "cinta" to { agregar(Tipo.CINTA) }, "verbo" to { verbo() }, "trama" to { agregar(Tipo.TRAMA) }, "trama-cables" to { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Marioneta")); lugar = 5; editandoTrama = true }, "verbo-letra" to { verbo(); editandoLetra = true }, "cinta-editor" to { agregar(Tipo.CINTA); muestras.editar(true) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR; porMaquina = true }, "compas" to { cuadrito = Cuadrito.COMPAS }, "escala" to { cuadrito = Cuadrito.ESCALA }, "estilos" to { elegirPista(1); abrirEstilos(); ponerEstilo(10) }, "pulso-cumbia" to { elegirPista(1); abrirEstilos(); ponerEstilo(10); cerrarEstilos(true) }, "compases" to { modoCancion(true); vista = Vista.CANCION; ajustando = true; ponerZona(2, 5) }, "reemplazar" to { vista = Vista.AGREGAR; reemplazando = true }, "editor-elegir" to { eligiendo = true; ponerEscala(9, 6); editar(true) }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "pulso" to { elegirPista(1) }))
             foto("../$d/$c-$n", 1098, 494) { elegirIdioma(c); f() }
     }
     // Los sonidos de fábrica, para medirlos con herramientas/laboratorio.

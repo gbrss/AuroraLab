@@ -307,6 +307,38 @@ revisar("la reemplaza por otra", buscar("^\\s*Reemplazar por Giro") and hay("Ele
 foto("5-reemplazada")
 buscar("^\\s*Quitar\\s*$")
 
+# Dos toques en el título de la máquina le cambian el nombre; uno solo no hace nada.
+riel("Prisma")
+tocar(120, 20, 1.5)
+revisar("un toque en el título no hace nada", hay("Cambiar el nombre|Nombre de la máquina: Prisma") and not hay('"Listo"', 1))
+doble = f"cmd input tap {int(120 * E)} {int(20 * E)}"
+sh(f"{doble}; {doble}")
+time.sleep(1.5)
+revisar("dos toques abren el nombre", hay('"Listo"'))
+sh("input text Coro")
+time.sleep(1)
+foto("5-nombre")
+sh("input keyevent 66")
+time.sleep(1.5)
+revisar("queda el nombre nuevo", hay("Nombre de la máquina: Coro"))
+
+# Estilos de Pulso: se oyen al tocarlos, y Cancelar deja todo como estaba.
+riel("Pulso")
+revisar("abre los estilos", buscar("^\\s*Ritmos listos por estilo") and hay("Oír Reggaetón") and hay("Oír Vals"))
+buscar("^\\s*Oír Cumbia")
+time.sleep(2)
+foto("5-estilos")
+revisar("el estilo suena", hay("Suena en el patrón"))
+buscar("^\\s*Dejar el patrón como estaba")
+revisar("cancelar devuelve la batería", hay("Presets, (?!Cumbia)"))
+buscar("^\\s*Ritmos listos por estilo")
+buscar("^\\s*Oír Cumbia")
+buscar("^\\s*Base aquí, y variación")
+revisar("pone las tres partes", hay("Presets, Cumbia"))
+foto("5-cumbia")
+buscar("^\\s*Deshacer")
+revisar("se deshace de una vez", hay("Presets, (?!Cumbia)"))
+
 # Insertar y quitar compases.
 riel("Canción")
 antes = hay("14 compases")

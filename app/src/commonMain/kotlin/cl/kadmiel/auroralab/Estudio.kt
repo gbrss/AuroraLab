@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 
 enum class Vista { MAQUINA, GRABACIONES, PRESETS, AGREGAR, EFECTOS, MEZCLA, MASTER, CANCION, MIDI, MENU, ABRIR, EXPORTAR, ACTUALIZAR }
 /** Los cuadros que se abren sobre la pantalla. */
-enum class Cuadrito { COMPAS, ESCALA }
+enum class Cuadrito { COMPAS, ESCALA, NOMBRE, ESTILOS }
 
 /**
  * Todo el estado de la app. La interfaz solo lo dibuja. El proyecto es inmutable: cada
@@ -265,7 +265,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     }
     fun borrarCurva(i: Int) { marcar(); cambiar { it.copy(curvas = it.curvas - i) }; decir("Curva borrada") }
     private fun nombreDeEfecto(pista: Int, j: Int): String { val x = EFECTOS.getOrNull(efecto(pista, j / POR_EFECTO) - 1) ?: return tr("Efecto"); return tr(x.nombre) + (x.perillas.getOrNull(j % POR_EFECTO - 1)?.let { ": " + tr(it.nombre) } ?: "") }
-    private fun deMaquina(q: Pista, i: Int): String { val x = q.montaje?.perilla(i) ?: return deMaquina(q.tipo, i); return tr(q.montaje.modulo(i / POR_LUGAR)!!.nombre) + " ${i / POR_LUGAR + 1}: " + tr(x.nombre) }
+    private fun deMaquina(q: Pista, i: Int): String { val x = q.montaje?.perilla(i) ?: return if (q.tipo == Tipo.PULSO) tr(q.golpes[i / 4]) + ": " + tr(q.tipo.params[i].nombre) else deMaquina(q.tipo, i); return tr(q.montaje.modulo(i / POR_LUGAR)!!.nombre) + " ${i / POR_LUGAR + 1}: " + tr(x.nombre) }
     private fun deMaquina(t: Tipo, i: Int): String = when (t) { Tipo.PULSO -> tr(GOLPES[i / 4]) + ": "; Tipo.COBRE -> if (i < 16) tr("Operador {0}", i / 4 + 1) + ": " else ""; else -> "" } + tr(t.params[i].nombre) + if ((t == Tipo.VELO && i < 16) || (t == Tipo.GIRO && i < 9)) " ${i + 1}" else ""
     fun nombreParam(i: Int): String = if (esEfecto(p.sel, i)) nombreDeEfecto(p.sel, i - Ca.EFECTO) else if (i >= CANAL) tr("Mezcla") + ": " + tr(Mezcla.canal[i - CANAL].nombre) else deMaquina(pista, i)
     /** Lo que se lee al mover una perilla por pasos. */
@@ -429,7 +429,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     }
 
     private fun abrirProyecto(q: Proyecto) {
-        parar(); marcar(); callar()
+        parar(); marcar(); callarTodo()
         enMotor?.pistas?.forEach { motor.tipo(it.id, 0) }; enMotor = null  // nada del proyecto anterior sigue sonando
         editando = false; editandoFormula = false; editandoLetra = false; editandoTrama = false; lugar = 0; errorFormula = null; carril = null; muestras.olvidar(); partir = 0; verDesde = 0; desde = 0; pantalla = null; lugares.clear(); editor.clear(); eligiendoEfecto = null; ajustando = false; reemplazando = false
         poner(q); verCompases = listOf(16, 32, 64, 128).firstOrNull { it >= q.compases } ?: 128; ajustarVista(); guardar()
@@ -648,6 +648,44 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     var arrastrandoLinea = false
     fun ponerZona(a: Int, b: Int) = poner(p.copy(zona = min(a, b) to max(a, b), repetir = p.repetir || !ajustando))
     fun cambiarRepetir() { poner(p.copy(repetir = !p.repetir)); decir(if (!p.repetir) "La canción se detiene al final" else p.zona?.let { tr("Se repite del {0} al {1}", it.first + 1, it.second) } ?: "Se repite entera") }
+    // Estilos: cada toque se oye de inmediato en el patrón, y recién al cerrar se decide si queda.
+    var estilo by mutableIntStateOf(-1); private set
+    var parteDeEstilo by mutableIntStateOf(0); private set
+    var conBateria by mutableStateOf(true); private set
+    var conTempo by mutableStateOf(false); private set
+    private var antesDeEstilo: Proyecto? = null
+    private var sonabaAntes = false
+    fun abrirEstilos() { estilo = -1; parteDeEstilo = 0; antesDeEstilo = null; cuadrito = Cuadrito.ESTILOS }
+    fun ponerEstilo(i: Int = estilo, parte: Int = parteDeEstilo, bateria: Boolean = conBateria, tempo: Boolean = conTempo) {
+        estilo = i; parteDeEstilo = parte; conBateria = bateria; conTempo = tempo
+        val s = Estilo.lista.getOrNull(i) ?: return
+        val a = antesDeEstilo ?: p.also { marcar(); antesDeEstilo = it; sonabaAntes = sonando }
+        // Se escucha el patrón: si estaba puesta la canción, vuelve al cerrar.
+        if (p.cancion && sonando) parar()
+        poner(conEstilo(a, s, parte, a.pista.actual).copy(cancion = false))
+        if (!sonando) tocar()
+    }
+    /** El proyecto [a] con ese estilo en el patrón [k] de la máquina elegida. */
+    private fun conEstilo(a: Proyecto, s: Estilo, parte: Int, k: String): Proyecto {
+        val b = if (conTempo) a.copy(tempo = s.tempo, pulsos = s.pulsos) else a
+        val q = if (conBateria) Fabrica.preset(Tipo.PULSO, s.bateria) else null
+        return b.cambiar(b.sel) { x -> (if (q == null) x else x.con(q.todos()).copy(preset = q.nombre, grabaciones = q.grabaciones)).let { it.copy(patrones = it.patrones + (k to s.patron(parte, b.pulsos, ::id))) } }
+    }
+    fun cerrarEstilos(queda: Boolean) {
+        cuadrito = null; val a = antesDeEstilo ?: return; antesDeEstilo = null
+        if (!sonabaAntes || a.cancion) parar()
+        poner(if (queda) p.copy(cancion = a.cancion) else a.copy(sel = p.sel)); desde = 0
+        if (a.cancion && sonabaAntes) tocar()
+    }
+    /** La base en el patrón elegido, y la variación y el remate en los dos vacíos que siguen. */
+    fun ponerLasTres() {
+        val s = Estilo.lista.getOrNull(estilo) ?: return; val a = antesDeEstilo ?: return; val q = a.pista
+        val todos = ('A'..'H').flatMap { b -> (1..8).map { "$b$it" } }; val van = todos.dropWhile { it != q.actual }.drop(1).filter { !q.lleno(it) }.take(2)
+        if (van.size < 2) return decir("No quedan patrones vacíos después de este")
+        poner(listOf(q.actual, van[0], van[1]).foldIndexed(a) { i, r, k -> conEstilo(r, s, i, k) }.copy(cancion = p.cancion)); parteDeEstilo = 0
+        cerrarEstilos(true); decir("Base en {0}, variación en {1} y remate en {2}", q.actual, van[0], van[1])
+    }
+
     fun modoCancion(si: Boolean) {
         if (si == p.cancion) return
         if (si && p.compases == 0) { vista = Vista.CANCION; return decir("Primero arma la canción: toca la línea de tiempo") }
@@ -691,8 +729,10 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         if (seFue) callar()
         decir(if (seFue) "Controlador desconectado" else "{0} conectado", nombres.lastOrNull())
     }
-    /** Apaga todas las notas, por ejemplo si se desconecta el controlador con una tecla abajo. */
-    fun callar() { motor.silencio(); teclas = emptySet() }
+    /** Suelta las teclas, por ejemplo al cambiar de máquina o si se desconecta el controlador con una abajo. La canción sigue. */
+    fun callar() { motor.soltarTeclas(); teclas = emptySet() }
+    /** Apaga también lo que esté tocando la canción. */
+    fun callarTodo() { motor.silencio(); teclas = emptySet() }
     fun modoAsignar() { asignando = !asignando; esperando = null; motor.aprender(0, -1); if (asignando) { vista = Vista.MAQUINA; editando = false } }
     fun esperar(pista: Int, i: Int) { esperando = pista * PARAMS + i; motor.aprender(pista, i) }
     fun soltar(cc: Int) { controles = controles - cc; motor.asignar(cc, 0, -1); guardar() }

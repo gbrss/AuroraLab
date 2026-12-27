@@ -165,7 +165,7 @@ private fun Notas(e: Estudio, modifier: Modifier) = Column(modifier.semantics { 
     for (y in 0 until e.filas) {
         val n = e.notaDe(y); val negra = e.negra(y); val on = if (e.esPulso) e.teclas.any { golpeDe(it) == 7 - y } else n in e.teclas
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topEnd = 5.dp, bottomEnd = 5.dp)).background(if (on) e.pista.tipo.color else if (negra) Color(0xFF17133A) else C.lila).padding(end = 6.dp), Alignment.CenterEnd) {
-            Texto(if (e.esPulso) GOLPES[7 - y] else nombreNota(n), 13.sp, if (negra && !on) C.claro else C.tecla, FontWeight.SemiBold, if (e.esPulso) Ancho.ANGOSTA else Ancho.NORMAL)
+            Texto(if (e.esPulso) e.pista.golpes[7 - y] else nombreNota(n), 13.sp, if (negra && !on) C.claro else C.tecla, FontWeight.SemiBold, if (e.esPulso) Ancho.ANGOSTA else Ancho.NORMAL)
         }
     }
 }

@@ -249,6 +249,8 @@ public:
     void ponerCancion(bool activa);          // los patrones suenan una vez, en su posición
     void detener();
     void silencio();
+    // Suelta solo lo que se toca a mano: teclas, controlador y pedal. Lo que toca la canción sigue.
+    void soltarTeclas();
     // Libre: tal cual, aunque la pista tenga una escala.
     void notaOn(int pista, int altura, float fuerza, bool libre = false);
     void notaOff(int pista, int altura);
@@ -274,7 +276,7 @@ private:
     std::array<std::atomic<Tipo>, size_t(kMaxPistas)> tipos_{};  // lo que se pidió poner en cada pista
     enum class Op : uint8_t { Param, Patron, Tempo, Shuffle, Metronomo, Tocar, Detener, Silencio,
                               NotaOn, NotaOff, Control, Flexion, PistaMidi, Aprender, Asignar,
-                              Tipo, Zona, Cancion, Recurso, Compas, Escala, Transporte };
+                              Tipo, Zona, Cancion, Recurso, Compas, Escala, Transporte, Teclas };
     struct Orden { Op op{}; int32_t a = 0, b = 0; double v = 0, w = 0; Patron* p = nullptr; Maquina* m = nullptr; auroralab::Recurso* r = nullptr; };
     struct Basura { Patron* p = nullptr; Maquina* m = nullptr; auroralab::Recurso* r = nullptr; };
     struct Pista;
@@ -289,6 +291,7 @@ private:
     void cortarNotas() noexcept;
     void perseguir(Pista& p) noexcept;
     void soltarPedal() noexcept;
+    void soltarManos(int pista) noexcept;
     int enEscala(int pista, int nota) const noexcept;
     int apagar(int pista, int tecla) noexcept;
     void vaciarBasura();

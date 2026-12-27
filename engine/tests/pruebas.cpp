@@ -717,9 +717,33 @@ static void escalaYTransporte() {
     m.aprender(kTransporte, 2); const uint8_t cc[] = {0xB0, 41, 127}; m.midi(cc, 3); lee(); EXIGIR(v == V({{4, 41}, {3, 41}}), "no aprende el botón"); m.midi(cc, 3); m.render(b.data(), 128); EXIGIR(m.leerEvento(e) && e.param == kTransporte * kParams + 2, "destino %d", e.param);
 }
 
+// Cambiar de máquina mientras suena no puede tocar lo que lleva la canción, muestra por muestra.
+static void cambiarDeMaquina() {
+    std::puts("cambiar de máquina");
+    const double fs = 48000;
+    for (int t = 1; t <= 12; ++t) {
+        auto suena = [&](bool cambia) {
+            Motor m; m.prepararSalida(fs); m.ponerTempo(120);
+            for (int i = 0; i < 2; ++i) { m.ponerTipo(i, Tipo(t)); Patron p; p.compases = 2; p.notas = {{0, 30, 48 + i * 7, .8f}, {4, 20, 55 + i * 7, .7f}, {9, 3, 60, .7f}}; m.ponerPatron(i, p); }
+            m.pistaMidi(0); m.tocar(); std::vector<float> x(size_t(fs) * 2 * 3), b(960 * 2);
+            for (int k = 0; k < 150; ++k) {
+                if (cambia && k % 7 == 3) { m.soltarTeclas(); m.pistaMidi((k / 7) % 2 ? 0 : 1); }
+                m.render(b.data(), 960); std::copy(b.begin(), b.end(), x.begin() + k * 1920);
+            }
+            return x;
+        };
+        EXIGIR(suena(false) == suena(true), "la máquina %d se corta", t);
+    }
+    // Lo tocado a mano sí se apaga, y la nota que lleva la canción sigue aunque se haya tocado encima.
+    Motor m; m.prepararSalida(fs); m.ponerTipo(0, Tipo::Marea); m.ponerTipo(1, Tipo::Marea); m.pistaMidi(0);
+    m.notaOn(0, 60, 1); const uint8_t on[] = {0xB0, 64, 127, 0x90, 64, 100, 0x80, 64, 0}; m.midi(on, sizeof on); sacar(m, fs, .5); m.pistaMidi(1); sacar(m, fs, 8); EXIGIR(pico(sacar(m, fs, .1)) < 1e-4f, "quedó pegada una tecla");
+    m.notaOn(1, 60, 1); sacar(m, fs, .3); m.soltarTeclas(); sacar(m, fs, 8); EXIGIR(pico(sacar(m, fs, .1)) < 1e-4f, "no se soltaron las teclas");
+    Patron p; p.compases = 8; p.notas = {{0, 127, 60, .8f}}; m.ponerPatron(1, p); m.tocar(); sacar(m, fs, .5); m.notaOn(1, 60, .8f); sacar(m, fs, .2); m.soltarTeclas(); sacar(m, fs, 3); EXIGIR(pico(sacar(m, fs, .2)) > .01f, "se cortó la nota de la canción");
+}
+
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // si algo se cae, que se vea hasta dónde llegó
-    trama(); verbo(); afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); lecturaJusta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); compases(); salidaFinal(); anchura(); escalaYTransporte(); hilos(); rendimiento();
+    trama(); verbo(); afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); lecturaJusta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); compases(); salidaFinal(); anchura(); escalaYTransporte(); cambiarDeMaquina(); hilos(); rendimiento();
     std::printf(fallas ? "%d fallas\n" : "todo en orden\n", fallas);
     return fallas ? 1 : 0;
 }

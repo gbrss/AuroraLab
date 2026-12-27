@@ -1,23 +1,15 @@
-Compases, escalas, máster y exportar por partes: la entrega más grande hasta ahora.
+Ritmos listos por estilo, quince baterías nuevas y una corrección importante al cambiar de máquina.
 
-**Compás y canción**
-- Compases de **3/4, 4/4, 5/4, 6/4 y 7/4** para toda la canción. Al importar un MIDI se respeta el suyo.
-- **Insertar o quitar compases** en medio de la canción. Lo que sigue se corre solo.
+**Corregido**
+- Al pasar de una máquina a otra mientras suena, **el sonido ya no se corta**. Tampoco al cambiar la escala.
 
-**Mezcla y máster**
-- **Ecualizador de tres bandas y limitador** siempre en la salida, sin ocupar los dos efectos. Los proyectos nuevos traen el limitador encendido; tus canciones de antes suenan igual.
-- **Anchura** estéreo en cada canal.
-
-**Editor y teclado**
-- **Escalas**: el teclado, tu controlador y el teclado de PC tocan solo las notas de la que elijas, entre doce.
-- **Transponer** las notas elegidas, **elegir por tiempo** y **rehacer**.
+**Pulso**
+- **Estilos**: 18 ritmos con base, variación y remate. Rock, metal, pop, funk, R&B, hip hop, trap, reggaetón, house, techno, cumbia, salsa, bachata, merengue, bossa nova, samba, balada y vals.
+- **15 baterías nuevas**: siete con grabaciones reales y percusión latina, y ocho sintetizadas.
+- Cada golpe muestra el nombre de lo que suena: tumba, clave, güiro, ride.
 
 **Máquinas**
-- **Cambiar el nombre, duplicar y reemplazar** una máquina sin perder sus patrones, desde Rack.
-
-**Exportar y controlador**
-- **OGG**, más liviano que WAV, y **un archivo por cada máquina** dentro de un ZIP.
-- **Reproducir, detener y grabar** desde los botones de tu controlador.
+- **Toca dos veces el título** de una máquina para cambiarle el nombre.
 
 | Sistema | Archivo |
 | --- | --- |

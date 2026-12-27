@@ -3,6 +3,7 @@
 
     python3 herramientas/instrumentos.py traer [fuente…]   baja las grabaciones originales
     python3 herramientas/instrumentos.py armar [nombre…]   recorta, afina, busca bucles, iguala el volumen y escribe cada .ogg con su .sfz
+    python3 herramientas/instrumentos.py cajas              solo las baterías de Pulso, que usan los golpes de la batería completa
     python3 herramientas/instrumentos.py igualar [nombre…] solo lo del volumen: deja cada uno tan fuerte como los demás sonidos de la app
     python3 herramientas/instrumentos.py medir [nombre…]   los toca con el motor y mide afinación, uniones y volumen
 
@@ -187,6 +188,13 @@ PERCUSION = [
 PULSO = {
     "pulso_acustica": ("Batería acústica", ["bombo", "caja", "palmas", "aro", "plato", "abierto", "tom grave", "cencerro"]),
     "pulso_latina": ("Percusión latina", ["tumba", "timbal agudo", "bongó agudo", "clave", "maraca", "güiro largo", "conga", "cencerro"]),
+    "pulso_rock": ("Batería de rock", ["bombo", "aro fuerte", "crash", "tom agudo", "plato", "abierto", "tom grave", "ride"]),
+    "pulso_metal": ("Batería de metal", ["bombo", "aro fuerte", "crash", "tom agudo", "plato", "abierto", "tom grave", "china"]),
+    "pulso_cumbia": ("Percusión de cumbia", ["bombo", "timbal agudo", "conga tapada", "bongó agudo", "güiro corto", "güiro largo", "conga", "cencerro"]),
+    "pulso_bachata": ("Percusión de bachata", ["bombo", "bongó grave", "bongó agudo", "aro", "güiro corto", "güiro largo", "timbal grave", "cencerro"]),
+    "pulso_merengue": ("Percusión de merengue", ["tom grave", "aro", "conga tapada", "timbal agudo", "güiro corto", "güiro largo", "conga", "cencerro"]),
+    "pulso_bossa": ("Percusión de bossa nova", ["bombo", "caja", "triángulo", "aro", "plato", "cabasa", "conga", "pandereta"]),
+    "pulso_samba": ("Percusión de samba", ["tumba", "caja", "cuica", "agogó grave", "pandereta", "caja china", "tom agudo", "agogó agudo"]),
 }
 
 
@@ -220,6 +228,26 @@ def escribir_ogg(nombre, x, calidad):
     return (SALIDA / f"{nombre}.ogg").stat().st_size
 
 
+def cabeza(t):
+    return [f"// {t}", f"// {CREDITO['virt']}", f"// Palmas: {CREDITO['vcsl']}", "// Preparado por herramientas/instrumentos.py", "<global> loop_mode=one_shot"]
+
+
+def linea(tecla, o):
+    return f"<region> key={tecla} " + " ".join(f"{a}={b}" for a, b in o.items() if (str(a), str(b)) not in (("lovel", "1"), ("hivel", "127")))
+
+
+def armar_cajas():
+    """Las baterías de Pulso: solo mapas, con los golpes que ya están en bateria.sfz."""
+    todas = re.findall(r"<region> key=(\d+) (.*)", (SALIDA / "bateria.sfz").read_text())
+    regiones = {}
+    for g in BATERIA + PERCUSION:
+        t = g.teclas[0]
+        regiones[g.nombre] = [dict(x.split("=", 1) for x in v.split()) for k, v in todas if int(k) == t]
+        assert regiones[g.nombre], g.nombre
+    for n, (titulo, cuales) in PULSO.items():
+        (SALIDA / f"{n}.sfz").write_text("\n".join(cabeza(titulo) + [linea(k, o) for k, c in enumerate(cuales) for o in regiones[c]]) + "\n")
+
+
 def armar_bateria():
     """Dos archivos, la batería en estéreo y la percusión en mono, y tres mapas que los usan."""
     regiones, peso, segundos = {}, 0, 0
@@ -245,16 +273,13 @@ def armar_bateria():
         x = np.vstack(trozos)
         peso += escribir_ogg(archivo, x, calidad)
         segundos += len(x) / FS
-    cabeza = lambda t: [f"// {t}", f"// {CREDITO['virt']}", f"// Palmas: {CREDITO['vcsl']}", "// Preparado por herramientas/instrumentos.py", "<global> loop_mode=one_shot"]  # noqa: E731
-    linea = lambda t, o: f"<region> key={t} " + " ".join(f"{a}={b}" for a, b in o.items() if (a, b) not in (("lovel", 1), ("hivel", 127)))  # noqa: E731
     l = cabeza("Batería y percusión, en el orden General MIDI")
     for g, r in regiones.values():
         for t in g.teclas:
             tecla, tono = t if isinstance(t, tuple) else (t, 0)
             l += [linea(tecla, {**o, **({"tune": int(tono * 100)} if tono else {})}) for o in r]
     (SALIDA / "bateria.sfz").write_text("\n".join(l) + "\n")
-    for n, (titulo, cuales) in PULSO.items():
-        (SALIDA / f"{n}.sfz").write_text("\n".join(cabeza(titulo) + [linea(k, o) for k, c in enumerate(cuales) for o in regiones[c][1]]) + "\n")
+    armar_cajas()
     print(f"bateria: {len(regiones)} golpes, {sum(len(r) for _, r in regiones.values())} grabaciones, {segundos:.0f} s, {peso / 1024:.0f} KB")
 
 
@@ -685,6 +710,9 @@ if __name__ == "__main__":
         for n in cuales:
             armar_bateria() if n == "bateria" else armar(n)
         igualar([*cuales, *(PULSO if "bateria" in cuales else [])])
+    elif que == "cajas":
+        armar_cajas()
+        igualar(list(PULSO))
     elif que == "igualar":
         igualar(sys.argv[2:])
     elif que == "medir":

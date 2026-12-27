@@ -337,7 +337,7 @@ fun Golpes(e: Estudio, modifier: Modifier = Modifier, elegido: Int = -1) {
             drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF2A1454), Color(0xFF4A2288))), o, t, r)
             if (luz > 0) drawRoundRect(Brush.radialGradient(listOf(C.claro.copy(alpha = luz * .9f), C.violeta.copy(alpha = luz * .85f), C.violeta.copy(alpha = 0f)), Offset(o.x + t.width / 2, size.height * .5f), size.height * .85f), o, t, r)
             if (i == elegido) drawRoundRect(C.calipso, o + Offset(u, u), Size(t.width - 2 * u, t.height - 2 * u), r, Stroke(2 * u)) else drawRoundRect(Color(0x33E9FFFB), o, t, r, Stroke(u))
-            val m = medidor.measure(tr(GOLPES[i]), TextStyle(C.claro, 15.sp, FontWeight.SemiBold, fontFamily = l.normal))
+            val m = medidor.measure(tr(e.pista.golpes[i]), TextStyle(C.claro, 15.sp, FontWeight.SemiBold, fontFamily = l.normal))
             drawText(m, topLeft = Offset(o.x + (t.width - m.size.width) / 2, size.height - m.size.height - 8 * u))
             e.teclado.letraDeGolpe(i)?.let { x -> val q = medidor.measure(x, TextStyle(C.calipso, 17.sp, FontWeight.Bold, fontFamily = l.normal)); drawText(q, topLeft = Offset(o.x + (t.width - q.size.width) / 2, 7 * u)) }
         }

@@ -151,8 +151,8 @@ internal fun EditorDeGrabaciones(e: Estudio) = Placa(e.pista.tipo.placa) {
         Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(C.fondo), verticalAlignment = Alignment.CenterVertically) {
             if (lugares.size > 1) Cambiar("M15 5l-7 7 7 7", "Grabación anterior") { u.elegir((u.cual - 1 + lugares.size) % lugares.size) } else Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), horizontalAlignment = if (lugares.size > 1) Alignment.CenterHorizontally else Alignment.Start) {
-                val nombre = if (z == null) (if (pulso) tr(GOLPES[u.golpe]) else e.pista.nombre) else if (z.propia) z.nombre else tr(e.pista.preset)
-                Texto(e.pantalla ?: if (pulso && z != null) tr(GOLPES[u.golpe]) + ": " + nombre else nombre, 17.sp, C.calipso, FontWeight.SemiBold, Ancho.ANGOSTA)
+                val nombre = if (z == null) (if (pulso) tr(e.pista.golpes[u.golpe]) else e.pista.nombre) else if (z.propia) z.nombre else tr(e.pista.preset)
+                Texto(e.pantalla ?: if (pulso && z != null) tr(e.pista.golpes[u.golpe]) + ": " + nombre else nombre, 17.sp, C.calipso, FontWeight.SemiBold, Ancho.ANGOSTA)
                 val s = z?.let { q -> u.entera(q.audio)?.let { v -> (((if (q.fin == 0) v.cuadros else q.fin) - q.inicio) * 100f / v.frecuencia).roundToInt() / 100f } }
                 Texto(if (z == null) (if (pulso) "Sonido sintetizado" else "Sin sonidos") else listOfNotNull(if (lugares.size > 1) tr("{0} de {1}", u.cual + 1, lugares.size) else null, s?.let { "$it s" }, if (pulso) null else tr("raíz {0}", nombreNota(z.raiz))).joinToString("  ·  "), 12.sp, C.lila)
             }
@@ -197,7 +197,7 @@ internal fun EditorDeGrabaciones(e: Estudio) = Placa(e.pista.tipo.placa) {
             if (z.bucle != 0) P("Caída", sqrt(z.caida / 60), 0f, false, { "${(it.caida * 10).roundToInt() / 10f} dB/s" }) { q, x -> q.copy(caida = (x * x * 600).roundToInt() / 10f) }
             if (!pulso) Mapa(e, color, Modifier.weight(1f).fillMaxHeight())
             // Las perillas del golpe también valen para una grabación.
-            else { Spacer(Modifier.weight(1f)); for (k in 0..3) Perilla(e, e.p.sel, Tipo.PULSO.params[u.golpe * 4 + k], 46.dp, 54.dp, C.calipso, grupo = GOLPES[u.golpe]) }
+            else { Spacer(Modifier.weight(1f)); for (k in 0..3) Perilla(e, e.p.sel, Tipo.PULSO.params[u.golpe * 4 + k], 46.dp, 54.dp, C.calipso, grupo = e.pista.golpes[u.golpe]) }
         }
     }
     if (pulso) Golpes(e, Modifier.fillMaxWidth().height(74.dp), u.golpe) else Teclado(e, Modifier.fillMaxWidth().height(62.dp), z?.let { it.desde..it.hasta })
@@ -313,7 +313,7 @@ private const val DESDE = 24; private const val HASTA = 108
 @Composable
 internal fun Grabaciones(e: Estudio) = Placa(e.pista.tipo.placa) {
     val u = e.muestras; val color = e.pista.tipo.color; val van = u.grabando
-    Cabecera(e, "Sonidos", "Tus grabaciones", if (e.pista.tipo == Tipo.PULSO) tr("Toca una para usarla en {0}", tr(GOLPES[u.golpe])) else if (e.pista.tipo == Tipo.CINTA) "Toca una para agregarla a Cinta" else if (e.pista.tipo == Tipo.VERBO) "Toca una para que Verbo cante con ella" else "Toca una para hacer un instrumento") { Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { if (van != null) u.grabar() else e.vista = Vista.MAQUINA } }
+    Cabecera(e, "Sonidos", "Tus grabaciones", if (e.pista.tipo == Tipo.PULSO) tr("Toca una para usarla en {0}", tr(e.pista.golpes[u.golpe])) else if (e.pista.tipo == Tipo.CINTA) "Toca una para agregarla a Cinta" else if (e.pista.tipo == Tipo.VERBO) "Toca una para que Verbo cante con ella" else "Toca una para hacer un instrumento") { Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { if (van != null) u.grabar() else e.vista = Vista.MAQUINA } }
     if (van != null) Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp)).background(MARCO), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Texto("${(van / 60).toInt()}:${((van % 60).toInt()).toString().padStart(2, '0')}", 40.sp, C.claro, FontWeight.Bold, Ancho.ANCHA)
         Box(Modifier.width(420.dp).height(16.dp).clip(RoundedCornerShape(8.dp)).background(C.fondo)) { Box(Modifier.fillMaxHeight().fillMaxWidth(sqrt(u.nivel).coerceIn(0f, 1f)).background(Brush.horizontalGradient(listOf(C.acida, if (u.nivel > .95f) C.rojo else C.claro)))) }

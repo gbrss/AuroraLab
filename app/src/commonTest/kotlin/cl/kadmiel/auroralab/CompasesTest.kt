@@ -117,4 +117,31 @@ class CompasesTest {
         e.param(MASTER, Mezcla.master[Ma.FRECUENCIA], .5f); assertTrue("1.1 kHz" in e.pantalla!!, e.pantalla); e.param(MASTER, Mezcla.master[Ma.GRAVES], 1f); assertTrue("+12" in e.pantalla!!); e.param(0, Mezcla.canal[Ca.ANCHO - CANAL], 1f); revisar(e, m)
         assertTrue("Ecualizador" in e.nombreDestino(MASTER * PARAMS + Ma.GRAVES)); assertTrue("Limitador" in e.nombreDestino(MASTER * PARAMS + Ma.TECHO)); assertTrue("Anchura" in e.nombreDestino(Ca.ANCHO))
     }
+
+    @Test fun estilos() {
+        assertEquals(Estilo.lista.size, Estilo.lista.map { it.nombre }.toSet().size)
+        for (x in Estilo.lista) { assertEquals(3, x.partes.size); assertEquals(x.bateria, Fabrica.preset(Tipo.PULSO, x.bateria).nombre)
+            for (k in 0..2) for (c in 3..7) { val t = x.patron(k, c, e::id); val n = "${x.nombre} $k en $c/4"
+                x.partes[k].split(' ').forEach { g -> assertTrue(Regex("[0-7][:;~][Xxo.]+").matches(g), "$n: $g"); val dura = (g.length - 2) * if (g[1] == ';') .5f else 1f; assertTrue(dura % (x.pulsos * 4) == 0f, "$n: $g dura $dura") }
+                assertTrue(t.compases in listOf(1, 2, 4), n); assertEquals(c * 4, t.porCompas); assertEquals(t.notas.size, t.visibles.size, n); assertTrue(t.notas.any { it.inicio == 0f }, n)
+                assertEquals(t.notas.size, t.notas.map { it.inicio to it.altura }.toSet().size, n); assertEquals(t.notas.size, t.notas.map { it.id }.toSet().size) }
+            assertEquals(3, (0..2).map { x.patron(it, x.pulsos, e::id).notas.map { n -> n.inicio to n.altura } }.toSet().size, x.nombre) }
+        assertTrue(JUEGOS.values.all { it.size == 8 }); assertTrue(JUEGOS.keys.all { k -> Fabrica.de(Tipo.PULSO).any { it.grabaciones?.instrumento == k } })
+    }
+
+    @Test fun ponerEstilos() {
+        val pulso = e.p.pistas.first { it.tipo == Tipo.PULSO }; e.elegirPista(pulso.id); e.modoCancion(true); e.tocar(); val a = e.p
+        e.abrirEstilos(); val i = Estilo.lista.indexOfFirst { it.nombre == "Cumbia" }; e.ponerEstilo(i); revisar(e, m)
+        assertTrue(e.sonando && !e.p.cancion); assertEquals("Cumbia", e.pista.preset); assertEquals("Llamador", e.pista.golpes[2]); assertEquals(a.tempo, e.p.tempo)
+        e.ponerEstilo(tempo = true); assertEquals(94, e.p.tempo); e.ponerEstilo(tempo = false); assertEquals(a.tempo, e.p.tempo); e.ponerEstilo(bateria = false); assertEquals(pulso.preset, e.pista.preset); e.ponerEstilo(bateria = true)
+        e.cerrarEstilos(false); assertEquals(a, e.p); assertTrue(e.sonando); revisar(e, m)
+        e.abrirEstilos(); e.ponerEstilo(i); e.ponerLasTres(); revisar(e, m); assertEquals(true, e.p.cancion); val q = e.pista
+        assertTrue(listOf("A1", "A3", "A4").all { q.lleno(it) }); assertEquals(pulso.patrones["A2"], q.patrones["A2"]); assertEquals(null, e.cuadrito)
+        e.deshacer(); assertEquals(a.pistas, e.p.pistas); revisar(e, m)
+        // El vals pide otro compás, y lo cambia solo si se elige su tempo.
+        e.parar(); e.abrirEstilos(); val v = Estilo.lista.indexOfFirst { it.nombre == "Vals" }; e.ponerEstilo(v); assertEquals(4, e.p.pulsos); e.ponerEstilo(tempo = true); assertEquals(3, e.p.pulsos); e.cerrarEstilos(true); assertTrue(!e.sonando); assertEquals(3, e.p.pulsos); revisar(e, m)
+    }
+
+    /** Cambiar de máquina o de escala mientras suena no puede mandar callar todo. */
+    @Test fun nadaSeCalla() { e.tocar(); val n = m.silencios; e.p.pistas.forEach { e.elegirPista(it.id) }; e.ponerEscala(2, 1); e.reemplazar(Tipo.MAREA); e.duplicarPista(); e.quitarPista(); assertEquals(n, m.silencios) }
 }
