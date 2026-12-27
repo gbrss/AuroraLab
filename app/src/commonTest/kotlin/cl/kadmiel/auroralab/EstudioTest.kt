@@ -33,8 +33,9 @@ class MotorFalso : MotorAparte {
     override fun tocar(desde: Double) { this.desde = desde }
     override fun detener() {}
     override fun silencio() {}
-    override fun notaOn(pista: Int, n: Int, fuerza: Float) {}
-    override fun notaOff(pista: Int, n: Int) {}
+    val tocadas = ArrayList<Triple<Int, Int, Float>>()
+    override fun notaOn(pista: Int, n: Int, fuerza: Float) { tocadas += Triple(pista, n, fuerza) }
+    override fun notaOff(pista: Int, n: Int) { tocadas += Triple(pista, n, 0f) }
     override fun pistaMidi(pista: Int) { midi = pista }
     override fun aprender(pista: Int, p: Int) {}
     override fun asignar(cc: Int, pista: Int, p: Int) {}

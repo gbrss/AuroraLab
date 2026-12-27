@@ -1,8 +1,9 @@
-Correcciones de la pantalla y de la escritura.
+Tocar con el teclado del computador, y todo sigue donde lo dejaste.
 
-- **El espacio de la cámara queda centrado**: en la barra izquierda sobraba lugar arriba del círculo. Ahora los botones se ajustan un poco para que quede lo mismo a cada lado.
-- **La barra de estado de Android se vuelve a esconder** si aparece sola, por ejemplo al girar el teléfono, y no tapa el título.
-- **La letra de Verbo y las fórmulas de Píxel no pierden caracteres** al escribir rápido en un teléfono lento.
+- **Toca con el teclado del PC**, en Windows, Linux o con uno conectado al teléfono. De la **A** a la **Ñ** van las teclas blancas y **W E T Y U O P** son las negras. **Z** y **X** cambian la octava, los números dan la fuerza y **Shift** sostiene. Las letras se ven sobre el piano, y mientras escribes un texto no suenan. Reemplaza a las dos filas de antes.
+- **El botón Menú va y vuelve**: al tocarlo otra vez regresas a la misma pantalla.
+- **Cada vista recuerda dónde quedó**: Mezcla, Efectos, Presets, Canción, el editor de notas y las demás listas.
+- **Tres dedos o más**: algunos teléfonos cortan el toque para dividir o capturar la pantalla. La app ya no se ofrece para pantalla dividida y, si el teléfono corta el toque igual, te avisa y te lleva a los ajustes.
 
 | Sistema | Archivo |
 | --- | --- |

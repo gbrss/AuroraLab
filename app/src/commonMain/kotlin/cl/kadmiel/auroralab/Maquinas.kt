@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
@@ -180,11 +179,11 @@ private fun ColumnScope.EditorFormulas(e: Estudio) {
     LaunchedEffect(suena) { val f = e.pista.formulas; if (f != null && e.errorFormula == null) textos = f.toList() }   // la de ahora, no la de este cuadro
     for (k in 0..1) Row(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(9.dp)).background(C.fondo).then(if (cual == k) Modifier.border(1.5.dp, if (e.errorFormula?.first == k) C.rojo else Tipo.PIXEL.color, RoundedCornerShape(9.dp)) else Modifier).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Texto("${k + 1}", 16.sp, C.lila, FontWeight.Bold, modifier = Modifier.width(24.dp))
-        BasicTextField(textos[k], { pon(k, it) }, Modifier.weight(1f).onFocusChanged { if (it.isFocused) cual = k }.semantics { contentDescription = tr("Fórmula {0}", k + 1) }, singleLine = true, textStyle = TextStyle(C.claro, 17.sp, fontFamily = FontFamily.Monospace), cursorBrush = SolidColor(Tipo.PIXEL.color))
+        BasicTextField(textos[k], { pon(k, it) }, Modifier.weight(1f).escribe(e).onFocusChanged { if (it.isFocused) cual = k }.semantics { contentDescription = tr("Fórmula {0}", k + 1) }, singleLine = true, textStyle = TextStyle(C.claro, 17.sp, fontFamily = FontFamily.Monospace), cursorBrush = SolidColor(Tipo.PIXEL.color))
         if (e.errorFormula?.first == k) Texto(tr("Revisa desde la letra {0}", e.errorFormula!!.second + 1), 14.sp, C.rojo, FontWeight.SemiBold)
     }
     Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(fila(e, "ideas")), Arrangement.spacedBy(6.dp)) {
             IDEAS.forEach { t -> Box(Modifier.fillMaxHeight().clip(RoundedCornerShape(9.dp)).background(C.tecla).tocable(tr("Usar {0}", t)) { pon(cual, t) }.padding(horizontal = 13.dp), Alignment.Center) { androidx.compose.foundation.text.BasicText(t, style = TextStyle(C.claro, 14.sp, fontFamily = FontFamily.Monospace), maxLines = 1) } }
         }
         Boton("Listo", Modifier.width(84.dp).fillMaxHeight(), true, Tipo.PIXEL.color, 15.sp) { foco.clearFocus(); e.editandoFormula = false }

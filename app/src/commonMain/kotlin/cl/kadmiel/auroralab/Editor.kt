@@ -278,7 +278,7 @@ private fun Fuerzas(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(Round
 private fun ElegirCarril(e: Estudio, modifier: Modifier) {
     val q = e.pista
     val lista = listOf<Int?>(null) + q.tipo.params.filter { !it.clave.startsWith("onda") }.map { it.i }.filter { i -> q.montaje == null || i >= Tm.SOLTAR || q.montaje.perilla(i) != null } + (CANAL until Ca.MUDO) + (0..1).filter { e.efecto(q.id, it) > 0 }.flatMap { k -> EFECTOS[e.efecto(q.id, k) - 1].perillas.indices.map { j -> Ca.EFECTO + k * POR_EFECTO + 1 + j } }
-    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(5), modifier, verticalArrangement = Arrangement.spacedBy(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(5), modifier, rejilla(e, "carril ${e.p.sel}"), verticalArrangement = Arrangement.spacedBy(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         items(lista.size) { k ->
             val i = lista[k]; val con = i != null && e.patron.curvas.containsKey(i)
             Boton(if (i == null) "Fuerza" else e.nombreParam(i), Modifier.fillMaxWidth().height(44.dp), i == e.carril, if (con) Color(0xFFFFB45C) else C.calipso, tenue = false, etiqueta = (if (i == null) tr("Fuerza") else e.nombreParam(i)) + if (con) ", " + tr("con curva") else "") { e.carril = i; e.eligiendoCarril = false }

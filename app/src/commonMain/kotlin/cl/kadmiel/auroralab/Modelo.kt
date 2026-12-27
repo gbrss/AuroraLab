@@ -93,6 +93,8 @@ interface Sistema {
     fun grabar(nivel: (Float, Float) -> Unit, fin: (ByteArray?) -> Unit)
     fun dejarDeGrabar()
     fun importar()
+    /** Los ajustes del teléfono, donde se apagan sus gestos. */
+    fun abrirAjustes() {}
     /** Nombres de las salidas de audio que se pueden elegir; vacío si no hay qué elegir. */
     val salidas: List<String>
     val idioma: String

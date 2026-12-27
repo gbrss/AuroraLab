@@ -1,8 +1,8 @@
 {
-  "es": ["El espacio de la cámara queda centrado en la barra izquierda", "La barra de estado se vuelve a esconder si aparece sola"],
-  "en": ["The camera gap is now centered in the left bar", "The status bar hides again if it shows up by itself"],
-  "fr": ["L’espace de la caméra est centré dans la barre de gauche", "La barre d’état se cache à nouveau si elle réapparaît seule"],
-  "pt": ["O espaço da câmera fica centralizado na barra esquerda", "A barra de status volta a se esconder se aparecer sozinha"],
-  "de": ["Die Aussparung für die Kamera sitzt mittig in der linken Leiste", "Die Statusleiste blendet sich wieder aus, wenn sie von selbst erscheint"],
-  "ru": ["Место под камеру на левой панели теперь по центру", "Строка состояния снова скрывается, если появилась сама"]
+  "es": ["Toca con el teclado del computador: notas, octavas, fuerza y sostener", "El botón Menú vuelve a la pantalla de antes", "Mezcla y las demás vistas recuerdan dónde quedaste", "Avisa si el teléfono corta los toques de tres dedos"],
+  "en": ["Play with your computer keyboard: notes, octaves, velocity and sustain", "The Menu button takes you back to the previous screen", "Mixer and the other views remember where you were", "Tells you if the phone interrupts three-finger touches"],
+  "fr": ["Jouez avec le clavier de l’ordinateur : notes, octaves, vélocité et maintien", "Le bouton Menu ramène à l’écran précédent", "Le mixeur et les autres vues gardent leur position", "Vous prévient si le téléphone interrompt les gestes à trois doigts"],
+  "pt": ["Toque com o teclado do computador: notas, oitavas, força e sustentação", "O botão Menu volta à tela anterior", "A mixagem e as outras telas lembram onde você parou", "Avisa se o celular interrompe toques de três dedos"],
+  "de": ["Spiele mit der Computertastatur: Noten, Oktaven, Anschlag und Halten", "Die Menütaste führt zurück zur vorherigen Ansicht", "Mixer und andere Ansichten merken sich ihre Position", "Meldet, wenn das Handy Berührungen mit drei Fingern unterbricht"],
+  "ru": ["Играйте на клавиатуре компьютера: ноты, октавы, сила и удержание", "Кнопка меню возвращает на прежний экран", "Микшер и другие экраны помнят своё место", "Предупреждает, если телефон прерывает касания тремя пальцами"]
 }

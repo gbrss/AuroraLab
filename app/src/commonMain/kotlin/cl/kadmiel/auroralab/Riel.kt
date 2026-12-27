@@ -97,10 +97,10 @@ internal class Corte(val alto: Float, val arriba: Float, val hueco: Float, val a
 /** La barra izquierda: Menú arriba, fijo, y una sola lista que se desliza. Si la cámara está de este lado, la lista pasa por detrás del diseño que la rodea. */
 @Composable
 internal fun Riel(e: Estudio) {
-    val ojo = ojo(e, true); val esquina = ojo != null && ojo.y.value < MENU
+    val foco = androidx.compose.ui.platform.LocalFocusManager.current; val ojo = ojo(e, true); val esquina = ojo != null && ojo.y.value < MENU
     Column(Modifier.width(66.dp).fillMaxHeight().background(C.riel).padding(5.dp, 5.dp, 5.dp, 0.dp)) {
         if (ojo != null && esquina) Spacer(Modifier.height((ojo.y + ojo.radio).coerceAtMost(60.dp)))
-        Column(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(8.dp)).background(if (e.vista == Vista.MENU) C.activo else Color.Transparent).tocable("Menú") { e.vista = Vista.MENU }, Arrangement.Center, Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(8.dp)).background(if (e.vista == Vista.MENU) C.activo else Color.Transparent).tocable("Menú") { foco.clearFocus(); e.alternarMenu() }, Arrangement.Center, Alignment.CenterHorizontally) {
             Box { Logo(Modifier.size(24.dp)); if (e.nueva != null) Box(Modifier.align(Alignment.TopEnd).offset(5.dp, (-2).dp).size(10.dp).clip(CircleShape).background(C.ambar)) }
             Texto("Menú", 12.sp, C.claro, FontWeight.SemiBold)
         }
@@ -108,7 +108,7 @@ internal fun Riel(e: Estudio) {
         val enMaquina = e.vista == Vista.MAQUINA || e.vista == Vista.PRESETS || e.vista == Vista.GRABACIONES
         val lista = e.p.pistas.map { q -> Ir(q.nombre, enMaquina && e.p.sel == q.id, q.tipo.placa, q.tipo.color, { e.niveles[q.id] }) { e.elegirPista(q.id) } } + listOf(
             Ir("Rack", e.vista == Vista.AGREGAR, listOf(Color(0xFF1D1940), C.riel), C.lila, { 0f }) { e.vista = Vista.AGREGAR },
-            Ir("Efectos", e.vista == Vista.EFECTOS, listOf(Color(0xFF17445E), Color(0xFF0A1424)), C.acida, { 0f }) { e.vista = Vista.EFECTOS },
+            Ir("Efectos", e.vista == Vista.EFECTOS, listOf(Color(0xFF17445E), Color(0xFF0A1424)), C.acida, { 0f }) { e.eligiendoEfecto = null; e.vista = Vista.EFECTOS },
             Ir("Mezcla", e.vista == Vista.MEZCLA, listOf(Color(0xFF231E5C), Color(0xFF0F0C28)), C.calipso, { e.nivel }) { e.vista = Vista.MEZCLA },
             Ir("Máster", e.vista == Vista.MASTER, listOf(Color(0xFF3B1C6B), Color(0xFF120A26)), C.calipso, { e.nivel }) { e.vista = Vista.MASTER },
             Ir("Canción", e.vista == Vista.CANCION, listOf(Color(0xFF1B3A63), Color(0xFF0A1024)), C.calipso, { if (e.p.cancion && e.posicion >= 0) (e.posicion / 16 / e.p.compases.coerceAtLeast(1)).toFloat() else 0f }) { e.vista = Vista.CANCION },

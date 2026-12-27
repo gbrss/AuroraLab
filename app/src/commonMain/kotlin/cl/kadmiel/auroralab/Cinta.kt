@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -171,7 +170,7 @@ internal fun EditorDeGrabaciones(e: Estudio) = Placa(e.pista.tipo.placa) {
         }
     } else {
         OndaGrande(e, z, color, Modifier.fillMaxWidth().weight(1f))
-        if (!pulso) Row(Modifier.fillMaxWidth().height(40.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+        if (!pulso) Row(Modifier.fillMaxWidth().height(40.dp).horizontalScroll(fila(e, "herramientas")), Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxHeight().clip(RoundedCornerShape(8.dp))) {
                 listOf("Sin bucle", "Bucle", "Ida y vuelta").forEachIndexed { k, t -> Box(Modifier.fillMaxHeight().background(if (z.bucle == k) C.ambar else C.tecla).tocable { e.marcar(); u.cambiar { it.conBucle(k, u.entera(it.audio)?.cuadros ?: 0) } }.padding(horizontal = 11.dp), Alignment.Center) { Texto(t, 14.sp, if (z.bucle == k) C.fondo else C.claro, FontWeight.SemiBold) } }
             }
@@ -325,7 +324,7 @@ internal fun Grabaciones(e: Estudio) = Placa(e.pista.tipo.placa) {
         Texto("Importa un sonido o graba tu voz, y tócalo con el teclado.", 18.sp, C.claro, FontWeight.SemiBold)
         Texto("Sirven WAV, FLAC, MP3, OGG y AIFF, e instrumentos SFZ con sus sonidos o en un ZIP.", 14.sp, C.lila, alinear = TextAlign.Center, lineas = 2)
     }
-    else LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    else LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxWidth().weight(1f), rejilla(e, "sonidos"), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         items(u.guardadas, key = { it.audio }) { g ->
             Row(Modifier.height(60.dp).clip(RoundedCornerShape(10.dp)).background(C.tecla).tocable(tr("Usar {0}", g.nombre)) { u.usar(g) }.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Texto(g.nombre, 16.sp, C.claro, FontWeight.SemiBold); Texto("${(g.segundos * 10).roundToInt() / 10f} s  ·  ${if (g.bytes >= 1_000_000) "${g.bytes / 100_000 / 10f} MB" else "${max(1, g.bytes / 1000)} KB"}", 12.sp, C.lila) }

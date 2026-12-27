@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -267,7 +268,8 @@ private fun Modifier.dedos(e: Estudio, clave: Any, nota: (Float, Float, Float, F
         val dedos = HashMap<Long, Int>()
         try {
             while (true) {
-                for (c in awaitPointerEvent().changes) {
+                val v = awaitPointerEvent(); if (v.changes.any { it.pressed && it.type == PointerType.Touch }) e.teclado.visibles = false
+                for (c in v.changes) {
                     val id = c.id.value; val antes = dedos[id]
                     val n = if (c.pressed) nota(c.position.x, c.position.y, size.width.toFloat(), size.height.toFloat()) else null
                     if (n != antes && (antes != null || !c.previousPressed)) {
@@ -276,8 +278,9 @@ private fun Modifier.dedos(e: Estudio, clave: Any, nota: (Float, Float, Float, F
                     }
                     c.consume()
                 }
+                e.dedos = dedos.size
             }
-        } finally { dedos.values.forEach { e.motor.notaOff(pista, it) } }
+        } finally { e.dedos = 0; dedos.values.forEach { e.motor.notaOff(pista, it) } }
     }
 }
 
@@ -294,7 +297,8 @@ fun Teclado(e: Estudio, modifier: Modifier = Modifier, zona: IntRange? = null) {
     }
     val l = LocalLetras.current
     val medidor = androidx.compose.ui.text.rememberTextMeasurer()
-    Canvas(modifier.clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)).background(C.fondo).semantics { contentDescription = tr("Teclado") }.dedos(e, e.p.sel to base, ::nota)) {
+    Canvas(modifier.clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)).background(C.fondo).semantics { contentDescription = tr("Teclado") + if (e.teclas.isEmpty()) "" else ". " + tr("Suena {0}", e.teclas.sorted().joinToString(", ") { nombreNota(it) }) }.dedos(e, e.p.sel to base, ::nota)) {
+        fun letra(t: String, o: Offset, c: Color) { val m = medidor.measure(t, TextStyle(c, 17.sp, FontWeight.Bold, fontFamily = l.normal)); drawText(m, topLeft = o - Offset(m.size.width / 2f, m.size.height / 2f)) }
         val k = size.width / 15; val u = 1.dp.toPx(); val r = CornerRadius(6 * u); val luz = Brush.verticalGradient(listOf(color, C.calipso))
         for (i in 0 until 15) {
             val n = base + i / 7 * 12 + blancas[i % 7]
@@ -304,6 +308,7 @@ fun Teclado(e: Estudio, modifier: Modifier = Modifier, zona: IntRange? = null) {
                 val m = medidor.measure(nombreNota(n), TextStyle(Color(0xFF2A2550), 11.sp, FontWeight.Bold, fontFamily = l.normal))
                 drawText(m, topLeft = Offset(i * k + (k - m.size.width) / 2, size.height - m.size.height - 5 * u))
             }
+            e.teclado.letra(n - base)?.let { letra(it, Offset(i * k + k / 2, size.height - 38 * u), Color(0xFF2A2550)) }
         }
         for (i in 0 until 14) {
             val n = base + i / 7 * 12 + blancas[i % 7] + 1
@@ -311,6 +316,7 @@ fun Teclado(e: Estudio, modifier: Modifier = Modifier, zona: IntRange? = null) {
             val x = (i + 1) * k - k * .32f; val h = size.height * .58f
             drawRoundRect(Color(0xFF3A3374), Offset(x, 4 * u), Size(k * .64f, h), r)
             drawRoundRect(if (n in e.teclas) luz else Brush.verticalGradient(listOf(Color(0xFF2C2660), Color(0xFF0C0A1C))), Offset(x, 4 * u), Size(k * .64f, h - 7 * u), r)
+            e.teclado.letra(n - base)?.let { letra(it, Offset(x + k * .32f, h - 17 * u), Color.White) }
         }
     }
 }
@@ -331,6 +337,7 @@ fun Golpes(e: Estudio, modifier: Modifier = Modifier, elegido: Int = -1) {
             if (i == elegido) drawRoundRect(C.calipso, o + Offset(u, u), Size(t.width - 2 * u, t.height - 2 * u), r, Stroke(2 * u)) else drawRoundRect(Color(0x33E9FFFB), o, t, r, Stroke(u))
             val m = medidor.measure(tr(GOLPES[i]), TextStyle(C.claro, 15.sp, FontWeight.SemiBold, fontFamily = l.normal))
             drawText(m, topLeft = Offset(o.x + (t.width - m.size.width) / 2, size.height - m.size.height - 8 * u))
+            e.teclado.letraDeGolpe(i)?.let { x -> val q = medidor.measure(x, TextStyle(C.calipso, 17.sp, FontWeight.Bold, fontFamily = l.normal)); drawText(q, topLeft = Offset(o.x + (t.width - q.size.width) / 2, 7 * u)) }
         }
     }
 }

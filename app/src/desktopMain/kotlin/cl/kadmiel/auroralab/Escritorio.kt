@@ -3,12 +3,14 @@ package cl.kadmiel.auroralab
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.awtEventOrNull
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
@@ -26,6 +28,7 @@ import java.awt.datatransfer.DataFlavor
 import java.awt.dnd.DnDConstants
 import java.awt.dnd.DropTarget
 import java.awt.dnd.DropTargetDropEvent
+import java.awt.event.KeyEvent
 import java.io.File
 import java.net.URI
 import java.util.Locale
@@ -163,9 +166,25 @@ private class Soltar(private val sistema: SistemaEscritorio) : DropTarget() {
     }
 }
 
-/** Las dos filas de letras tocan como un piano: Z es el primer do y Q el de la octava siguiente. */
-private val PIANO = listOf(Key.Z, Key.S, Key.X, Key.D, Key.C, Key.V, Key.G, Key.B, Key.H, Key.N, Key.J, Key.M).withIndex().associate { it.value to it.index } +
-    listOf(Key.Q, Key.Two, Key.W, Key.Three, Key.E, Key.R, Key.Five, Key.T, Key.Six, Key.Y, Key.Seven, Key.U, Key.I).withIndex().associate { it.value to it.index + 12 }
+/** Java no dice el lugar de la tecla, solo su letra: aquí se vuelve al lugar según el idioma del teclado. */
+private fun lugar(k: KeyEvent, idioma: String): Char? {
+    val suya = (k.extendedKeyCode - 0x1000000).takeIf { it in 1..0xffff }?.toChar()?.lowercaseChar()
+    if (idioma == "fr") when (k.keyCode) {
+        KeyEvent.VK_A -> return 'q'; KeyEvent.VK_Q -> return 'a'; KeyEvent.VK_Z -> return 'w'; KeyEvent.VK_W -> return 'z'; KeyEvent.VK_M -> return ';'
+        KeyEvent.VK_AMPERSAND -> return '1'; KeyEvent.VK_QUOTEDBL -> return '3'; KeyEvent.VK_QUOTE -> return '4'; KeyEvent.VK_LEFT_PARENTHESIS -> return '5'; KeyEvent.VK_MINUS -> return '6'; KeyEvent.VK_UNDERSCORE -> return '8'
+        else -> when (suya) { 'é' -> return '2'; 'è' -> return '7'; 'ç' -> return '9'; 'à' -> return '0'; else -> {} }
+    }
+    if (idioma == "de") when (k.keyCode) { KeyEvent.VK_Y -> return 'z'; KeyEvent.VK_Z -> return 'y' }
+    return when (k.keyCode) {
+        in KeyEvent.VK_A..KeyEvent.VK_Z -> 'a' + (k.keyCode - KeyEvent.VK_A)
+        in KeyEvent.VK_0..KeyEvent.VK_9 -> '0' + (k.keyCode - KeyEvent.VK_0)
+        KeyEvent.VK_SEMICOLON -> ';'
+        KeyEvent.VK_QUOTE, KeyEvent.VK_DEAD_ACUTE, KeyEvent.VK_DEAD_TILDE, KeyEvent.VK_BRACELEFT -> '\''
+        KeyEvent.VK_SHIFT -> Teclas.PEDAL
+        KeyEvent.VK_SPACE -> ' '
+        else -> when (suya) { 'ñ', 'ö', 'ç', 'ж' -> ';'; 'ä', 'ù', 'э' -> '\''; else -> null }
+    }
+}
 
 fun main(args: Array<String>) {
     cargarMotor()
@@ -183,26 +202,33 @@ private fun abrirVentana(e: Estudio, sistema: SistemaEscritorio, alAbrir: ((Fram
     fun salir() { e.parar(); e.guardar(); Jni.cerrar(); exitApplication() }
     sistema.salir = { salir() }
     val icono = BitmapPainter(ImageIO.read(SistemaEscritorio::class.java.getResource("/icono.png")).toComposeImageBitmap())
-    val sonando = HashMap<Key, Pair<Int, Int>>()
+    val t = e.teclado; runCatching { t.idioma = java.awt.im.InputContext.getInstance().locale.language }
     Window(::salir, rememberWindowState(size = DpSize(1240.dp, 600.dp), position = WindowPosition(androidx.compose.ui.Alignment.Center)), title = "AuroraLab", icon = icono, onKeyEvent = { k ->
-        val n = PIANO[k.key]
+        val c = k.awtEventOrNull?.let { lugar(it, t.idioma) }
         when {
-            k.type == KeyEventType.KeyUp && k.key in sonando -> { sonando.remove(k.key)?.let { (t, x) -> e.motor.notaOff(t, x) }; true }
-            k.type != KeyEventType.KeyDown -> false
-            k.isCtrlPressed && k.key == Key.Z -> { e.deshacer(); true }
-            k.isCtrlPressed || k.isAltPressed -> false
-            k.key == Key.Spacebar -> { e.tocar(); true }
-            n != null -> { if (k.key !in sonando) { val x = if (e.pista.tipo == Tipo.PULSO) NOTAS_PULSO[n % 8] else e.pista.octava + n; sonando[k.key] = e.p.sel to x; e.motor.notaOn(e.p.sel, x, .85f) }; true }
-            else -> false
+            k.type == KeyEventType.KeyDown && k.isCtrlPressed && k.key == Key.Z && t.campos.isEmpty() -> { e.deshacer(); true }
+            c == null -> false
+            k.type == KeyEventType.KeyUp -> t.sube(c)
+            k.type != KeyEventType.KeyDown || k.isCtrlPressed || k.isAltPressed || k.isMetaPressed -> false
+            else -> t.baja(c)
         }
     }) {
         window.minimumSize = Dimension(860, 420)
         sistema.ventana = window
         androidx.compose.runtime.LaunchedEffect(window) { runCatching { window.contentPane.dropTarget = Soltar(sistema) } }
+        androidx.compose.runtime.LaunchedEffect(window) {
+            window.addWindowFocusListener(object : java.awt.event.WindowAdapter() {
+                override fun windowGainedFocus(x: java.awt.event.WindowEvent) { runCatching { t.idioma = window.inputContext.locale.language } }
+                override fun windowLostFocus(x: java.awt.event.WindowEvent) = t.soltarTodo()
+            })
+        }
         androidx.compose.runtime.LaunchedEffect(Unit) { alAbrir?.invoke(window) }
         Box(Modifier.fillMaxSize()) { App(e) }
     }
 }
+
+/** Quién recibe las teclas, por si no llegan. */
+private fun foco(v: Frame) = "ventana con foco: ${v.isFocused}, lo tiene ${java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner?.javaClass?.name}"
 
 /** Comprobación sin manos: abre, suena, exporta y deja una foto. La usa GitHub Actions. */
 private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
@@ -221,6 +247,17 @@ private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
                     while (!toco && k++ < 600) { Thread.sleep(50); toco = e.teclas.isNotEmpty() }
                     ver("controlador MIDI", e.controladores.isNotEmpty(), e.controladores); ver("suenan sus teclas", toco)
                 }
+                // El teclado del computador, con las teclas de verdad del sistema.
+                EventQueue.invokeAndWait { e.elegirPista(e.p.pistas.first { it.tipo == Tipo.PRISMA }.id); v.toFront() }; Thread.sleep(1200)
+                var llegan = 0; var suben = 0; java.awt.Toolkit.getDefaultToolkit().addAWTEventListener({ x -> if (x.id == KeyEvent.KEY_PRESSED) llegan++; if (x.id == KeyEvent.KEY_RELEASED) suben++ }, java.awt.AWTEvent.KEY_EVENT_MASK)
+                val r = java.awt.Robot(); val base = e.pista.octava; val acorde = listOf(KeyEvent.VK_A, KeyEvent.VK_D, KeyEvent.VK_G)
+                fun suenan() = e.teclas.map { it - base }.sorted()
+                acorde.forEach(r::keyPress); Thread.sleep(1500); ver("el teclado toca un acorde", suenan() == listOf(0, 4, 7), "${suenan()} ${foco(v)}, llegaron $llegan"); ver("mantenerlas no las repite", suben == 0, suben)
+                runCatching { ImageIO.write(r.createScreenCapture(v.bounds), "png", File(carpeta, "teclado.png")) }
+                r.keyPress(KeyEvent.VK_SHIFT); Thread.sleep(300); acorde.forEach(r::keyRelease); Thread.sleep(500); ver("Shift sostiene", suenan() == listOf(0, 4, 7), suenan())
+                r.keyRelease(KeyEvent.VK_SHIFT); Thread.sleep(500); ver("al soltar calla", suenan().isEmpty(), suenan())
+                r.keyPress(KeyEvent.VK_X); Thread.sleep(200); r.keyRelease(KeyEvent.VK_X); Thread.sleep(400); ver("X sube la octava", e.pista.octava == base + 12, e.pista.octava)
+                r.keyPress(KeyEvent.VK_Z); Thread.sleep(200); r.keyRelease(KeyEvent.VK_Z); Thread.sleep(400); ver("Z la baja", e.pista.octava == base, e.pista.octava)
                 EventQueue.invokeAndWait { e.modoCancion(true); e.vista = Vista.CANCION; e.partir = 6; e.tocar() }
                 var pico = 0f; repeat(40) { Thread.sleep(75); pico = maxOf(pico, e.motor.nivel()) }
                 ver("suena", pico > .05f, pico); ver("avanza", e.posicion > 97, e.posicion)

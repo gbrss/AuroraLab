@@ -23,10 +23,28 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     var p by mutableStateOf(Proyecto()); private set
     private var enMotor: Proyecto? = null
     val muestras = Muestrario(this, sistema)
+    val teclado = Teclas(this)
 
     var vista by mutableStateOf(Vista.MAQUINA)
     var editando by mutableStateOf(false); private set
     var eligiendoPatron by mutableStateOf(false)
+    /** Máquina y lugar para los que se está eligiendo un efecto. */
+    var eligiendoEfecto by mutableStateOf<Pair<Int, Int>?>(null)
+
+    /** Hasta dónde se deslizó cada lista. Lo llena la interfaz. */
+    val lugares = HashMap<String, Any>()
+    private var antesDelMenu = Vista.MAQUINA
+    /** El mismo botón abre el menú y vuelve a lo que había. */
+    fun alternarMenu() { if (vista == Vista.MENU) return cerrarMenu(); if (vista != Vista.ABRIR && vista != Vista.EXPORTAR && vista != Vista.ACTUALIZAR) antesDelMenu = vista; vista = Vista.MENU }
+    fun cerrarMenu() { vista = antesDelMenu }
+
+    // Algunos teléfonos se quedan con los toques de tres dedos, para capturar o dividir la pantalla.
+    /** Cuántos dedos tocan notas en la pantalla. */
+    var dedos = 0
+    var avisoDeGestos by mutableStateOf(false); private set
+    private var avisado = false
+    fun toqueCortado() { if (!avisado && sistema.leer(GESTOS) == null) { avisado = true; avisoDeGestos = true } }
+    fun cerrarAvisoDeGestos(ajustes: Boolean = false, nuncaMas: Boolean = false) { avisoDeGestos = false; if (nuncaMas) sistema.escribir(GESTOS, "no"); if (ajustes) sistema.abrirAjustes() }
     var mensaje by mutableStateOf("")
     var mensajeN by mutableIntStateOf(0)
     var pantalla by mutableStateOf<String?>(null)
@@ -75,6 +93,9 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     var carril by mutableStateOf<Int?>(null)
     var eligiendoCarril by mutableStateOf(false)
 
+    /** Dónde quedó el editor en cada patrón: su comienzo y su nota más baja. */
+    private val editor = HashMap<String, Pair<Int, Int>>()
+
     // Canción
     var verDesde by mutableIntStateOf(0)
     var verCompases by mutableIntStateOf(16)
@@ -90,7 +111,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     init {
         val vieja = sistema.leer(VIEJA)
         val a = (sistema.leer(AJUSTES) ?: vieja)?.let(Archivos::ajustes) ?: Archivos.Ajustes()
-        Idioma.poner(a.idioma.ifEmpty { sistema.idioma }); idiomaElegido = a.idioma; avisar = a.avisar; api = a.api; volMetro = a.volMetro; controles = a.controles; propios = a.propios; muestras.leerLista()
+        teclado.idioma = sistema.idioma; Idioma.poner(a.idioma.ifEmpty { sistema.idioma }); idiomaElegido = a.idioma; avisar = a.avisar; api = a.api; volMetro = a.volMetro; controles = a.controles; propios = a.propios; muestras.leerLista()
         motor.metronomo(false, volMetro)
         controles.forEach { (cc, d) -> motor.asignar(cc, d / PARAMS, d % PARAMS) }
         val n = (sistema.leer(SESION) ?: vieja)?.let { Archivos.cancion(it, ::id) } ?: muestra(::id)
@@ -127,19 +148,19 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     fun deshacer() {
         val f = historia.removeLastOrNull() ?: return decir("No hay nada que deshacer")
         hayDeshacer = historia.isNotEmpty()
-        val sel = if (f.pistas.any { it.id == p.sel }) p.sel else f.sel
-        poner(f.copy(sel = sel)); desde = 0; pantalla = null
+        val sel = if (f.pistas.any { it.id == p.sel }) p.sel else f.sel; val antes = p.sel to pista.actual
+        poner(f.copy(sel = sel)); if (antes != p.sel to pista.actual) desde = 0; pantalla = null
     }
 
     // Máquinas
     fun elegirPista(i: Int) {
-        if (i != p.sel) { callar(); if (p.pistas.find { it.id == i }?.tipo != pista.tipo) carril = null; poner(p.copy(sel = i)); desde = 0; pantalla = null; ajustarVista() }
+        if (i != p.sel) { recordar(); callar(); if (p.pistas.find { it.id == i }?.tipo != pista.tipo) carril = null; poner(p.copy(sel = i)); desde = 0; pantalla = null; ajustarVista() }
         vista = Vista.MAQUINA; eligiendoPatron = false
     }
     /** Devuelve false si ya no caben más. */
     fun agregar(t: Tipo): Boolean {
         val libre = (0 until PISTAS).firstOrNull { i -> p.pistas.none { it.id == i } } ?: return false.also { decir("Ya hay 14 máquinas, el máximo") }
-        marcar()
+        marcar(); recordar()
         var n = t.nombre; var k = 2
         while (p.pistas.any { it.nombre == n }) n = "${t.nombre} ${k++}"
         poner(p.copy(pistas = p.pistas + Pista(libre, t, n), sel = libre)); editando = false; vista = Vista.MAQUINA; ajustarVista(); decir("{0} agregada", n)
@@ -148,7 +169,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     fun quitarPista() {
         if (p.pistas.size < 2) return decir("Debe quedar al menos una máquina")
         marcar(); callar()
-        val x = pista; val i = p.pistas.indexOf(x); val l = p.pistas - x
+        val x = pista; val i = p.pistas.indexOf(x); val l = p.pistas - x; editor.keys.removeAll { it.startsWith("${x.id}/") }
         poner(p.copy(pistas = l, sel = l[min(i, l.lastIndex)].id)); ajustarVista(); decir("{0} salió del rack. Puedes deshacer", tr(x.nombre))
     }
     fun moverPista(d: Int) {
@@ -356,7 +377,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     private fun abrirProyecto(q: Proyecto) {
         parar(); marcar(); callar()
         enMotor?.pistas?.forEach { motor.tipo(it.id, 0) }; enMotor = null  // nada del proyecto anterior sigue sonando
-        editando = false; editandoFormula = false; editandoLetra = false; editandoTrama = false; lugar = 0; errorFormula = null; carril = null; muestras.olvidar(); partir = 0; verDesde = 0; desde = 0; pantalla = null
+        editando = false; editandoFormula = false; editandoLetra = false; editandoTrama = false; lugar = 0; errorFormula = null; carril = null; muestras.olvidar(); partir = 0; verDesde = 0; desde = 0; pantalla = null; lugares.clear(); editor.clear(); eligiendoEfecto = null
         poner(q); verCompases = listOf(16, 32, 64, 128).firstOrNull { it >= q.compases } ?: 128; ajustarVista(); guardar()
     }
     fun nuevo() {
@@ -432,13 +453,15 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     fun dejarDescarga() { dejar = true }
 
     // Patrones
-    fun elegirPatron(k: String) { poner(p.cambiar(p.sel) { it.copy(actual = k) }); desde = 0; if (editando) ajustarVista() }
+    fun elegirPatron(k: String) { recordar(); poner(p.cambiar(p.sel) { it.copy(actual = k) }); desde = 0; if (editando) ajustarVista() }
     fun octava(d: Int) = poner(p.cambiar(p.sel) { it.copy(octava = (it.octava + 12 * d).coerceIn(12, 84)) })
-    fun editar(si: Boolean) { editando = si; eligiendoPatron = false; if (si) ajustarVista() }
+    fun editar(si: Boolean) { recordar(); editando = si; eligiendoPatron = false; if (si) ajustarVista() }
     fun abrirPatron(pistaId: Int, k: String) { elegirPista(pistaId); elegirPatron(k); editar(true) }
-    /** Lleva el editor a donde están las notas. */
+    private fun recordar() { if (editando) editor["${p.sel}/${pista.actual}"] = desde to baseEditor }
+    /** Lleva el editor a donde quedó o, si ahí no se ve ninguna nota, a donde están. */
     private fun ajustarVista() {
         val n = patron.visibles
+        editor["${p.sel}/${pista.actual}"]?.let { (d, b) -> if (n.isEmpty() || pista.tipo == Tipo.PULSO || n.any { it.altura in b until b + 12 }) { desde = d; baseEditor = b; return } }
         baseEditor = if (n.isEmpty()) pista.octava else {
             val lo = n.minOf { it.altura }; val hi = n.maxOf { it.altura }
             if (lo >= pista.octava && hi < pista.octava + 12) pista.octava else ((lo + hi) / 2 - 5).coerceIn(12, 97)
@@ -620,7 +643,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         marcar(); notas { l -> l.filterNot { it.altura == altura && it.inicio == ini } + nueva(ini, altura, min(largo, total - ini), fuerza) }
     }
 
-    companion object { const val SESION = "proyecto.json"; const val AJUSTES = "ajustes.json"; const val VIEJA = "sesion.json"; const val CARPETA = "canciones"; const val FRECUENCIA = 48000
+    companion object { const val SESION = "proyecto.json"; const val AJUSTES = "ajustes.json"; const val VIEJA = "sesion.json"; const val GESTOS = "gestos.txt"; const val CARPETA = "canciones"; const val FRECUENCIA = 48000
         /** Cómo se llama el texto dentro de un paquete con grabaciones. */
         const val CANCION = "cancion.json"; const val PRESET = "preset.json" }
 }

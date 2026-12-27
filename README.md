@@ -12,7 +12,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 [![Linux](https://img.shields.io/badge/⬇_Linux-Debian_y_Ubuntu-e85fd9?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-linux)
 [![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
-![Versión](https://img.shields.io/badge/versión-0.7.2_de_prueba-a855f7)
+![Versión](https://img.shields.io/badge/versión-0.7.3_de_prueba-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
 ![C++17](https://img.shields.io/badge/motor-C++17-00599c?logo=cplusplus&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/interfaz-Kotlin-7f52ff?logo=kotlin&logoColor=white)
@@ -170,7 +170,11 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 
 | Tecla | Acción |
 | --- | --- |
-| **Z** a **M**, y **Q** a **I** | Tocar dos octavas, con las teclas negras en la fila de arriba |
+| **A** a **Ñ** | Tocar las teclas blancas |
+| **W E T Y U O P** | Tocar las negras |
+| **Z** y **X** | Bajar y subir la octava |
+| **1** a **0** | Elegir la fuerza |
+| **Shift** | Sostener las notas mientras está abajo |
 | **Espacio** | Reproducir o detener |
 | **Ctrl + Z** | Deshacer |
 

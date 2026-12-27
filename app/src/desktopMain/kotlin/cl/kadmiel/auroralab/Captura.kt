@@ -115,6 +115,9 @@ fun main(args: Array<String>) {
     foto("camara") { camara = Camara(52f, 412f, 30f, true); mensajeN = 0; tocar() }
     foto("camara-alta") { camara = Camara(52f, 385f, 40f, true); mensajeN = 0; tocar() }
     foto("camara-baja") { camara = Camara(52f, 470f, 34f, true); mensajeN = 0; tocar() }
+    foto("teclas") { elegirPista(2); teclado.idioma = "es"; teclado.visibles = true; mensajeN = 0; tocar() }
+    foto("teclas-pulso") { elegirPista(1); teclado.idioma = "es"; teclado.visibles = true; mensajeN = 0; tocar() }
+    foto("aviso-gestos") { elegirPista(2); toqueCortado(); tocar() }
     foto("camara-derecha") { camara = Camara(92f, 412f, 30f, false); mensajeN = 0; tocar() }
     foto("trama-arpegio") { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Cascada")); mensajeN = 0; camara = Camara(52f, 412f, 30f, true); editandoTrama = true; tocar() }
     foto("trama") { agregar(Tipo.TRAMA); mensajeN = 0; tocar() }

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -56,18 +55,18 @@ fun Cancion(e: Estudio) = Placa(listOf(Color(0xFF1B3A63), Color(0xFF0A1024))) {
         Boton("Borrar", m.width(64.dp), tenue = e.clipsElegidos == 0) { e.borrarClips() }
         Boton(tr("Ver {0}", e.verCompases), m.width(70.dp), etiqueta = tr("Se ven {0} compases, cambiar", e.verCompases)) { e.verCompases = if (e.verCompases >= 128) 8 else e.verCompases * 2; e.verDesde = e.verDesde / e.verCompases * e.verCompases }
     }
-    val sube = rememberScrollState()
+    val sube = fila(e, "línea de tiempo")
     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-        val fila = max(44f, maxHeight.value / max(4, e.p.pistas.size)).dp
+        val alto = max(44f, maxHeight.value / max(4, e.p.pistas.size)).dp
         Row(Modifier.fillMaxSize().verticalScroll(sube, enabled = false), Arrangement.spacedBy(5.dp)) {
             Column(Modifier.width(NOMBRES)) {
                 e.p.pistas.forEach { q ->
-                    Column(Modifier.fillMaxWidth().height(fila).padding(bottom = 3.dp).clip(RoundedCornerShape(8.dp)).background(Brush.horizontalGradient(listOf(q.tipo.color.copy(alpha = .55f), q.tipo.color.copy(alpha = .22f)))).tocable(tr("Ir a {0}", tr(q.nombre))) { e.elegirPista(q.id) }.padding(horizontal = 8.dp), Arrangement.Center) {
+                    Column(Modifier.fillMaxWidth().height(alto).padding(bottom = 3.dp).clip(RoundedCornerShape(8.dp)).background(Brush.horizontalGradient(listOf(q.tipo.color.copy(alpha = .55f), q.tipo.color.copy(alpha = .22f)))).tocable(tr("Ir a {0}", tr(q.nombre))) { e.elegirPista(q.id) }.padding(horizontal = 8.dp), Arrangement.Center) {
                         Texto(q.nombre, 14.sp, C.claro, FontWeight.SemiBold, Ancho.ANGOSTA); Texto(tr("Pone {0}", q.actual), 12.sp, C.lila)
                     }
                 }
             }
-            Trozos(e, Modifier.weight(1f).height(fila * e.p.pistas.size)) { sube.dispatchRawDelta(it) }
+            Trozos(e, Modifier.weight(1f).height(alto * e.p.pistas.size)) { sube.dispatchRawDelta(it) }
         }
     }
     Row(Modifier.fillMaxWidth().height(42.dp), Arrangement.spacedBy(5.dp)) {

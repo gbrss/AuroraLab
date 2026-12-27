@@ -16,6 +16,8 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -63,7 +65,7 @@ class MainActivity : ComponentActivity(), SistemaJvm {
         midi.iniciar()
         setContent {
             BackHandler(estudio.editando || estudio.muestras.editando || estudio.vista != Vista.MAQUINA) {
-                when (estudio.vista) { Vista.MAQUINA -> if (estudio.muestras.editando) estudio.muestras.editar(false) else estudio.editar(false); Vista.ABRIR, Vista.EXPORTAR, Vista.ACTUALIZAR -> estudio.vista = Vista.MENU; else -> estudio.vista = Vista.MAQUINA }
+                when (estudio.vista) { Vista.MAQUINA -> if (estudio.muestras.editando) estudio.muestras.editar(false) else estudio.editar(false); Vista.ABRIR, Vista.EXPORTAR, Vista.ACTUALIZAR -> estudio.vista = Vista.MENU; Vista.MENU -> estudio.cerrarMenu(); else -> estudio.vista = Vista.MAQUINA }
             }
             App(estudio)
         }
@@ -103,8 +105,40 @@ class MainActivity : ComponentActivity(), SistemaJvm {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) estudio.teclado.soltarTodo()
         pantallaCompleta()
     }
+
+    /** El lugar de la tecla en el teclado (scancode) es el mismo en todos los países. Las que no lo traen se miran por su letra. */
+    private fun lugar(k: KeyEvent): Char? = when (k.scanCode) {
+        in 30..40 -> "asdfghjkl;'"[k.scanCode - 30]
+        in 16..25 -> "qwertyuiop"[k.scanCode - 16]
+        in 2..11 -> "1234567890"[k.scanCode - 2]
+        44 -> 'z'; 45 -> 'x'; 42, 54 -> Teclas.PEDAL; 57 -> ' '
+        0 -> when (k.keyCode) {
+            in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> 'a' + (k.keyCode - KeyEvent.KEYCODE_A)
+            in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> '0' + (k.keyCode - KeyEvent.KEYCODE_0)
+            KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> Teclas.PEDAL
+            KeyEvent.KEYCODE_SPACE -> ' '
+            else -> null
+        }
+        else -> null
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val t = estudio.teclado
+        if (event.action == KeyEvent.ACTION_DOWN && event.isCtrlPressed && event.keyCode == KeyEvent.KEYCODE_Z && t.campos.isEmpty()) { estudio.deshacer(); return true }
+        val c = lugar(event)
+        if (c != null && (if (event.action == KeyEvent.ACTION_UP) t.sube(c) else event.action == KeyEvent.ACTION_DOWN && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed && t.baja(c))) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // El sistema se quedó con el toque a mitad de camino.
+        if (ev.actionMasked == MotionEvent.ACTION_CANCEL && ev.pointerCount >= 3 && estudio.dedos >= 2) estudio.toqueCortado()
+        return super.dispatchTouchEvent(ev)
+    }
+    override fun abrirAjustes() { runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } }
 
     /** Esconde las barras de Android. Algunos teléfonos las devuelven solas al girar o al cerrar un aviso, y tapaban el título. */
     private fun pantallaCompleta() {

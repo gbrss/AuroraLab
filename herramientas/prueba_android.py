@@ -1,6 +1,7 @@
 """Instala el APK en un Android emulado, lo usa y falla si algo no responde."""
 import array
 import math
+import os
 import pathlib
 import re
 import subprocess
@@ -125,6 +126,47 @@ def riel(nombre):
     return False
 
 
+def compilar_dedos():
+    """El ayudante que toca con varios dedos: se compila aquí y corre dentro del emulador."""
+    sdk = pathlib.Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"])
+    ultimo = lambda d: max((sdk / d).iterdir(), key=lambda q: [int(v) for v in re.findall(r"\d+", q.name)])
+    android_jar = next(q / "android.jar" for q in sorted((sdk / "platforms").iterdir(), reverse=True) if (q / "android.jar").exists())
+    subprocess.run(["javac", "-nowarn", "-source", "8", "-target", "8", "-cp", android_jar, "-d", "/tmp/dedos", pathlib.Path(__file__).parent / "Dedos.java"], check=True)
+    subprocess.run([ultimo("build-tools") / "d8", "--lib", android_jar, "--output", "/tmp/dedos.jar", "/tmp/dedos/Dedos.class"], check=True)
+    adb("push", "/tmp/dedos.jar", "/data/local/tmp/dedos.jar")
+
+
+class Dedos:
+    """Una mano apoyada en la pantalla o en el teclado. seguir() pasa a lo que viene."""
+
+    def __init__(self, *a):
+        self.p = subprocess.Popen(["adb", "shell", "CLASSPATH=/data/local/tmp/dedos.jar app_process /system/bin Dedos " + " ".join(map(str, a))], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        self.leer()
+
+    def leer(self):
+        for t in self.p.stdout:
+            if t.strip() in ("abajo", "deslizados"):
+                break
+            print("dedos:", t.strip())
+        time.sleep(1)
+
+    def seguir(self, ultimo=False):
+        self.p.stdin.write("\n")
+        self.p.stdin.flush()
+        if ultimo:
+            self.p.wait(30)
+            time.sleep(1)
+        else:
+            self.leer()
+
+
+def suenan():
+    """Las notas que el piano dice que suenan."""
+    sh("uiautomator dump /sdcard/v.xml")
+    m = re.search(r'content-desc="Teclado(?:\. Suena ([^"]*))?"', sh("cat /sdcard/v.xml"))
+    return None if m is None else re.findall(r"[^, ]+", m.group(1) or "")
+
+
 def guardar_en_sistema():
     ok = hay("documentsui", 25) and buscar(r"(?i)^\s*(save|guardar)\s*$")
     time.sleep(3)
@@ -186,6 +228,57 @@ for maquina in ("Cobre", "Giro", "Fibra", "Marea", "Píxel", "Verbo", "Trama", "
     revisar("agrega " + maquina, buscar(f"^\\s*Agregar {maquina}") and hay("Editar"))
     sh(f"input swipe {int(400 * E)} {int(370 * E)} {int(400 * E)} {int(370 * E)} 600")
     foto("5-" + maquina[:3])
+
+# Varios dedos que se posan juntos y se deslizan, sobre una máquina que toca acordes.
+compilar_dedos()
+riel("Marea")
+tecla = (W - 174) / 15
+for n in (3, 4, 5):
+    d = Dedos("dedos", 380 * E, 2 * tecla * E, *[(83 + tecla * (2 * i + 0.5)) * E for i in range(n)])
+    antes = suenan()
+    d.seguir()
+    despues = suenan()
+    foto(f"5-dedos-{n}")
+    d.seguir(True)
+    revisar(f"deslizan {n} dedos juntos", antes and despues and len(antes) == len(despues) == n and antes[1:] == despues[:-1] and suenan() == [], f"{antes} {despues} {suenan()}")
+
+# El teclado de un computador conectado al teléfono: A, D y G, y después la octava.
+d = Dedos("teclas", 30, 32, 34)
+acorde = suenan()
+foto("5-teclado")
+d.seguir(True)
+revisar("toca con un teclado conectado", acorde is not None and [v[:-1] for v in acorde] == ["Do", "Mi", "Sol"] and suenan() == [], str(acorde))
+
+# Si el teléfono se queda con el toque, la app avisa y lleva a los ajustes.
+Dedos("cortar", 380 * E, 2 * tecla * E, *[(83 + tecla * (2 * i + 0.5)) * E for i in range(3)]).seguir(True)
+revisar("avisa que el teléfono cortó el toque", hay("Abrir los ajustes"))
+foto("5-aviso-gestos")
+buscar("^\\s*No avisar más")
+revisar("al cerrarlo se sigue tocando", hay("Editar") and suenan() == [])
+
+# El botón Menú vuelve a la pantalla de antes, y Mezcla recuerda hasta dónde se deslizó.
+riel("Mezcla")
+
+
+def canales():
+    """Los canales que se ven enteros, y dónde."""
+    sh("uiautomator dump /sdcard/v.xml")
+    l = re.findall(r'content-desc="Ir a ([^"]+)"[^>]*bounds="\[(\d+),\d+\]\[(\d+),', sh("cat /sdcard/v.xml"))
+    return [(n, int(x1)) for n, x1, x2 in l if int(x2) - int(x1) > 150 * E]
+
+
+al_abrir = canales()
+sh(f"input swipe {int(600 * E)} {int(72 * E)} {int(250 * E)} {int(72 * E)} 900")
+time.sleep(2)
+a = canales()
+tocar(32, 32, 1.5)
+en_menu = hay("Nombre del proyecto", 3)
+tocar(32, 32, 1.5)
+revisar("Menú vuelve a la mezcla", en_menu and a != al_abrir and canales() == a, f"{al_abrir} {a} {canales()}")
+riel("Marea")
+riel("Mezcla")
+revisar("Mezcla recuerda su lugar", a != al_abrir and canales() == a, f"{canales()}")
+foto("5-mezcla")
 
 # Cinta: un sonido del teléfono, uno en el formato de los chats, y uno grabado aquí mismo.
 android = int(sh("getprop ro.build.version.sdk"))
