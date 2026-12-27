@@ -11,6 +11,7 @@ import java.lang.reflect.Method;
  *
  * dedos y corrimiento x1 x2 x3...   posa los dedos juntos, los desliza y los levanta
  * cortar y corrimiento x1 x2 x3...  lo mismo, pero el sistema le quita el toque a la app
+ * doble y 0 x                        dos toques seguidos con un dedo
  * teclas c1 c2 c3...                códigos de lugar de las teclas (scancode)
  */
 public class Dedos {
@@ -45,6 +46,15 @@ public class Dedos {
         }
         float y = Float.parseFloat(a[1]), dx = Float.parseFloat(a[2]); int n = a.length - 3; float[] x = new float[n];
         for (int i = 0; i < n; i++) x[i] = Float.parseFloat(a[3 + i]);
+        if (a[0].equals("doble")) {
+            // Cada evento lleva la hora que le toca, aunque el emulador se demore en entregarlo.
+            for (int k = 0; k < 2; k++) for (int s = 0; s < 2; s++) {
+                long abajo = t0 + k * 150, hora = abajo + s * 50; while (SystemClock.uptimeMillis() < hora) Thread.sleep(2);
+                MotionEvent m = MotionEvent.obtain(abajo, hora, s == 0 ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_UP, x[0], y, 0); m.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+                if (!(Boolean) inyectar.invoke(entrada, m, 0)) System.out.println("rechazado " + m);
+            }
+            espera("abajo"); return;
+        }
         for (int i = 0; i < n; i++) toque(t0, i == 0 ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_POINTER_DOWN | i << MotionEvent.ACTION_POINTER_INDEX_SHIFT, x, y, i + 1);
         espera("abajo");
         for (int s = 0; s < 30; s++) { for (int i = 0; i < n; i++) x[i] += dx / 30; toque(t0, MotionEvent.ACTION_MOVE, x, y, n); Thread.sleep(16); }

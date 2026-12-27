@@ -3,6 +3,9 @@
 package cl.kadmiel.auroralab
 
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
@@ -108,6 +111,18 @@ fun main(args: Array<String>) {
             s.close()
         }
         println("$nombre listo")
+    }
+    // Dos toques en el título le cambian el nombre a la máquina. Uno solo, dos lentos o en la barra de la izquierda, no.
+    run {
+        fun abre(x: Float, y: Float, vararg horas: Long): Boolean {
+            val e = Estudio(MotorMudo, SistemaMudo); val s = ImageComposeScene(1830, 824, Density(2f)) { App(e, animar = false) }; var t = 0L
+            repeat(5) { s.render(t); t += 16_000_000; Thread.sleep(20) }
+            for (h in horas) for ((d, tipo) in listOf(0L to PointerEventType.Press, 50L to PointerEventType.Release)) { s.sendPointerEvent(tipo, Offset(x, y), timeMillis = 1000 + h + d, type = PointerType.Touch); s.render(t); t += 16_000_000 }
+            return (e.cuadrito == Cuadrito.NOMBRE).also { s.close() }
+        }
+        check(abre(240f, 40f, 0, 150)) { "dos toques en el título no abren el nombre" }
+        check(!abre(240f, 40f, 0) && !abre(240f, 40f, 0, 900) && !abre(64f, 150f, 0, 150)) { "el nombre se abre cuando no debe" }
+        println("doble toque listo")
     }
     foto("acida") { tocar() }
     foto("pulso") { elegirPista(1); tocar() }

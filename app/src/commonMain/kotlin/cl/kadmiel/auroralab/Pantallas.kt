@@ -6,7 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -239,7 +239,14 @@ internal fun Encabezado(e: Estudio) = Row(Modifier.fillMaxWidth().height(44.dp),
     // Dos toques en el título le cambian el nombre. Con un lector de pantalla basta con activarlo.
     val nombrar = tr("Cambiar el nombre")
     Titulo(q.nombre, if (q.nombre == q.tipo.nombre) q.tipo.bajada else q.tipo.nombre, Modifier.width(128.dp).semantics { contentDescription = tr("Nombre de la máquina") + ": " + tr(q.nombre); onClick(nombrar) { e.cuadrito = Cuadrito.NOMBRE; true } }
-        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { if (!e.asignando) e.cuadrito = Cuadrito.NOMBRE }) })
+        .pointerInput(Unit) {
+            // Se mira la hora de cada toque y no un reloj propio: en un teléfono ocupado, los dos toques pueden llegar juntos y tarde.
+            var antes = -1000L
+            awaitEachGesture {
+                val d = awaitFirstDown(); val u = waitForUpOrCancellation()
+                if (u == null) antes = -1000L else if (d.uptimeMillis - antes <= 400) { antes = -1000L; if (!e.asignando) e.cuadrito = Cuadrito.NOMBRE } else antes = u.uptimeMillis
+            }
+        })
     Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(C.fondo), verticalAlignment = Alignment.CenterVertically) {
         if (e.asignando) Box(Modifier.weight(1f), Alignment.Center) { AvisoAsignar(e) } else {
             Flecha("M15 5l-7 7 7 7", "Preset anterior") { e.presetVecino(-1) }
