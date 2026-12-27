@@ -1,14 +1,11 @@
-Llegó **Trama**: un sintetizador modular para armar tus propios instrumentos con cables.
+Ponle tus colores: nueve skins y un editor para hacer la tuya.
 
-- **26 módulos**: osciladores, cuerda, ruido, filtros, envolventes, vaivenes, reloj, secuencia, escalas, eco y más.
-- **Doce lugares** por máquina, y los cables se tiran con el dedo.
-- **15 montajes listos** para tocar, desarmar y aprender: un bajo, colchones, campanas, un arpegio, una tormenta.
-- **Secuencias que siguen la tecla**: toca una nota y el montaje sigue solo, al tempo de tu canción.
-- **Todo se puede automatizar**, y manejar con un controlador USB.
-- **Mover un cable mientras suena** no corta la nota.
-- **Se guarda con la canción** y con tus presets, para compartir tus montajes.
-
-Con Trama, AuroraLab llega a doce máquinas propias.
+**Skins**, en Menú
+- **Nueve listas**: Aurora, Carbón, Papel, Brasa, Bosque, Océano, Neón, Cerezo y Contraste. Dos son claras, para usar de día.
+- **Crea la tuya** con cinco colores: los demás tonos salen solos, y la app avisa y corrige si algo cuesta leerlo.
+- **Cuatro estilos de perillas**: luces, aguja, anillo y plano.
+- **Foto de fondo**, con control de oscuridad y desenfoque. También puede dar los colores.
+- **Exporta y comparte** tus skins como archivo.
 
 | Sistema | Archivo |
 | --- | --- |

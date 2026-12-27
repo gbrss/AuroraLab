@@ -1,8 +1,32 @@
 {
-  "es": ["Trama: un sintetizador modular con 26 módulos y cables", "15 montajes listos para tocar y desarmar", "Secuencias que siguen la tecla y el tempo"],
-  "en": ["Trama: a modular synth with 26 modules and cables", "15 patches ready to play and take apart", "Sequences that follow the key and the tempo"],
-  "fr": ["Trama : un synthé modulaire avec 26 modules et des câbles", "15 montages prêts à jouer et à démonter", "Des séquences qui suivent la touche et le tempo"],
-  "pt": ["Trama: um sintetizador modular com 26 módulos e cabos", "15 montagens prontas para tocar e desmontar", "Sequências que seguem a tecla e o tempo"],
-  "de": ["Trama: ein modularer Synthesizer mit 26 Modulen und Kabeln", "15 fertige Aufbauten zum Spielen und Zerlegen", "Sequenzen, die Taste und Tempo folgen"],
-  "ru": ["Trama: модульный синтезатор с 26 модулями и кабелями", "15 готовых схем: играй и разбирай", "Секвенции следуют за клавишей и темпом"]
+  "es": [
+    "Nueve skins, claras y oscuras, en Menú",
+    "Haz la tuya: colores, estilo de perillas y foto de fondo",
+    "Exporta y comparte tus skins"
+  ],
+  "en": [
+    "Nine skins, light and dark, in Menu",
+    "Make your own: colors, knob style and background photo",
+    "Export and share your skins"
+  ],
+  "fr": [
+    "Neuf skins, clairs et sombres, dans Menu",
+    "Créez le vôtre : couleurs, style des potards et photo de fond",
+    "Exportez et partagez vos skins"
+  ],
+  "pt": [
+    "Nove skins, claras e escuras, no Menu",
+    "Faça a sua: cores, estilo dos botões e foto de fundo",
+    "Exporte e compartilhe suas skins"
+  ],
+  "de": [
+    "Neun Skins, hell und dunkel, im Menü",
+    "Eigene erstellen: Farben, Reglerstil und Hintergrundfoto",
+    "Skins exportieren und teilen"
+  ],
+  "ru": [
+    "Девять скинов, светлых и тёмных, в меню",
+    "Создайте свой: цвета, вид ручек и фото фона",
+    "Экспортируйте скины и делитесь ими"
+  ]
 }

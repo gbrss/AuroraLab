@@ -66,6 +66,22 @@ interface SistemaJvm : Sistema {
     }.getOrNull()
 
     override fun huella(b: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+    /** Calidad 0,7: cerca de 220 kb/s. */
+    override fun ogg(frecuencia: Int): Codificador = object : Codificador {
+        private val h = Jni.abrirOgg(frecuencia, .7f).also { check(it != 0L) }
+        override fun escribir(x: FloatArray, cuadros: Int) = Jni.escribirOgg(h, x, cuadros)
+        override fun cerrar() = Jni.cerrarOgg(h)
+    }
+    override fun paquete(salida: (ByteArray, Int) -> Unit): Paquete = object : Paquete {
+        private val z = ZipOutputStream(object : java.io.OutputStream() {
+            override fun write(b: Int) = salida(byteArrayOf(b.toByte()), 1)
+            override fun write(b: ByteArray, desde: Int, n: Int) = if (desde == 0) salida(b, n) else salida(b.copyOfRange(desde, desde + n), n)
+        // El audio casi no se achica: comprimir poco es mucho más rápido.
+        }.buffered(1 shl 16)).apply { setLevel(1) }
+        override fun abrir(nombre: String) = z.putNextEntry(ZipEntry(nombre))
+        override fun escribir(b: ByteArray, n: Int) = z.write(b, 0, n)
+        override fun cerrar() = z.finish().also { z.flush() }
+    }
     override fun empaquetar(a: List<Archivo>): ByteArray {
         val s = ByteArrayOutputStream()
         ZipOutputStream(s).use { z -> a.forEach { z.putNextEntry(ZipEntry(it.nombre)); z.write(it.bytes); z.closeEntry() } }

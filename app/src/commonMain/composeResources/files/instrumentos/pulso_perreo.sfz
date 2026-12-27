@@ -1,0 +1,12 @@
+// Batería de perreo
+// Sintetizada para AuroraLab, CC0 1.0
+// Preparado por herramientas/golpes.py
+<global> global_volume=6.6 loop_mode=one_shot
+<region> key=0 sample=perreo.ogg offset=0 end=11465 volume=1.6
+<region> key=1 sample=perreo.ogg offset=12490 end=21309 volume=-0.4
+<region> key=2 sample=perreo.ogg offset=22334 end=29830 volume=-0.7
+<region> key=3 sample=perreo.ogg offset=30855 end=35264 volume=1.2 pan=12
+<region> key=4 sample=perreo.ogg offset=36289 end=40257 volume=-3.1 pan=20
+<region> key=5 sample=perreo.ogg offset=41282 end=55393 volume=-6.0 pan=20
+<region> key=6 sample=perreo.ogg offset=56418 end=70529 volume=-1.9 pan=-20
+<region> key=7 sample=perreo.ogg offset=71554 end=89193 volume=0.0

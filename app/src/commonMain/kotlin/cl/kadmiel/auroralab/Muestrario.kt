@@ -130,7 +130,7 @@ class Muestrario(private val e: Estudio, private val s: Sistema) {
         e.marcar(); poner(todas.filterIndexed { k, _ -> k != i }); elegida = max(0, cual - 1); ver = null
     }
     /** El golpe de Pulso vuelve a ser sintetizado. */
-    fun sintetizar() { e.marcar(); poner(todas.filter { it.desde != golpe }); ver = null; e.decir("{0} vuelve a ser sintetizado", tr(GOLPES[golpe])) }
+    fun sintetizar() { e.marcar(); poner(todas.filter { it.desde != golpe }); ver = null; e.decir("{0} vuelve a ser sintetizado", tr(e.pista.golpes[golpe])) }
     fun repartir() { if (e.pista.tipo != Tipo.CINTA || todas.size < 2) return; e.marcar(); val a = zona; poner(Reparto.porNota(todas)); elegida = max(0, todas.indexOfFirst { it.audio == a?.audio && it.inicio == a.inicio }); e.decir("Repartidas por el teclado según su nota") }
 
     // Lo que necesita escuchar la grabación

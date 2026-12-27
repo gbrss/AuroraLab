@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "auroralab/Analisis.h"
+#include "codificar.h"
 #include "decodificar.h"
 
 using namespace auroralab;
@@ -30,11 +31,21 @@ JNI(void, render)(JNIEnv* e, jobject, jlong h, jfloatArray destino) {
     en(h).render(b.data(), n / 2);
     e->SetFloatArrayRegion(destino, 0, n, b.data());
 }
+JNI(jlong, abrirOgg)(JNIEnv*, jobject, jint fs, jfloat calidad) { return reinterpret_cast<jlong>(Ogg::abrir(fs, calidad).release()); }
+JNI(jbyteArray, escribirOgg)(JNIEnv* e, jobject, jlong h, jfloatArray datos, jint cuadros) {
+    std::vector<float> x(size_t(std::clamp<jint>(cuadros, 0, e->GetArrayLength(datos) / 2)) * 2);
+    e->GetFloatArrayRegion(datos, 0, jsize(x.size()), x.data());
+    const auto b = reinterpret_cast<Ogg*>(h)->escribir(x.data(), int(x.size() / 2));
+    jbyteArray r = e->NewByteArray(jsize(b.size()));
+    if (r) e->SetByteArrayRegion(r, 0, jsize(b.size()), reinterpret_cast<const jbyte*>(b.data()));
+    return r;
+}
+JNI(void, cerrarOgg)(JNIEnv*, jobject, jlong h) { delete reinterpret_cast<Ogg*>(h); }
 JNI(void, tipo)(JNIEnv*, jobject, jlong h, jint t, jint q) { en(h).ponerTipo(t, Tipo(q)); }
 JNI(void, param)(JNIEnv*, jobject, jlong h, jint t, jint p, jfloat v) { en(h).ponerParam(t, p, v); }
-JNI(void, patron)(JNIEnv* e, jobject, jlong h, jint t, jint compases, jfloatArray notas, jfloatArray puntos, jintArray silabas) {
+JNI(void, patron)(JNIEnv* e, jobject, jlong h, jint t, jint pasos, jfloatArray notas, jfloatArray puntos, jintArray silabas) {
     Patron p;
-    p.compases = compases;
+    p.pasos = pasos;
     std::vector<float> d(size_t(e->GetArrayLength(notas)));
     e->GetFloatArrayRegion(notas, 0, jsize(d.size()), d.data());
     p.notas.reserve(d.size() / 4);
@@ -112,12 +123,15 @@ JNI(void, zonas)(JNIEnv* e, jobject, jlong h, jint pista, jlongArray audios, jdo
 JNI(void, tempo)(JNIEnv*, jobject, jlong h, jfloat v) { en(h).ponerTempo(v); }
 JNI(void, shuffle)(JNIEnv*, jobject, jlong h, jfloat v, jboolean s) { en(h).ponerShuffle(v, s); }
 JNI(void, metronomo)(JNIEnv*, jobject, jlong h, jboolean a, jfloat v) { en(h).ponerMetronomo(a, v); }
+JNI(void, compas)(JNIEnv*, jobject, jlong h, jint pasos) { en(h).ponerCompas(pasos); }
+JNI(void, escala)(JNIEnv*, jobject, jlong h, jint t, jint mascara) { en(h).ponerEscala(t, mascara); }
 JNI(void, cancion)(JNIEnv*, jobject, jlong h, jboolean a) { en(h).ponerCancion(a); }
 JNI(void, zona)(JNIEnv*, jobject, jlong h, jdouble a, jdouble b, jboolean r) { en(h).ponerZona(a, b, r); }
 JNI(void, tocar)(JNIEnv*, jobject, jlong h, jdouble d) { en(h).tocar(d); }
 JNI(void, detener)(JNIEnv*, jobject, jlong h) { en(h).detener(); }
 JNI(void, silencio)(JNIEnv*, jobject, jlong h) { en(h).silencio(); }
-JNI(void, notaOn)(JNIEnv*, jobject, jlong h, jint t, jint n, jfloat f) { en(h).notaOn(t, n, f); }
+JNI(void, soltarTeclas)(JNIEnv*, jobject, jlong h) { en(h).soltarTeclas(); }
+JNI(void, notaOn)(JNIEnv*, jobject, jlong h, jint t, jint n, jfloat f, jboolean libre) { en(h).notaOn(t, n, f, libre); }
 JNI(void, notaOff)(JNIEnv*, jobject, jlong h, jint t, jint n) { en(h).notaOff(t, n); }
 JNI(void, pistaMidi)(JNIEnv*, jobject, jlong h, jint t) { en(h).pistaMidi(t); }
 JNI(void, aprender)(JNIEnv*, jobject, jlong h, jint t, jint p) { en(h).aprender(t, p); }

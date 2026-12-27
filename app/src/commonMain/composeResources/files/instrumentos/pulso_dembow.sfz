@@ -1,0 +1,12 @@
+// Batería de dembow
+// Sintetizada para AuroraLab, CC0 1.0
+// Preparado por herramientas/golpes.py
+<global> global_volume=1.4 loop_mode=one_shot
+<region> key=0 sample=dembow.ogg offset=0 end=14993 volume=0.8
+<region> key=1 sample=dembow.ogg offset=16018 end=23514 volume=0.4
+<region> key=2 sample=dembow.ogg offset=24539 end=31594 volume=0.0
+<region> key=3 sample=dembow.ogg offset=32619 end=36146 volume=3.5 pan=12
+<region> key=4 sample=dembow.ogg offset=37171 end=40698 volume=0.8 pan=20
+<region> key=5 sample=dembow.ogg offset=41723 end=53188 volume=-2.5 pan=20
+<region> key=6 sample=dembow.ogg offset=54213 end=68324 volume=-1.4 pan=-20
+<region> key=7 sample=dembow.ogg offset=69349 end=91398 volume=0.0

@@ -48,7 +48,8 @@ val MODULOS: List<Modulo?> = listOf(null,
     Modulo("control", "Control", "Escala, corre y suaviza un cable", Grupo.CONTROL, "M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M10 16v4", l("Entra"), l("Sale"), "Cantidad" medio .75f, "Suma" medio .5f, "Demora" a 0f),
     Modulo("escala", "Escala", "Lleva cualquier valor a una nota", Grupo.RITMO, "M3 20h4v-4h4v-4h4V8h4V4", l("Entra"), l("Nota"), PerillaDe("Escala", 3 / 6f, listOf("Cromática", "Mayor", "Menor", "Pentatónica", "Blues", "Tonos", "Octavas")), "Fondo" a .25f),
     Modulo("bits", "Bits", "Sonido digital roto", Grupo.FORMA, "M2 16v-4h4V8h5V4h4v5h5v6h2", l("Entra"), l("Sale"), "Bits" a .35f, "Muestreo" a .6f),
-    Modulo("logica", "Comparar", "Elige entre dos cables", Grupo.CONTROL, "M5 5l12 7-12 7M19 5v14", l("A B"), l("A_gana Máximo Mínimo"), "Umbral" a .5f))
+    Modulo("logica", "Comparar", "Elige entre dos cables", Grupo.CONTROL, "M5 5l12 7-12 7M19 5v14", l("A B"), l("A_gana Máximo Mínimo"), "Umbral" a .5f),
+    Modulo("arpegio", "Arpegio", "Toca tus acordes nota por nota. No necesita cables", Grupo.RITMO, "M3 19h3v-3h4v-4h4V8h4V4h3M4 6l3-3 3 3M7 3v7", l(""), l("Golpe Avance"), PerillaDe("Compás", .1f, COMPAS.drop(1)), PerillaDe("Orden", 0f, listOf("Sube", "Baja", "Ida y vuelta", "Azar", "Como tocas", "Acorde")), PerillaDe("Octavas", 1 / 3f, listOf("1", "2", "3", "4")), "Largo" a .55f, "Acento" a .35f, "Suerte" a 1f))
 
 val TECLADO = l("Nota Puerta Fuerza Azar"); val SALIDA = l("Izquierda Derecha")
 
@@ -117,5 +118,17 @@ object Montajes {
         t("Engranaje", "reloj:10,30 cuerda:50,38,62,60 reloj:60,20 ruido:70 golpe:0,0,18,70 nivel:60 azar:50 escala:50,20 filtro:80,50,50,-,30 mezcla:95,60,-,-,85 anillo:35 operador:26.7,-,0", "2c<1a 5a<3a 6a<4a 6c<5a 7a<1a 8a<7a 2a<8a 9a<6a 10a<11a 10b<9c 11a<2a 11b<12a sa<10a", 60, false, 0, 62),
         t("Péndulo", "oscilador:33.4,-,-,25 escalera:38,40,78,-,40,25 vaiven:-,25,-,63.6 vaiven:-,0,-,81.8 nivel:80 lados:50,75 envolvente:3,50,90,40 nivel:80", "2a<1b 2b<3b 5a<2a 5c<7a 6a<5a 6b<4a sa<6a sb<6b", 60),
         t("Caracol", "operador:13.3,-,38,10 operador:26.7,-,40 operador:13.3,52,30 envolvente:15,65,45,45 nivel:55 envolvente:8,60,75,45 nivel:85 coro:25,30,45", "5a<3a 5c<4a 1b<5a 2b<1a 3b<2a 7a<1a 7c<6a 8a<7a sa<8a sb<8b", 65, false, 0, 62),
-        t("Luciérnaga", "reloj:30,45,75 azar:50 escala:50,30 operador:26.7,-,45 operador:53.3 golpe:0,2,40,55 nivel:75 eco:-,54.5,55,45,45 golpe:0,0,25,60 nivel:50 lados:50,90", "2a<1a 3a<2a 4a<3a 5a<3a 6a<1a 9a<1a 10a<5a 10c<9a 4b<10a 7a<4a 7c<6a 8a<7a 11a<8a 11b<2a sa<11a sb<11b", 78))
+        t("Luciérnaga", "reloj:30,45,75 azar:50 escala:50,30 operador:26.7,-,45 operador:53.3 golpe:0,2,40,55 nivel:75 eco:-,54.5,55,45,45 golpe:0,0,25,60 nivel:50 lados:50,90", "2a<1a 3a<2a 4a<3a 5a<3a 6a<1a 9a<1a 10a<5a 10c<9a 4b<10a 7a<4a 7c<6a 8a<7a 11a<8a 11b<2a sa<11a sb<11b", 78),
+        // Arpegios: se toca un acorde y la máquina lo recorre.
+        t("Cascada", "arpegio:10,0,66.7,45,40 oscilador oscilador:-,-,57 mezcla:75,65 escalera:38,45,78,-,40,30 envolvente:0,34,0,30,60 envolvente:0,45,30,35 nivel:98 eco:-,54.5,45,50,30", "4a<2a 4b<3b 5a<4a 5b<6a 8a<5a 8c<7a 9a<8a sa<9a", 58, false, 0, 95),
+        t("Escalador", "arpegio:10,40,33.3,60,55 oscilador:33.4 escalera:26,72,82,62,30,55 envolvente:0,30,0,25,70 nivel:85 envolvente:0,45,70,20 pliegue:0,35,50,80", "3a<2a 3b<4a 3c<1b 5a<3a 5c<6a 7a<5a sa<7a", 40),
+        t("Cristales", "arpegio:10,40,66.7,35,45 operador:13.3,-,36 operador:86.7 golpe:0,0,34,60 nivel:50 golpe:0,0,60,45 nivel:85 eco:-,54.5,50,60,38 coro:25,30,45", "5a<3a 5c<4a 2b<5a 7a<2a 7c<6a 8a<7a 9a<8a sa<9a sb<9b", 72),
+        t("Arpista", "arpegio:30,0,66.7,95,35 cuerda:-,75,72,95 eco:-,72.7,35,50,25 lados:50,80 filtro:78,10,50,-,30 nivel:100", "5a<2a 6a<5a 3a<6a 4a<3a 4b<1b sa<4a sb<4b", 80, false, 0, 100),
+        t("Autopista", "arpegio:10,60,33.3,30,25 oscilador:16.7,-,-,10 oscilador:33.4,-,54 mezcla:80,65 escalera:30,40,76,-,45,45 envolvente:0,32,5,20,50 nivel:100 envolvente:0,40,60,15", "4a<2a 4b<3a 5a<4a 5b<6a 7a<5a 7c<8a sa<7a", 35, false, 0, 96),
+        t("Fichas", "arpegio:0,0,33.3,100,0 oscilador:50,-,-,50 bits:35,75 envolvente:0,30,80,10 nivel:60", "3a<2b 5a<3a 5c<4a sa<5a", 30, true, 0, 88),
+        t("Estadio", "arpegio:10,0,33.3,50,30 enjambre:-,-,55,85 filtro:48,25,72,-,40 filtro:48,25,72,-,40 envolvente:0,40,15,35,50 envolvente:0,45,60,35 nivel:85 eco:-,54.5,45,55,32 eco:-,72.7,45,55,32", "3a<2a 4a<2b 3b<5a 4b<5a 7a<3a 7b<4a 7c<6a 8a<7a 9a<7b sa<8a sb<9a", 60, false, 0, 82),
+        t("Galaxia", "arpegio:30,60,100,60,30,80 operador:13.3,-,25 enjambre:-,-,40,60 mezcla:95,60,-,-,90 filtro:55,20,60,-,50 envolvente:18,55,40,55,40 nivel:100 eco:-,54.5,60,45,45 lados:50,95", "4a<2a 4b<3a 5a<4a 5b<6a 7a<5a 7c<6a 8a<7a 9a<8a 9b<1b sa<9a sb<9b", 82, false, 0, 78),
+        t("Ráfaga", "arpegio:10,100,33.3,28,50 enjambre:-,-,45,80 escalera:44,35,76,-,40,30 envolvente:0,28,0,15,60 nivel:80 envolvente:0,32,35,15 coro:30,25,40", "3a<2a 3b<4a 5a<3a 5c<6a 7a<5a sa<7a sb<7b", 38),
+        t("Dados", "arpegio:10,60,66.7,45,45,85 cuerda:66.7,48,66,72 operador:26.7,-,30 envolvente:0,28,0,20,50 nivel:85 mezcla:100,60,-,-,100 eco:-,54.5,50,55,35", "5a<3a 5c<4a 6a<2a 6b<5a 7a<6a sa<7a", 62, false, 0, 82))
+
 }

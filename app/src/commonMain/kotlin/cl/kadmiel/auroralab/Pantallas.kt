@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -47,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -62,9 +65,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -81,6 +87,7 @@ fun Modifier.margen(x: Int, y: Int) = padding(start = x.dp, top = y.dp)
 @Composable
 fun App(e: Estudio, animar: Boolean = true) = ConLetras {
     BoxWithConstraints(Modifier.fillMaxSize().background(C.fondo)) {
+        Foto(e)
         val px = min(constraints.maxHeight / 412f, constraints.maxWidth / 860f)
         CompositionLocalProvider(LocalDensity provides Density(px, 1f)) { Marco(e, animar) }
     }
@@ -127,6 +134,7 @@ private fun Marco(e: Estudio, animar: Boolean) {
                     Vista.MENU -> Menu(e)
                     Vista.ABRIR -> Abrir(e)
                     Vista.ACTUALIZAR -> Actualizar(e)
+                    Vista.SKINS -> if (e.skins.editando) EditorDeSkin(e) else ElegirSkin(e)
                 }
             }
             Transporte(e)
@@ -138,8 +146,18 @@ private fun Marco(e: Estudio, animar: Boolean) {
                 Boton("Cancelar", Modifier.width(140.dp).height(46.dp), tam = 15.sp) { e.cancelarExportacion() }
             }
         }
+        if (e.avisoDeGestos) Column(Modifier.align(Alignment.Center).width(540.dp).shadow(16.dp, RoundedCornerShape(18.dp)).background(C.tecla, RoundedCornerShape(18.dp)).pointerInput(Unit) {}.padding(20.dp), Arrangement.spacedBy(12.dp)) {
+            Texto("Tu teléfono cortó el toque", 20.sp, C.claro, FontWeight.Bold, Ancho.ANCHA)
+            Texto("Uno de sus gestos usa tres dedos: suele ser el de dividir la pantalla o el de capturarla. Apágalo en Ajustes, en Gestos, para tocar con todos los dedos.", 16.sp, C.lila, lineas = 4)
+            Row(Modifier.fillMaxWidth().height(50.dp), Arrangement.spacedBy(8.dp)) {
+                Boton("Abrir los ajustes", Modifier.weight(1.2f).fillMaxHeight(), true, C.acida, 15.sp) { e.cerrarAvisoDeGestos(ajustes = true) }
+                Boton("Ahora no", Modifier.weight(1f).fillMaxHeight(), tam = 15.sp) { e.cerrarAvisoDeGestos() }
+                Boton("No avisar más", Modifier.weight(1f).fillMaxHeight(), tam = 15.sp) { e.cerrarAvisoDeGestos(nuncaMas = true) }
+            }
+        }
+        e.cuadrito?.let { Cuadritos(e, it) }
         if (aviso) Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).shadow(8.dp, RoundedCornerShape(22.dp)).background(C.claro, RoundedCornerShape(22.dp)).padding(20.dp, 9.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-            Texto(e.mensaje, 15.sp, Color(0xFF1D1940), FontWeight.SemiBold, lineas = 3)
+            Texto(e.mensaje, 15.sp, C.tecla, FontWeight.SemiBold, lineas = 3)
         }
     }
 }
@@ -154,50 +172,33 @@ private fun Titulo(t: String, bajada: String, modifier: Modifier) = Box(modifier
 @Composable
 fun Logo(modifier: Modifier) = Canvas(modifier) {
     val k = size.minDimension / 34
-    listOf(Triple(5f, 18f to 25f, C.acida), Triple(11f, 10f to 28f, Color(0xFF4FB4DE)), Triple(17f, 5f to 26f, C.indigo), Triple(23f, 13f to 28f, Color(0xFF9A6BF7)), Triple(29f, 20f to 25f, C.violeta))
+    listOf(Triple(5f, 18f to 25f, C.acida), Triple(11f, 10f to 28f, T(0xFF4FB4DE)), Triple(17f, 5f to 26f, C.indigo), Triple(23f, 13f to 28f, T(0xFF9A6BF7)), Triple(29f, 20f to 25f, C.violeta))
         .forEach { (x, y, c) -> drawLine(c, Offset(x * k, y.first * k), Offset(x * k, y.second * k), 3.8f * k, StrokeCap.Round) }
 }
 
-@Composable
-private fun Riel(e: Estudio) = Column(Modifier.width(66.dp).fillMaxHeight().background(C.riel).padding(5.dp, 5.dp, 5.dp, 0.dp), Arrangement.spacedBy(5.dp)) {
-    val forma = RoundedCornerShape(8.dp)
-    Column(Modifier.fillMaxWidth().height(48.dp).clip(forma).background(if (e.vista == Vista.MENU) C.activo else Color.Transparent).tocable("Menú") { e.vista = Vista.MENU }, Arrangement.Center, Alignment.CenterHorizontally) {
-        Box { Logo(Modifier.size(24.dp)); if (e.nueva != null) Box(Modifier.align(Alignment.TopEnd).offset(5.dp, (-2).dp).size(10.dp).clip(CircleShape).background(C.ambar)) }
-        Texto("Menú", 12.sp, C.claro, FontWeight.SemiBold)
-    }
-    @Composable fun Ficha(t: String, on: Boolean, fondo: List<Color>, luz: Color, nivel: () -> Float, accion: () -> Unit) =
-        Column(Modifier.fillMaxWidth().height(40.dp).clip(forma).background(Brush.verticalGradient(if (on) listOf(C.activo, Color(0xFF241F52)) else fondo)).then(if (on) Modifier.border(2.dp, C.calipso, forma) else Modifier).tocable(t, accion = accion).padding(horizontal = 6.dp), Arrangement.Center) {
-            Texto(t, 13.sp, if (on) C.claro else C.lila, FontWeight.SemiBold, Ancho.ANGOSTA)
-            Spacer(Modifier.height(3.dp))
-            Canvas(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x73000000))) { e.pulso; drawRect(luz, size = Size(size.width * nivel().coerceIn(.04f, 1f), size.height)) }
-        }
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 5.dp), Arrangement.spacedBy(4.dp)) {
-        e.p.pistas.forEach { q -> Ficha(q.nombre, (e.vista == Vista.MAQUINA || e.vista == Vista.PRESETS || e.vista == Vista.GRABACIONES) && e.p.sel == q.id, q.tipo.placa, q.tipo.color, { e.niveles[q.id] }) { e.elegirPista(q.id) } }
-        Ficha("Rack", e.vista == Vista.AGREGAR, listOf(Color(0xFF1D1940), C.riel), C.lila, { 0f }) { e.vista = Vista.AGREGAR }
-        Ficha("Efectos", e.vista == Vista.EFECTOS, listOf(Color(0xFF17445E), Color(0xFF0A1424)), C.acida, { 0f }) { e.vista = Vista.EFECTOS }
-        Ficha("Mezcla", e.vista == Vista.MEZCLA, listOf(Color(0xFF231E5C), Color(0xFF0F0C28)), C.calipso, { e.nivel }) { e.vista = Vista.MEZCLA }
-        Ficha("Máster", e.vista == Vista.MASTER, listOf(Color(0xFF3B1C6B), Color(0xFF120A26)), C.calipso, { e.nivel }) { e.vista = Vista.MASTER }
-        Ficha("Canción", e.vista == Vista.CANCION, listOf(Color(0xFF1B3A63), Color(0xFF0A1024)), C.calipso, { if (e.p.cancion && e.posicion >= 0) (e.posicion / 16 / e.p.compases.coerceAtLeast(1)).toFloat() else 0f }) { e.vista = Vista.CANCION }
-        Ficha("MIDI", e.vista == Vista.MIDI, listOf(Color(0xFF33206E), Color(0xFF100A2A)), C.fucsia, { if (e.controladores.isEmpty()) 0f else 1f }) { e.vista = Vista.MIDI }
-    }
-}
+/** Mientras se asignan controles, los botones de transporte se tiñen igual que las perillas. */
+private fun Estudio.boton(k: Int): Color? = if (!asignando) null else if (esperando == TRANSPORTE * PARAMS + k) C.rojo else C.fucsia
 
 @Composable
-private fun Transporte(e: Estudio) = Column(Modifier.width(74.dp).fillMaxHeight().background(C.riel).padding(6.dp), Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally) {
+private fun Transporte(e: Estudio) = Column(Modifier.width(74.dp).fillMaxHeight().background(C.riel.sobreFoto(.6f)).padding(6.dp), Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally) {
     val f = RoundedCornerShape(12.dp); val ancho = Modifier.fillMaxWidth()
-    Box(ancho.height(66.dp).clip(f).background(if (e.sonando) C.claro else C.acida).tocable(if (e.sonando) "Detener" else "Reproducir") { e.tocar() }, Alignment.Center) {
+    // Con el teléfono girado al otro lado, la cámara cae aquí, entre los modos y el compás.
+    val ojo = ojo(e, false)?.takeIf { it.y.value in 176f..236f }; val junto = ojo != null
+    Box(ancho.height(if (junto) 54.dp else 66.dp).clip(f).background(e.boton(0) ?: if (e.sonando) C.claro else C.acida).tocable(if (e.sonando) "Detener" else "Reproducir") { if (e.asignando) e.esperar(TRANSPORTE, 0) else e.tocar() }, Alignment.Center) {
         Icono(if (e.sonando) "M6 6h12v12H6z" else "M7 4.5v15l12.5-7.5z", C.fondo, Modifier.size(34.dp), relleno = true)
     }
-    Box(ancho.height(46.dp).clip(f).background(if (e.grabando) C.rojo else C.tecla).tocable(if (e.grabando) "Dejar de grabar" else "Grabar lo que tocas") { e.grabar() }, Alignment.Center) {
+    Box(ancho.height(if (junto) 40.dp else 46.dp).clip(f).background(e.boton(2) ?: if (e.grabando) C.rojo else C.tecla).tocable(if (e.grabando) "Dejar de grabar" else "Grabar lo que tocas") { if (e.asignando) e.esperar(TRANSPORTE, 2) else e.grabar() }, Alignment.Center) {
         Box(Modifier.size(20.dp).background(if (e.grabando) Color.White else if (e.p.cancion) C.apagado else C.rojo, RoundedCornerShape(10.dp)))
     }
     Column(ancho.clip(f)) {
-        Boton("Patrón", ancho.height(38.dp), !e.p.cancion, etiqueta = "Sonar el patrón", forma = RoundedCornerShape(0.dp)) { e.modoCancion(false) }
-        Boton("Canción", ancho.height(38.dp), e.p.cancion, etiqueta = "Sonar la canción", forma = RoundedCornerShape(0.dp)) { e.modoCancion(true) }
+        Boton("Patrón", ancho.height(if (junto) 33.dp else 38.dp), !e.p.cancion, etiqueta = "Sonar el patrón", forma = RoundedCornerShape(0.dp)) { e.modoCancion(false) }
+        Boton("Canción", ancho.height(if (junto) 33.dp else 38.dp), e.p.cancion, etiqueta = "Sonar la canción", forma = RoundedCornerShape(0.dp)) { e.modoCancion(true) }
     }
-    Column(ancho.clip(RoundedCornerShape(10.dp)).background(C.fondo).padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        val compas by remember(e) { derivedStateOf { val p = if (e.posicion < 0) (if (e.p.cancion) e.partir * 16.0 else 0.0) else if (e.p.cancion) e.posicion else e.posicion % e.patron.pasos; "${(p / 16).toInt() + 1}.${(p / 4).toInt() % 4 + 1}" } }
-        Texto(compas, 19.sp, peso = FontWeight.SemiBold); Texto("Compás", 11.sp, C.apagado)
+    // Lo de arriba ocupa 181 unidades: el diseño llega hasta pasada la cámara.
+    if (ojo != null) Diafragma(e, ojo.copy(x = ojo.x - 6.dp), 181f, ancho.height((ojo.y.value + ojo.radio.value + 5 - 181).coerceIn(34f, 52f).dp))
+    Column(ancho.clip(RoundedCornerShape(10.dp)).background(C.fondo).tocable(tr("Compás de {0}, cambiar", "${e.p.pulsos}/4")) { e.cuadrito = Cuadrito.COMPAS }.padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        val compas by remember(e) { derivedStateOf { val p = if (e.posicion < 0) (if (e.p.cancion) e.partir * e.p.porCompas.toDouble() else 0.0) else if (e.p.cancion) e.posicion else e.posicion % e.patron.pasos; "${(p / e.p.porCompas).toInt() + 1}.${(p / 4).toInt() % e.p.pulsos + 1}" } }
+        Texto(compas, 19.sp, peso = FontWeight.SemiBold); Texto("${e.p.pulsos}/4", 12.sp, C.lila, FontWeight.SemiBold)
     }
     Spacer(Modifier.weight(1f))
     Column(ancho.clip(f).background(C.tecla), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -225,7 +226,7 @@ private fun Repetidor(t: String, etiqueta: String, accion: () -> Unit) {
 }
 
 @Composable
-fun Placa(colores: List<Color>, contenido: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize().background(Brush.linearGradient(colores))) {
+fun Placa(colores: List<Color>, contenido: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize().background(Brush.linearGradient(colores.map { it.sobreFoto(.34f) }))) {
     Canvas(Modifier.fillMaxSize()) {
         val u = 1.dp.toPx()
         for (x in listOf(5 * u, size.width - 12 * u)) for (y in listOf(24 * u, size.height - 40 * u)) drawRoundRect(C.fondo, Offset(x, y), Size(7 * u, 16 * u), androidx.compose.ui.geometry.CornerRadius(3.5f * u))
@@ -237,7 +238,17 @@ fun Placa(colores: List<Color>, contenido: @Composable ColumnScope.() -> Unit) =
 @Composable
 internal fun Encabezado(e: Estudio) = Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     val q = e.pista
-    Titulo(q.nombre, if (q.nombre == q.tipo.nombre) q.tipo.bajada else q.tipo.nombre, Modifier.width(128.dp))
+    // Dos toques en el título le cambian el nombre. Con un lector de pantalla basta con activarlo.
+    val nombrar = tr("Cambiar el nombre")
+    Titulo(q.nombre, if (q.nombre == q.tipo.nombre) q.tipo.bajada else q.tipo.nombre, Modifier.width(128.dp).semantics { contentDescription = tr("Nombre de la máquina") + ": " + tr(q.nombre); onClick(nombrar) { e.cuadrito = Cuadrito.NOMBRE; true } }
+        .pointerInput(Unit) {
+            // Se mira la hora de cada toque y no un reloj propio: en un teléfono ocupado, los dos toques pueden llegar juntos y tarde.
+            var antes = -1000L
+            awaitEachGesture {
+                val d = awaitFirstDown(); val u = waitForUpOrCancellation()
+                if (u == null) antes = -1000L else if (d.uptimeMillis - antes <= 400) { antes = -1000L; if (!e.asignando) e.cuadrito = Cuadrito.NOMBRE } else antes = u.uptimeMillis
+            }
+        })
     Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(C.fondo), verticalAlignment = Alignment.CenterVertically) {
         if (e.asignando) Box(Modifier.weight(1f), Alignment.Center) { AvisoAsignar(e) } else {
             Flecha("M15 5l-7 7 7 7", "Preset anterior") { e.presetVecino(-1) }
@@ -257,7 +268,10 @@ internal fun Encabezado(e: Estudio) = Row(Modifier.fillMaxWidth().height(44.dp),
 }
 
 @Composable
-private fun Deshacer(e: Estudio) = Box(Modifier.size(46.dp, 44.dp).clip(RoundedCornerShape(8.dp)).background(C.tecla).tocable("Deshacer") { e.deshacer() }, Alignment.Center) { Icono("M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3", if (e.hayDeshacer) C.claro else C.apagado, Modifier.size(21.dp)) }
+internal fun Deshacer(e: Estudio) = Row(Modifier.height(44.dp).clip(RoundedCornerShape(8.dp)).background(C.tecla)) {
+    Box(Modifier.size(42.dp, 44.dp).tocable("Deshacer") { e.deshacer() }, Alignment.Center) { Icono("M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3", if (e.hayDeshacer) C.claro else C.apagado, Modifier.size(21.dp)) }
+    Box(Modifier.size(42.dp, 44.dp).tocable("Rehacer") { e.rehacer() }, Alignment.Center) { Icono("M15 6l5 5-5 5M20 11H10a5 5 0 0 0 0 10h3", if (e.hayRehacer) C.claro else C.apagado, Modifier.size(21.dp)) }
+}
 
 @Composable
 private fun AvisoAsignar(e: Estudio) = Texto(e.esperando?.let { tr("Mueve el control para {0}", e.nombreDestino(it)) } ?: "Toca lo que quieres manejar", 17.sp, C.fucsia, FontWeight.SemiBold, Ancho.ANGOSTA)
@@ -312,12 +326,12 @@ private fun Onda(e: Estudio, p: Int, color: Color) = Column(horizontalAlignment 
 private fun Pulso(e: Estudio) = Placa(Tipo.PULSO.placa) {
     Encabezado(e)
     Row(Modifier.fillMaxWidth().height(152.dp), Arrangement.spacedBy(5.dp)) {
-        GOLPES.forEachIndexed { g, n ->
+        e.pista.golpes.forEachIndexed { g, n ->
             // Los que suenan con una grabación llevan el nombre encendido.
             val grabado = e.pista.grabaciones != null && e.muestras.todas.any { it.desde == g }
             Seccion(n, Modifier.weight(1f).fillMaxHeight(), if (grabado) C.claro else C.lila, { e.muestras.editar(true, g) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    for (f in 0..1) Row { for (c in 0..1) Perilla(e, e.p.sel, Tipo.PULSO.params[g * 4 + f * 2 + c], 40.dp, 43.dp, C.violeta, grupo = n) }
+                    for (f in 0..1) Row { for (c in 0..1) Perilla(e, e.p.sel, Tipo.PULSO.params[g * 4 + f * 2 + c], 40.dp, 43.dp, Tipo.PULSO.color, grupo = n) }
                 }
             }
         }
@@ -329,24 +343,24 @@ private fun Pulso(e: Estudio) = Placa(Tipo.PULSO.placa) {
 @Composable
 private fun Prisma(e: Estudio, tiempo: () -> Float) = Placa(Tipo.PRISMA.placa) {
     val a = Tipo.PRISMA.params; val i = e.p.sel
-    @Composable fun K(p: Int, ancho: androidx.compose.ui.unit.Dp = 58.dp) = Perilla(e, i, a[p], ancho = ancho, color = C.indigo)
+    @Composable fun K(p: Int, ancho: androidx.compose.ui.unit.Dp = 58.dp) = Perilla(e, i, a[p], ancho = ancho, color = Tipo.PRISMA.color)
     Encabezado(e)
     Row(Modifier.fillMaxWidth().height(152.dp), Arrangement.spacedBy(5.dp)) {
         Seccion("Osciladores", Modifier.width(126.dp).fillMaxHeight()) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Onda(e, Pr.ONDA1, C.indigo); Onda(e, Pr.ONDA2, C.fucsia) }
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Onda(e, Pr.ONDA1, Tipo.PRISMA.color); Onda(e, Pr.ONDA2, C.fucsia) }
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { K(Pr.DESAFINAR); K(Pr.MEZCLA) }
             }
         }
         Seccion("Filtro", Modifier.width(176.dp).fillMaxHeight()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Perilla(e, i, a[Pr.CORTE], 90.dp, 98.dp, C.indigo)
+                Perilla(e, i, a[Pr.CORTE], 90.dp, 98.dp, Tipo.PRISMA.color)
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { K(Pr.RESO, 68.dp); K(Pr.ENV, 68.dp) }
             }
         }
         Seccion("Forma", Modifier.width(192.dp).fillMaxHeight()) {
             Row {
-                for (k in listOf(Pr.ATAQUE, Pr.CAIDA, Pr.SOSTEN, Pr.SOLTAR)) Column(Modifier.width(46.dp), horizontalAlignment = Alignment.CenterHorizontally) { Deslizador(e, i, a[k], 104.dp, C.indigo); Texto(a[k].nombre, 12.sp, C.rotulo, ancho = Ancho.ANGOSTA) }
+                for (k in listOf(Pr.ATAQUE, Pr.CAIDA, Pr.SOSTEN, Pr.SOLTAR)) Column(Modifier.width(46.dp), horizontalAlignment = Alignment.CenterHorizontally) { Deslizador(e, i, a[k], 104.dp, Tipo.PRISMA.color); Texto(a[k].nombre, 12.sp, C.rotulo, ancho = Ancho.ANGOSTA) }
             }
         }
         Seccion("Vaivén", Modifier.width(62.dp).fillMaxHeight()) { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { K(Pr.RITMO); K(Pr.FONDO) } }
@@ -366,7 +380,7 @@ private fun Flecha(d: String, etiqueta: String, accion: () -> Unit) = Box(Modifi
 fun Casilla(t: String, elegida: Boolean, llena: Boolean, etiqueta: String, modifier: Modifier, color: Color = C.acida, accion: () -> Unit) =
     Column(modifier.clip(RoundedCornerShape(8.dp)).background(if (elegida) color else C.tecla).tocable(etiqueta, accion = accion), Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Texto(t, 17.sp, if (elegida) C.fondo else C.lila, FontWeight.SemiBold)
-        Box(Modifier.size(18.dp, 3.dp).background(if (llena) (if (elegida) C.fondo else color) else Color(0x1FFFFFFF), RoundedCornerShape(2.dp)))
+        Box(Modifier.size(18.dp, 3.dp).background(if (llena) (if (elegida) C.fondo else color) else T(0x1FFFFFFF), RoundedCornerShape(2.dp)))
     }
 
 @Composable
@@ -376,32 +390,50 @@ internal fun FilaPatrones(e: Estudio, modifier: Modifier) = Row(modifier, Arrang
     if (e.eligiendoPatron) for (b in 'A'..'H') Casilla("$b", b == banco, (1..8).any { q.lleno("$b$it") }, tr("Banco {0}", b), alto.weight(1f), color) { e.elegirPatron("$b${q.actual[1]}"); e.eligiendoPatron = false }
     else for (i in 1..8) Casilla("$i", "$banco$i" == q.actual, q.lleno("$banco$i"), tr("Patrón {0}", "$banco$i"), alto.weight(1f), color) { e.elegirPatron("$banco$i") }
     if (q.tipo != Tipo.PULSO) {
+        if (!q.esBateria) { val con = e.p.escala > 0
+            Column(alto.width(56.dp).clip(RoundedCornerShape(8.dp)).background(if (con) color else C.tecla).tocable(tr("Escala del teclado: {0}, cambiar", tr(e.nombreEscala.ifEmpty { "Todas las notas" }))) { e.cuadrito = Cuadrito.ESCALA }, Arrangement.Center, Alignment.CenterHorizontally) {
+                if (con) Texto(nombreNota(e.p.raiz + 60).dropLast(1), 16.sp, C.fondo, FontWeight.Bold)
+                Texto("Escala", if (con) 11.sp else 13.sp, if (con) C.fondo else C.claro, FontWeight.SemiBold)
+            }
+        }
         Boton("Oct−", alto.width(48.dp), etiqueta = "Bajar octava") { e.octava(-1) }
         Boton("Oct+", alto.width(48.dp), etiqueta = "Subir octava") { e.octava(1) }
     }
+    if (q.tipo == Tipo.PULSO) Boton("Estilos", alto.width(74.dp), tam = 14.sp, etiqueta = "Ritmos listos por estilo") { e.abrirEstilos() }
     Boton("Editar", alto.width(82.dp), true, C.acida, 15.sp) { e.editar(true) }
 }
 
 @Composable
-private fun Agregar(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920))) {
-    Cabecera(e, "Rack", "Tus máquinas", tr("Elegida: {0}. Van {1} de {2}", tr(e.pista.nombre), e.p.pistas.size, PISTAS)) {
+private fun Agregar(e: Estudio) = Placa(listOf(T(0xFF211C58), T(0xFF0B0920))) {
+    Cabecera(e, "Rack", "Tus máquinas", tr("Van {0} de {1}. Los cambios son para {2}", e.p.pistas.size, PISTAS, tr(e.pista.nombre)))
+    val foco = LocalFocusManager.current
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { e.cerrarNombre() } }
+    Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(6.dp)) {
         val m = Modifier.fillMaxHeight()
-        Boton("Subir", m.width(64.dp)) { e.moverPista(-1) }; Boton("Bajar", m.width(64.dp)) { e.moverPista(1) }; Boton("Quitar", m.width(68.dp)) { e.quitarPista() }
+        Row(m.weight(1f).clip(RoundedCornerShape(8.dp)).background(C.fondo).padding(horizontal = 12.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+            Icono("M4 20l4-1L19 8l-3-3L5 16z", e.pista.tipo.color, Modifier.size(18.dp))
+            // Los nombres de fábrica se muestran en el idioma de la app; al escribir, queda lo que se escribe.
+            BasicTextField(if (e.pista.nombre == e.pista.tipo.nombre) tr(e.pista.nombre) else e.pista.nombre, e::renombrar, Modifier.fillMaxWidth().escribe(e).onFocusChanged { if (!it.isFocused) e.cerrarNombre() }.semantics { contentDescription = tr("Nombre de la máquina") }, singleLine = true, textStyle = TextStyle(C.claro, 17.sp, FontWeight.SemiBold, fontFamily = LocalLetras.current.normal), cursorBrush = SolidColor(C.calipso),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions { foco.clearFocus() })
+        }
+        Boton("Reemplazar", m.width(88.dp), e.reemplazando, C.ambar) { foco.clearFocus(); e.reemplazando = !e.reemplazando }
+        Boton("Duplicar", m.width(76.dp), etiqueta = "Duplicar la máquina") { foco.clearFocus(); e.duplicarPista() }
+        Boton("Subir", m.width(58.dp)) { foco.clearFocus(); e.moverPista(-1) }; Boton("Bajar", m.width(58.dp)) { foco.clearFocus(); e.moverPista(1) }; Boton("Quitar", m.width(62.dp)) { foco.clearFocus(); e.quitarPista() }
     }
-    LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().weight(1f), rejilla(e, "rack"), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(e.p.pistas, key = { it.id }) { q ->
             val on = q.id == e.p.sel
-            Row(Modifier.height(44.dp).clip(RoundedCornerShape(10.dp)).background(Brush.horizontalGradient(q.tipo.placa)).then(if (on) Modifier.border(2.dp, C.calipso, RoundedCornerShape(10.dp)) else Modifier).tocable(tr("Elegir {0}", tr(q.nombre))) { e.elegirPista(q.id); e.vista = Vista.AGREGAR }.padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Row(Modifier.height(44.dp).clip(RoundedCornerShape(10.dp)).background(Brush.horizontalGradient(q.tipo.placa)).then(if (on) Modifier.border(2.dp, C.calipso, RoundedCornerShape(10.dp)) else Modifier).tocable(tr("Elegir {0}", tr(q.nombre))) { foco.clearFocus(); e.elegirPista(q.id); e.vista = Vista.AGREGAR }.padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Icono(q.tipo.dibujo, q.tipo.color, Modifier.size(20.dp), 2.4f); Texto(q.nombre, 16.sp, C.claro, FontWeight.SemiBold)
             }
         }
     }
-    Texto("Agregar otra", 15.sp, C.claro, FontWeight.Bold)
+    if (e.reemplazando) Texto(tr("Elige cuál va en el lugar de {0}. Quedan sus patrones, su canción y su mezcla", tr(e.pista.nombre)), 15.sp, C.ambar, FontWeight.Bold) else Texto("Agregar otra", 15.sp, C.claro, FontWeight.Bold)
     // En tres filas, para que se vean todas de una vez.
     Tipo.entries.chunked((Tipo.entries.size + 2) / 3).forEach { fila ->
         Row(Modifier.fillMaxWidth().height(50.dp), Arrangement.spacedBy(6.dp)) {
             fila.forEach { t ->
-                Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(11.dp)).background(Brush.linearGradient(t.placa)).tocable(tr("Agregar {0}", t.nombre)) { e.agregar(t) }.padding(horizontal = 12.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(11.dp)).background(Brush.linearGradient(t.placa)).tocable(tr(if (e.reemplazando) "Reemplazar por {0}" else "Agregar {0}", t.nombre)) { foco.clearFocus(); if (e.reemplazando) e.reemplazar(t) else e.agregar(t) }.padding(horizontal = 12.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
                     Icono(t.dibujo, t.color, Modifier.size(27.dp), 2f); Column { Texto(t.nombre, 17.sp, C.claro, FontWeight.Bold, Ancho.ANCHA); Texto(t.bajada, 13.sp, C.lila) }
                 }
             }
@@ -410,15 +442,15 @@ private fun Agregar(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B09
 }
 
 @Composable
-private fun MesaDeMezcla(e: Estudio) = Placa(listOf(Color(0xFF231E5C), Color(0xFF0B0920))) {
+private fun MesaDeMezcla(e: Estudio) = Placa(listOf(T(0xFF231E5C), T(0xFF0B0920))) {
     Cabecera(e, "Mezcla", "Un canal por máquina", "Toca un nombre para ir a esa máquina")
-    Row(Modifier.fillMaxWidth().weight(1f).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().weight(1f).horizontalScroll(fila(e, "mezcla")), Arrangement.spacedBy(6.dp)) {
         e.p.pistas.forEach { q ->
             val c = q.tipo.color; val n = q.nombre
             fun par(i: Int) = Mezcla.canal[i - CANAL]
-            Column(Modifier.width(180.dp).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(Color(0x6B040309)).padding(8.dp, 4.dp), Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.width(180.dp).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(T(0x6B040309)).padding(8.dp, 4.dp), Arrangement.spacedBy(2.dp)) {
                 Row(Modifier.fillMaxWidth().height(28.dp).tocable(tr("Ir a {0}", tr(n))) { e.elegirPista(q.id) }, verticalAlignment = Alignment.CenterVertically) { Texto(n, 16.sp, c, FontWeight.Bold, modifier = Modifier.weight(1f)); Box(Modifier.size(9.dp).background(c, RoundedCornerShape(5.dp))) }
-                listOf(listOf(Ca.AGUDOS, Ca.MEDIOS, Ca.GRAVES), listOf(Ca.ECO, Ca.ESPACIO, Ca.LADO)).forEach { f -> Row { f.forEach { Perilla(e, q.id, par(it), 42.dp, 54.dp, if (it == Ca.ECO) C.acida else if (it == Ca.ESPACIO) C.violeta else c, grupo = n) } } }
+                listOf(listOf(Ca.AGUDOS, Ca.MEDIOS, Ca.GRAVES), listOf(Ca.ECO, Ca.ESPACIO, Ca.LADO, Ca.ANCHO)).forEach { f -> Row { f.forEach { Perilla(e, q.id, par(it), if (f.size > 3) 37.dp else 42.dp, (164 / f.size).dp, if (it == Ca.ECO) C.acida else if (it == Ca.ESPACIO) C.violeta else c, grupo = n) } } }
                 Spacer(Modifier.weight(1f))
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                     Deslizador(e, q.id, par(Ca.VOLUMEN), 172.dp, c, 56.dp, grupo = n)
@@ -434,17 +466,26 @@ private fun MesaDeMezcla(e: Estudio) = Placa(listOf(Color(0xFF231E5C), Color(0xF
 }
 
 @Composable
-private fun Master(e: Estudio, tiempo: () -> Float) = Placa(listOf(Color(0xFF3B1C6B), Color(0xFF0E0A24))) {
+private fun Master(e: Estudio, tiempo: () -> Float) = Placa(listOf(T(0xFF3B1C6B), T(0xFF0E0A24))) {
     val m = Mezcla.master
-    Cabecera(e, "Máster", "Salida final", "Eco, espacio y volumen de todo")
+    Cabecera(e, "Máster", "Salida final", "Eco, espacio, ecualizador y limitador de todo")
     Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(6.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth().height(126.dp), Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().height(118.dp), Arrangement.spacedBy(6.dp)) {
                 Seccion("Eco", Modifier.weight(1f).fillMaxHeight()) { Row { for (i in 0..3) Perilla(e, MASTER, m[i], 60.dp, 78.dp, C.acida, grupo = "Eco") } }
                 Seccion("Espacio", Modifier.weight(1f).fillMaxHeight()) { Row { for (i in 4..7) Perilla(e, MASTER, m[i], 60.dp, 78.dp, C.violeta, grupo = "Espacio") } }
             }
+            // Siempre están en la salida, después de los dos efectos.
+            Row(Modifier.fillMaxWidth().height(118.dp), Arrangement.spacedBy(6.dp)) {
+                Seccion("Ecualizador", Modifier.weight(1f).fillMaxHeight()) { Row { for (i in Ma.GRAVES..Ma.AGUDOS) Perilla(e, MASTER, m[i], 60.dp, 78.dp, C.indigo, grupo = "Ecualizador") } }
+                Seccion("Limitador", Modifier.weight(1f).fillMaxHeight()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        for (i in Ma.FUERZA..Ma.SOLTAR) Perilla(e, MASTER, m[i], 60.dp, 78.dp, if (e.limitador) C.ambar else C.apagado, grupo = "Limitador")
+                        Boton(if (e.limitador) "Sí" else "No", Modifier.size(62.dp, 56.dp), e.limitador, C.ambar, 18.sp, etiqueta = if (e.limitador) "Apagar el limitador" else "Encender el limitador") { e.cambiarLimitador() }
+                    }
+                }
+            }
             Aurora(e, tiempo, Modifier.fillMaxWidth().weight(1f))
-            Texto("El eco sigue el tempo. Cada máquina decide en Mezcla cuánto manda a cada efecto.", 14.sp, C.lila)
         }
         Seccion("Volumen", Modifier.width(112.dp).fillMaxHeight()) { Row(Modifier.fillMaxHeight().padding(bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Deslizador(e, MASTER, m[Ma.VOLUMEN], 270.dp, C.calipso, 50.dp); Medidor(e, MASTER, C.calipso, Modifier.size(16.dp, 250.dp)) } }
     }
@@ -459,12 +500,12 @@ private fun Presets(e: Estudio) = Placa(e.pista.tipo.placa) {
         Titulo("Presets", tr("De {0}", e.pista.tipo.nombre), Modifier.width(124.dp))
         Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(C.fondo).padding(horizontal = 14.dp), Alignment.CenterStart) {
             if (nombre.isEmpty()) Texto("Nombre para guardar este sonido", 15.sp, C.apagado)
-            BasicTextField(nombre, { nombre = it.take(24) }, Modifier.fillMaxWidth().semantics { contentDescription = tr("Nombre del preset") }, singleLine = true, textStyle = TextStyle(C.claro, 17.sp, FontWeight.SemiBold, fontFamily = LocalLetras.current.normal), cursorBrush = SolidColor(C.calipso))
+            BasicTextField(nombre, { nombre = it.take(24) }, Modifier.fillMaxWidth().escribe(e).semantics { contentDescription = tr("Nombre del preset") }, singleLine = true, textStyle = TextStyle(C.claro, 17.sp, FontWeight.SemiBold, fontFamily = LocalLetras.current.normal), cursorBrush = SolidColor(C.calipso))
         }
         Boton("Guardar", Modifier.width(88.dp).fillMaxHeight(), true, C.acida, 15.sp) { foco.clearFocus(); e.guardarPreset(nombre) }
         Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { foco.clearFocus(); e.vista = Vista.MAQUINA }
     }
-    LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().weight(1f), rejilla(e, "presets ${e.pista.tipo}"), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         items(e.presets(e.pista.tipo), key = { it.nombre }) { p ->
             val on = p.nombre == actual; val propio = p in e.propios
             Row(Modifier.height(60.dp).clip(RoundedCornerShape(10.dp)).background(if (on) color else C.tecla).tocable(tr("Preset {0}", tr(p.nombre))) { e.cargar(p) }.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -482,16 +523,17 @@ private fun Presets(e: Estudio) = Placa(e.pista.tipo.placa) {
 }
 
 @Composable
-private fun Cuadro(titulo: String, modifier: Modifier, contenido: @Composable ColumnScope.() -> Unit) = Column(modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Color(0x73040309)).padding(14.dp, 10.dp), Arrangement.spacedBy(8.dp)) {
+internal fun Cuadro(titulo: String, modifier: Modifier, contenido: @Composable ColumnScope.() -> Unit) = Column(modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(T(0x73040309)).padding(14.dp, 10.dp), Arrangement.spacedBy(8.dp)) {
     Texto(titulo, 16.sp, C.claro, FontWeight.Bold); contenido()
 }
 
 @Composable
-private fun Controlador(e: Estudio) = Placa(listOf(Color(0xFF33206E), Color(0xFF100A2A))) {
+private fun Controlador(e: Estudio) = Placa(listOf(T(0xFF33206E), T(0xFF100A2A))) {
     Titulo("Controlador", "MIDI por USB", Modifier.fillMaxWidth())
     Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(10.dp)) {
         Cuadro("Conexión", Modifier.weight(1f)) {
             if (e.controladores.isEmpty()) Texto("Conecta tu controlador con un adaptador OTG. Aparecerá aquí solo.", 15.sp, C.lila, lineas = 4)
+            Texto("También sirve un teclado de PC: de la A a la Ñ van las teclas blancas, y W, E, T, Y, U, O y P son las negras. Con Z y X cambias de octava, los números dan la fuerza y Shift sostiene.", 14.sp, C.lila, lineas = 6)
             e.controladores.forEach { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(11.dp).background(C.acida, RoundedCornerShape(6.dp))); Spacer(Modifier.width(10.dp)); Texto(it, 17.sp, C.claro, FontWeight.SemiBold) } }
             Spacer(Modifier.weight(1f))
             e.ultimoControl?.let { (cc, v) -> Texto(tr("Último control: {0}, valor {1}", cc, (v * 127).roundToInt()), 14.sp, C.lila) }
@@ -499,7 +541,7 @@ private fun Controlador(e: Estudio) = Placa(listOf(Color(0xFF33206E), Color(0xFF
             Texto(if (e.teclas.isEmpty()) "Toca una tecla para probar" else tr("Suena {0}", e.teclas.sorted().joinToString(", ") { nombreNota(it) }), 16.sp, if (e.teclas.isEmpty()) C.lila else C.calipso, FontWeight.SemiBold)
         }
         Cuadro("Perillas asignadas", Modifier.weight(1.2f)) {
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(fila(e, "controles")), Arrangement.spacedBy(5.dp)) {
                 if (e.controles.isEmpty()) Texto("Puedes manejar cualquier perilla o deslizador, también los de Mezcla y Máster, con los de tu controlador.", 15.sp, C.lila, lineas = 4)
                 e.controles.toList().sortedBy { it.first }.forEach { (cc, d) ->
                     val n = e.nombreDestino(d)
@@ -509,13 +551,18 @@ private fun Controlador(e: Estudio) = Placa(listOf(Color(0xFF33206E), Color(0xFF
                     }
                 }
             }
+            // Los botones de transporte: se toca uno y después el del controlador.
+            Texto(e.esperando?.takeIf { it / PARAMS == TRANSPORTE }?.let { tr("Aprieta en tu controlador el botón para {0}", e.nombreDestino(it)) } ?: "Botones de tu controlador", 14.sp, if (e.esperando == null) C.lila else C.fucsia, FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(6.dp)) {
+                Estudio.BOTONES.forEachIndexed { k, n -> val d = TRANSPORTE * PARAMS + k; Boton(n, Modifier.weight(1f).fillMaxHeight(), e.esperando == d || d in e.controles.values, if (e.esperando == d) C.rojo else C.calipso, 14.sp, etiqueta = tr("Asignar un botón a {0}", tr(n))) { e.esperar(TRANSPORTE, k) } }
+            }
             Boton("Asignar una perilla", Modifier.fillMaxWidth().height(50.dp), true, C.fucsia, 15.sp) { e.modoAsignar() }
         }
     }
 }
 
 @Composable
-private fun Segmentos(op: List<String>, elegido: Int, modifier: Modifier = Modifier, alElegir: (Int) -> Unit) = Row(modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(9.dp))) {
+internal fun Segmentos(op: List<String>, elegido: Int, modifier: Modifier = Modifier, alElegir: (Int) -> Unit) = Row(modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(9.dp))) {
     op.forEachIndexed { i, t -> Boton(t, Modifier.weight(1f).fillMaxHeight(), i == elegido, forma = RoundedCornerShape(0.dp)) { alElegir(i) } }
 }
 
@@ -526,16 +573,16 @@ private fun Accion(t: String, d: String, modifier: Modifier, encendida: Boolean 
 }
 
 @Composable
-private fun Menu(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920))) {
+private fun Menu(e: Estudio) = Placa(listOf(T(0xFF211C58), T(0xFF0B0920))) {
     val foco = LocalFocusManager.current
     Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
         Logo(Modifier.size(34.dp))
         Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(C.fondo).padding(horizontal = 14.dp), Alignment.CenterStart) {
             if (e.p.nombre.isEmpty()) Texto("Nombre del proyecto", 16.sp, C.apagado)
-            BasicTextField(e.p.nombre, e::nombrar, Modifier.fillMaxWidth().semantics { contentDescription = tr("Nombre del proyecto") }, singleLine = true, textStyle = TextStyle(C.claro, 18.sp, FontWeight.SemiBold, fontFamily = LocalLetras.current.normal), cursorBrush = SolidColor(C.calipso))
+            BasicTextField(e.p.nombre, e::nombrar, Modifier.fillMaxWidth().escribe(e).semantics { contentDescription = tr("Nombre del proyecto") }, singleLine = true, textStyle = TextStyle(C.claro, 18.sp, FontWeight.SemiBold, fontFamily = LocalLetras.current.normal), cursorBrush = SolidColor(C.calipso))
         }
         Deshacer(e)
-        Boton("Cerrar", Modifier.width(84.dp).fillMaxHeight(), true, C.acida, 15.sp) { foco.clearFocus(); e.vista = Vista.MAQUINA }
+        Boton("Cerrar", Modifier.width(84.dp).fillMaxHeight(), true, C.acida, 15.sp) { foco.clearFocus(); e.cerrarMenu() }
     }
     Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1.08f).fillMaxHeight(), Arrangement.spacedBy(6.dp)) {
@@ -545,6 +592,7 @@ private fun Menu(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920)
             Accion("Guardar", "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6", f) { foco.clearFocus(); e.guardarCancion() }
             Accion("Proyecto nuevo", "M12 5v14M5 12h14", f) { foco.clearFocus(); e.nuevo() }
             Accion("Exportar o compartir", "M12 15V3M7 8l5-5 5 5M4 14v6h16v-6", f) { foco.clearFocus(); e.vista = Vista.EXPORTAR }
+            Accion("Skins", "M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.500-2-1-2 0-3.500 2-3.500H18a3 3 0 0 0 3-3C21 7 17 3 12 3zM8 10.500v.1M12 7.500v.1M16 10.500v.1", f, e.skins.editando, C.fucsia) { foco.clearFocus(); e.vista = Vista.SKINS }
             val n = e.nueva
             Accion(if (n != null) tr("Actualizar a {0}", n.version) else "Buscar actualización", "M20 6v5h-5M4 18v-5h5M5.500 9a7 7 0 0 1 12-2.500L20 11M4 13l2.500 4.500a7 7 0 0 0 12-2.500", f, n != null, C.ambar) { foco.clearFocus(); e.vista = Vista.ACTUALIZAR; if (n == null) e.buscarVersion() }
         }
@@ -572,7 +620,7 @@ private fun Menu(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920)
 }
 
 @Composable
-private fun Actualizar(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920))) {
+private fun Actualizar(e: Estudio) = Placa(listOf(T(0xFF211C58), T(0xFF0B0920))) {
     val n = e.nueva; val v = e.descarga
     Cabecera(e, "Actualizar", tr("Versión {0}", e.version), when (e.consulta) {
         Estudio.Consulta.NINGUNA -> ""
@@ -612,19 +660,22 @@ private fun Actualizar(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0
 }
 
 @Composable
-private fun Exportar(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920))) {
+private fun Exportar(e: Estudio) = Placa(listOf(T(0xFF211C58), T(0xFF0B0920))) {
     Cabecera(e, "Exportar", "Guardar y compartir", e.p.nombre.ifEmpty { "Sin nombre" }) { Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { e.vista = Vista.MENU } }
     Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(8.dp)) {
-        val f = listOf(Triple("WAV", "Audio para escuchar en cualquier parte", "M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"), Triple("MIDI", "Las notas, para otros programas", "M3 5h18v14H3zM8 5v8M12 5v8M16 5v8"), Triple("Proyecto", "Todo, para seguir en otro AuroraLab", "M3 6h6l2 3h10v10H3z"))
-        f.forEachIndexed { i, (n, d, ico) ->
-            val on = e.formato == i
-            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(if (on) C.activo else Color(0x73040309)).then(if (on) Modifier.border(2.dp, C.calipso, RoundedCornerShape(14.dp)) else Modifier).tocable(n) { e.formato = i }.padding(18.dp), Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                Icono(ico, if (on) C.calipso else C.lila, Modifier.size(46.dp), 1.8f); Texto(n, 22.sp, C.claro, FontWeight.Bold, Ancho.ANCHA); Texto(d, 15.sp, C.lila, alinear = TextAlign.Center, lineas = 2)
+        val f = listOf(Triple("WAV", "Audio sin pérdida, para seguir trabajándolo", "M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"), Triple("OGG", "Audio liviano, para enviar y escuchar", "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0"), Triple("MIDI", "Las notas, para otros programas", "M3 5h18v14H3zM8 5v8M12 5v8M16 5v8"), Triple("Proyecto", "Todo, para seguir en otro AuroraLab", "M3 6h6l2 3h10v10H3z"))
+        f.forEachIndexed { k, (n, d, ico) ->
+            val i = listOf(0, 3, 1, 2)[k]; val on = e.formato == i
+            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(if (on) C.activo else T(0x73040309)).then(if (on) Modifier.border(2.dp, C.calipso, RoundedCornerShape(14.dp)) else Modifier).tocable(n) { e.formato = i }.padding(14.dp), Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                Icono(ico, if (on) C.calipso else C.lila, Modifier.size(46.dp), 1.8f); Texto(n, 22.sp, C.claro, FontWeight.Bold, Ancho.ANCHA); Texto(d, 15.sp, C.lila, alinear = TextAlign.Center, lineas = 3)
             }
         }
     }
-    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (e.formato == 0) Segmentos(listOf("Canción", "Zona repetida", "Patrón"), e.queExportar) { e.queExportar = it }
+    Row(Modifier.fillMaxWidth().height(48.dp), Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (e.formato == 0 || e.formato == 3) {
+            Segmentos(listOf("Canción", "Zona repetida", "Patrón"), e.queExportar, Modifier.weight(1.3f)) { e.queExportar = it }
+            Segmentos(listOf("Todo junto", "Por máquina"), if (e.porMaquina) 1 else 0, Modifier.weight(1f)) { e.porMaquina = it == 1 }
+        }
         else if (e.formato == 1) Segmentos(listOf("Canción", "Patrón"), if (e.queExportar == 2) 1 else 0) { e.queExportar = it * 2 }
         else Texto("Incluye máquinas, patrones, canción y mezcla.", 15.sp, C.lila)
     }
@@ -637,10 +688,10 @@ private fun Exportar(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0
 @Composable
 private fun Velo(e: Estudio) = Placa(Tipo.VELO.placa) {
     val a = Tipo.VELO.params; val i = e.p.sel
-    @Composable fun K(p: Int) = Perilla(e, i, a[p], color = C.fucsia)
+    @Composable fun K(p: Int) = Perilla(e, i, a[p], color = Tipo.VELO.color)
     Encabezado(e)
     Row(Modifier.fillMaxWidth().height(152.dp), Arrangement.spacedBy(6.dp)) {
-        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp)).background(Color(0x6B040309)).padding(8.dp, 5.dp, 8.dp, 8.dp), Arrangement.spacedBy(4.dp)) { Texto("Armónicos", 12.sp, C.lila, FontWeight.SemiBold); Barras(e, 16, Modifier.fillMaxWidth().weight(1f)) }
+        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp)).background(T(0x6B040309)).padding(8.dp, 5.dp, 8.dp, 8.dp), Arrangement.spacedBy(4.dp)) { Texto("Armónicos", 12.sp, C.lila, FontWeight.SemiBold); Barras(e, 16, Modifier.fillMaxWidth().weight(1f)) }
         Seccion("Movimiento", Modifier.width(128.dp).fillMaxHeight()) { Row { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { K(Ve.ATAQUE); K(Ve.SOLTAR) }; Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { K(Ve.VAIVEN); K(Ve.ANCHURA) } } }
         Seccion("Color", Modifier.width(66.dp).fillMaxHeight()) { Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { K(Ve.BRILLO); K(Ve.AIRE) } }
         Seccion("Salida", Modifier.width(66.dp).fillMaxHeight()) { Perilla(e, i, a[Ve.VOLUMEN], 54.dp, 62.dp, C.calipso) }
@@ -651,28 +702,27 @@ private fun Velo(e: Estudio) = Placa(Tipo.VELO.placa) {
 
 @Composable
 private fun Efectos(e: Estudio) {
-    var eligiendo by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    Placa(listOf(Color(0xFF17445E), Color(0xFF0A1424))) {
-        val x = eligiendo
-        Cabecera(e, "Efectos", "Dos por máquina", if (x == null) "Toca la luz para apagar o encender" else tr("Elige un efecto para {0}", if (x.first == MASTER) tr("Máster") else tr(e.p.pistas.find { it.id == x.first }?.nombre ?: ""))) { if (x != null) Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { eligiendo = null } }
+    Placa(listOf(T(0xFF17445E), T(0xFF0A1424))) {
+        val x = e.eligiendoEfecto?.takeIf { (t, _) -> t == MASTER || e.p.pistas.any { it.id == t } }
+        Cabecera(e, "Efectos", "Dos por máquina", if (x == null) "Toca la luz para apagar o encender" else tr("Elige un efecto para {0}", if (x.first == MASTER) tr("Máster") else tr(e.p.pistas.find { it.id == x.first }?.nombre ?: ""))) { if (x != null) Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { e.eligiendoEfecto = null } }
         if (x != null) {
-            LazyVerticalGrid(GridCells.Fixed(5), Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyVerticalGrid(GridCells.Fixed(5), Modifier.fillMaxWidth().weight(1f), rejilla(e, "elegir efecto"), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(EFECTOS.size + 1) { k ->
                     val f = EFECTOS.getOrNull(k); val on = e.efecto(x.first, x.second) == (if (f == null) 0 else k + 1)
-                    Column(Modifier.height(108.dp).clip(RoundedCornerShape(12.dp)).background(if (on) C.activo else Color(0x73040309)).tocable(f?.nombre ?: "Ninguno") { e.ponerEfecto(x.first, x.second, if (f == null) 0 else k + 1); eligiendo = null }.padding(8.dp), Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                    Column(Modifier.height(108.dp).clip(RoundedCornerShape(12.dp)).background(if (on) C.activo else T(0x73040309)).tocable(f?.nombre ?: "Ninguno") { e.ponerEfecto(x.first, x.second, if (f == null) 0 else k + 1); e.eligiendoEfecto = null }.padding(8.dp), Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                         Icono(f?.dibujo ?: "M6 6l12 12M18 6L6 18", if (f == null) C.lila else C.calipso, Modifier.size(28.dp), 2f); Texto(f?.nombre ?: "Ninguno", 15.sp, C.claro, FontWeight.Bold); Texto(f?.bajada ?: "Dejar el espacio libre", 12.sp, C.lila, alinear = TextAlign.Center, lineas = 2)
                     }
                 }
             }
-        } else Row(Modifier.fillMaxWidth().weight(1f).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+        } else Row(Modifier.fillMaxWidth().weight(1f).horizontalScroll(fila(e, "efectos")), Arrangement.spacedBy(6.dp)) {
             (e.p.pistas.map { it.id } + MASTER).forEach { t ->
                 val q = e.p.pistas.find { it.id == t }; val color = q?.tipo?.color ?: C.calipso; val nombre = q?.nombre ?: "Máster"
                 Column(Modifier.width(222.dp).fillMaxHeight(), Arrangement.spacedBy(6.dp)) {
                     for (k in 0..1) {
                         val f = EFECTOS.getOrNull(e.efecto(t, k) - 1); val on = f != null && e.encendido(t, k); val pares = if (t == MASTER) Mezcla.master else Mezcla.canal; val base = if (t == MASTER) Ma.EFECTO else Ca.EFECTO - CANAL
-                        Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0x6B040309)).padding(8.dp, 3.dp, 8.dp, 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Row(Modifier.fillMaxWidth().height(34.dp).tocable(if (f == null) tr("Agregar efecto a {0}", tr(nombre)) else tr("{0} de {1}, encender o apagar", tr(f.nombre), tr(nombre))) { if (f == null) eligiendo = t to k else e.encenderEfecto(t, k) }, verticalAlignment = Alignment.CenterVertically) { Texto(nombre, 14.sp, C.claro, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Box(Modifier.size(12.dp).background(if (on) color else C.activo, RoundedCornerShape(6.dp))) }
-                            Boton(f?.nombre ?: "Agregar", Modifier.fillMaxWidth().height(42.dp), on, color, 15.sp, etiqueta = tr("Elegir efecto para {0}", tr(nombre))) { eligiendo = t to k }
+                        Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp)).background(T(0x6B040309)).padding(8.dp, 3.dp, 8.dp, 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(Modifier.fillMaxWidth().height(34.dp).tocable(if (f == null) tr("Agregar efecto a {0}", tr(nombre)) else tr("{0} de {1}, encender o apagar", tr(f.nombre), tr(nombre))) { if (f == null) e.eligiendoEfecto = t to k else e.encenderEfecto(t, k) }, verticalAlignment = Alignment.CenterVertically) { Texto(nombre, 14.sp, C.claro, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Box(Modifier.size(12.dp).background(if (on) color else C.activo, RoundedCornerShape(6.dp))) }
+                            Boton(f?.nombre ?: "Agregar", Modifier.fillMaxWidth().height(42.dp), on, color, 15.sp, etiqueta = tr("Elegir efecto para {0}", tr(nombre))) { e.eligiendoEfecto = t to k }
                             if (f != null) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { f.perillas.forEachIndexed { j, x -> Perilla(e, t, pares[base + k * POR_EFECTO + 1 + j], 46.dp, 51.dp, if (on) color else C.apagado, x.nombre, nombre) } }
                         }
                     }
@@ -682,11 +732,74 @@ private fun Efectos(e: Estudio) {
     }
 }
 
+/** Arriba, para que el teclado del teléfono no lo tape. */
 @Composable
-private fun Abrir(e: Estudio) = Placa(listOf(Color(0xFF211C58), Color(0xFF0B0920))) {
+private fun CambiarNombre(e: Estudio) {
+    val q = e.pista; val foco = remember { FocusRequester() }
+    var t by remember { mutableStateOf(tr(q.nombre).let { TextFieldValue(it, TextRange(0, it.length)) }) }
+    LaunchedEffect(Unit) { foco.requestFocus() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { e.cerrarNombre() } }
+    Row(Modifier.padding(top = 14.dp).width(560.dp).height(76.dp).shadow(16.dp, RoundedCornerShape(18.dp)).background(C.riel, RoundedCornerShape(18.dp)).border(1.dp, q.tipo.color, RoundedCornerShape(18.dp)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }.padding(14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(C.fondo).padding(horizontal = 14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Icono(q.tipo.dibujo, q.tipo.color, Modifier.size(22.dp), 2.4f)
+            BasicTextField(t, { t = it; e.renombrar(it.text) }, Modifier.fillMaxWidth().focusRequester(foco).escribe(e).semantics { contentDescription = tr("Nombre de la máquina") }, singleLine = true, textStyle = TextStyle(C.claro, 20.sp, FontWeight.SemiBold, fontFamily = LocalLetras.current.normal), cursorBrush = SolidColor(C.calipso),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions { e.cuadrito = null })
+        }
+        Boton("Listo", Modifier.width(92.dp).fillMaxHeight(), true, C.acida, 15.sp) { e.cuadrito = null }
+    }
+}
+
+@Composable
+private fun Estilos(e: Estudio) = Column(Modifier.width(760.dp).shadow(16.dp, RoundedCornerShape(18.dp)).background(C.riel, RoundedCornerShape(18.dp)).border(1.dp, C.activo, RoundedCornerShape(18.dp)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }.padding(16.dp), Arrangement.spacedBy(9.dp)) {
+    val s = Estilo.lista.getOrNull(e.estilo); val color = Tipo.PULSO.color
+    Row(Modifier.fillMaxWidth().height(42.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Texto("Estilos", 20.sp, C.claro, FontWeight.Bold, Ancho.ANCHA)
+        Box(Modifier.weight(1f).padding(start = 6.dp)) {
+            Texto(if (s == null) tr("Toca uno para oírlo en el patrón {0}", e.pista.actual) else tr("Suena en el patrón {0}, en lugar de lo que había", e.pista.actual), 13.sp, C.lila)
+        }
+        Boton("Cancelar", Modifier.width(96.dp).fillMaxHeight(), tam = 15.sp, etiqueta = "Dejar el patrón como estaba") { e.cerrarEstilos(false) }
+        Boton("Listo", Modifier.width(92.dp).fillMaxHeight(), true, C.acida, 15.sp) { e.cerrarEstilos(true) }
+    }
+    Estilo.lista.chunked(6).forEachIndexed { f, fila -> Row(Modifier.fillMaxWidth().height(52.dp), Arrangement.spacedBy(6.dp)) { fila.forEachIndexed { c, x ->
+        val i = f * 6 + c; val on = i == e.estilo
+        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(if (on) color else C.tecla).tocable(tr("Oír {0}", tr(x.nombre))) { e.ponerEstilo(i) }, Arrangement.Center, Alignment.CenterHorizontally) {
+            Texto(x.nombre, 15.sp, if (on) C.fondo else C.claro, FontWeight.Bold); Texto("${x.tempo} BPM" + if (x.pulsos != 4) " · ${x.pulsos}/4" else "", 11.sp, if (on) C.fondo else C.lila)
+        }
+    } } }
+    Row(Modifier.fillMaxWidth().height(46.dp), Arrangement.spacedBy(8.dp)) {
+        Segmentos(Estilo.PARTES, e.parteDeEstilo, Modifier.weight(1.5f)) { e.ponerEstilo(parte = it) }
+        Boton("Poner las tres", Modifier.weight(.8f).fillMaxHeight(), tam = 14.sp, tenue = s == null, etiqueta = "Base aquí, y variación y remate en los patrones vacíos que siguen") { e.ponerLasTres() }
+    }
+    Row(Modifier.fillMaxWidth().height(42.dp), Arrangement.spacedBy(8.dp)) {
+        Boton("Con su batería", Modifier.weight(1f).fillMaxHeight(), e.conBateria, C.calipso, 14.sp) { e.ponerEstilo(bateria = !e.conBateria) }
+        Boton(if (s != null && s.pulsos != e.p.pulsos || s?.pulsos == 3) "Con su tempo y compás" else "Con su tempo", Modifier.weight(1f).fillMaxHeight(), e.conTempo, C.calipso, 14.sp, etiqueta = "Cambiar el tempo de la canción al del estilo") { e.ponerEstilo(tempo = !e.conTempo) }
+    }
+}
+
+/** Se abren sobre lo que haya, y se cierran al tocar afuera. */
+@Composable
+private fun Cuadritos(e: Estudio, cual: Cuadrito) = Box(Modifier.fillMaxSize().background(T(0x99040309)).tocable("Cerrar") { if (cual == Cuadrito.ESTILOS) e.cerrarEstilos(true) else e.cuadrito = null }, if (cual == Cuadrito.NOMBRE) Alignment.TopCenter else Alignment.Center) {
+    if (cual == Cuadrito.NOMBRE) CambiarNombre(e) else if (cual == Cuadrito.ESTILOS) Estilos(e) else Column(Modifier.width(640.dp).shadow(16.dp, RoundedCornerShape(18.dp)).background(C.riel, RoundedCornerShape(18.dp)).border(1.dp, C.activo, RoundedCornerShape(18.dp)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }.padding(18.dp), Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().height(42.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Texto(if (cual == Cuadrito.COMPAS) "Compás de la canción" else "Escala del teclado", 20.sp, C.claro, FontWeight.Bold, Ancho.ANCHA, modifier = Modifier.weight(1f))
+            Boton("Listo", Modifier.width(92.dp).fillMaxHeight(), true, C.acida, 15.sp) { e.cuadrito = null }
+        }
+        if (cual == Cuadrito.COMPAS) {
+            Row(Modifier.fillMaxWidth().height(74.dp), Arrangement.spacedBy(8.dp)) { for (n in 3..7) Boton("$n/4", Modifier.weight(1f).fillMaxHeight(), n == e.p.pulsos, C.calipso, 26.sp, etiqueta = tr("Compás de {0}", "$n/4")) { e.ponerPulsos(n) } }
+            Texto("Vale para toda la canción: los patrones, la línea de tiempo y el metrónomo. Las notas que queden fuera de un patrón se guardan, y vuelven con un compás más largo.", 15.sp, C.lila, lineas = 3)
+        } else {
+            Row(Modifier.fillMaxWidth().height(46.dp), Arrangement.spacedBy(5.dp)) { for (i in 0..11) { val n = nombreNota(60 + i).dropLast(1); Boton(n, Modifier.weight(1f).fillMaxHeight(), i == e.p.raiz && e.p.escala > 0, e.pista.tipo.color, 15.sp, tenue = esNegra(i), etiqueta = tr("Escala desde {0}", n)) { e.ponerEscala(i, e.p.escala.coerceAtLeast(1)) } } }
+            Escalas.lista.indices.chunked(4).forEach { f -> Row(Modifier.fillMaxWidth().height(40.dp), Arrangement.spacedBy(6.dp)) { f.forEach { i -> Boton(Escalas.lista[i].nombre, Modifier.weight(1f).fillMaxHeight(), i == e.p.escala, e.pista.tipo.color, 14.sp) { e.ponerEscala(e.p.raiz, i) } }; repeat(4 - f.size) { Spacer(Modifier.weight(1f)) } } }
+            Texto("El teclado, tu controlador y el teclado de PC tocan solo esas notas. Las baterías no cambian.", 14.sp, C.lila, lineas = 2)
+        }
+    }
+}
+
+@Composable
+private fun Abrir(e: Estudio) = Placa(listOf(T(0xFF211C58), T(0xFF0B0920))) {
     Cabecera(e, "Abrir", "Tus canciones", if (e.canciones.isEmpty()) "Aún no guardas canciones" else tr("Guardadas: {0}", e.canciones.size)) { Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { e.vista = Vista.MENU } }
     if (e.canciones.isEmpty()) Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) { Texto("Guarda tu proyecto desde el menú y aparecerá aquí.", 17.sp, C.lila) }
-    else LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+    else LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxWidth().weight(1f), rejilla(e, "canciones"), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         items(e.canciones, key = { it }) { n ->
             Row(Modifier.height(60.dp).clip(RoundedCornerShape(10.dp)).background(C.tecla).tocable(tr("Abrir {0}", n)) { e.abrirCancion(n) }.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Texto(n, 17.sp, C.claro, FontWeight.SemiBold, modifier = Modifier.weight(1f))

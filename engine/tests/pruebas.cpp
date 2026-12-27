@@ -627,15 +627,123 @@ static void trama() {
     // Una sola voz: liga, y al soltar vuelve a la nota que sigue apretada.
     { Motor m; m.ponerTipo(0, Tipo::Trama); Montaje q; pon(q, 0, Modulo::Oscilador); une(q, 0, 3, kLugares, 0); m.ponerMontaje(0, q); m.ponerParam(0, int(Trama::Voces), 1); const auto suena = [&](int n) { sacar(m, 48000, .05); const auto x = sacar(m, 48000, .3); return std::fabs(desviacion(x, 48000, 440 * std::pow(2, (n - 69) / 12.0), 0, 14000)) < 3; };
       m.notaOn(0, 60, .8f); EXIGIR(suena(60), "una voz"); m.notaOn(0, 67, .8f); EXIGIR(suena(67), "liga"); m.notaOff(0, 67); EXIGIR(suena(60), "vuelve"); m.notaOff(0, 60); sacar(m, 48000, 14); EXIGIR(pico(sacar(m, 48000, .1)) < 1e-4f, "se calla"); }
+    // El arpegio toca el acorde de a una nota, en orden y a tempo, y se calla al soltar.
+    { const auto arma = [&](Motor& m, float orden, float octavas, float largo) { m.ponerTipo(0, Tipo::Trama); m.ponerTempo(120); Montaje q; pon(q, 0, Modulo::Oscilador); pon(q, 5, Modulo::Arpegio); une(q, 0, 3, kLugares, 0); m.ponerMontaje(0, q); m.ponerParam(0, int(Trama::Soltar), 0); const float v[] = {.1f, orden, octavas, largo, 0, 1}; for (int k = 0; k < 6; ++k) perilla(m, 5, k, v[k]); sacar(m, 48000, .1); };
+      const auto cual = [&](const std::vector<float>& x, size_t a) { double mejor = 0; int nota = -1; for (int n = 48; n < 90; ++n) { const double y = energia(x, 48000, 440 * std::pow(2, (n - 69) / 12.0), a, 3600); if (y > mejor) { mejor = y; nota = n; } } return nota; };
+      const std::vector<std::vector<int>> espera = {{60, 64, 67, 72, 76, 79, 60, 64}, {79, 76, 72, 67, 64, 60, 79, 76}, {60, 64, 67, 72, 76, 79, 76, 72}};
+      for (size_t o = 0; o < 3; ++o) { Motor m; arma(m, float(o) / 5.f, 1 / 3.f, .7f); for (int n : {67, 60, 64}) m.notaOn(0, n, .9f); const auto x = sacar(m, 48000, 1.1); for (size_t k = 0; k < 8; ++k) { const int n = cual(x, size_t((double(k) * .125 + .004) * 48000)); EXIGIR(n == espera[o][k], "arpegio %zu, paso %zu: %d en vez de %d", o, k, n, espera[o][k]); }
+        for (int n : {67, 60, 64}) m.notaOff(0, n); sacar(m, 48000, .5); EXIGIR(pico(sacar(m, 48000, .3)) < 1e-3f, "el arpegio %zu sigue al soltar", o); }
+      { Motor m; arma(m, .8f, 0, .7f); for (int n : {67, 60, 64}) m.notaOn(0, n, .9f); const auto x = sacar(m, 48000, .5); const int ve[] = {67, 60, 64}; for (size_t k = 0; k < 3; ++k) EXIGIR(cual(x, size_t((double(k) * .125 + .004) * 48000)) == ve[k], "como se toca, paso %zu", k); }
+      // Dentro de un patrón cae justo en la rejilla, aunque la nota empiece entre dos pasos.
+      { Motor m; arma(m, 0, 0, .5f); Patron p; p.compases = 1; for (int n : {60, 64, 67}) p.notas.push_back({0, 15.9f, n, .9f}); m.ponerPatron(0, p); m.tocar(); const auto x = sacar(m, 48000, 4); for (size_t k = 0; k < 32; ++k) { const int n = cual(x, size_t((double(k) * .125 + .004) * 48000)), v[] = {60, 64, 67}; EXIGIR(n == v[(k % 16) % 3], "patrón, paso %zu: %d", k, n); } m.detener(); sacar(m, 48000, .5); EXIGIR(pico(sacar(m, 48000, .3)) < 1e-3f, "el arpegio sigue al detener"); }
+      // Quitarlo con las teclas apretadas no deja notas pegadas.
+      { Motor m; arma(m, 0, 0, 1); for (int n : {60, 64}) m.notaOn(0, n, .9f); sacar(m, 48000, .3); Montaje q; pon(q, 0, Modulo::Oscilador); une(q, 0, 3, kLugares, 0); m.ponerMontaje(0, q); sacar(m, 48000, .5); EXIGIR(pico(sacar(m, 48000, .2)) < 1e-3f, "quedó pegada"); m.notaOff(0, 60); m.notaOff(0, 64); m.notaOn(0, 72, .9f); EXIGIR(pico(sacar(m, 48000, .2)) > .05f, "vuelve a tocar normal"); } }
     // Lo que gasta un montaje completo con todas las voces.
     { Motor m; m.ponerTipo(0, Tipo::Trama); Montaje q; const Modulo t[] = {Modulo::Oscilador, Modulo::Oscilador, Modulo::Enjambre, Modulo::Mezcla, Modulo::Escalera, Modulo::Filtro, Modulo::Pliegue, Modulo::Eco, Modulo::Envolvente, Modulo::Envolvente, Modulo::Vaiven, Modulo::Nivel}; for (int i = 0; i < 12; ++i) pon(q, i, t[i]);
       une(q, 10, 0, 0, 1); une(q, 0, 0, 3, 0); une(q, 1, 1, 3, 1); une(q, 2, 0, 3, 2); une(q, 3, 0, 4, 0); une(q, 8, 0, 4, 1); une(q, 4, 0, 5, 0); une(q, 10, 0, 5, 1); une(q, 5, 0, 6, 0); une(q, 6, 0, 11, 0); une(q, 9, 0, 11, 2); une(q, 11, 0, 7, 0); une(q, 7, 0, kLugares, 0); m.ponerMontaje(0, q); for (int n : {48, 52, 55, 59, 62, 65}) m.notaOn(0, n, .8f);
       const auto t0 = std::chrono::steady_clock::now(); sacar(m, 48000, 5); std::printf("  doce módulos y seis voces: %.1f %% de un núcleo\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() * 20); }
 }
 
+static void compases() {
+    std::puts("compases");
+    const double fs = 48000; const float bpm = 120; const double paso = 15.0 / 120 * fs;
+    for (int c : {12, 16, 20, 28}) {
+        Motor m; m.prepararSalida(fs); limpio(m, 1); m.ponerTempo(bpm); m.ponerCompas(c);
+        Patron p; p.pasos = c; p.notas = {{0, 0.5f, 60, 0.8f}, {float(c - 1), 4, 60, 0.8f}, {float(c), 1, 60, 1}}; m.ponerPatron(0, p); m.tocar();
+        auto x = sacar(m, fs, paso * c * 3.4 / fs);
+        std::vector<double> ini; size_t callado = 100000;
+        for (size_t i = 0; i < x.size(); ++i) { if (std::fabs(x[i]) > 0.004f) { if (callado > 600) ini.push_back(double(i) / paso); callado = 0; } else ++callado; }
+        // La primera, y después una por vuelta: la última del patrón queda pegada a la que sigue.
+        EXIGIR(ini.size() == 4, "%d pasos: %zu comienzos", c, ini.size());
+        for (size_t k = 1; k < ini.size(); ++k) EXIGIR(std::fabs(ini[k] - (double(k) * c - 1)) < .1, "%d pasos: vuelta %zu en %f", c, k, ini[k]);
+        // El metrónomo marca más agudo el comienzo de cada compás.
+        Motor q; q.prepararSalida(fs); q.ponerTempo(bpm); q.ponerCompas(c); q.ponerMetronomo(true, 1); q.tocar();
+        auto y = sacar(q, fs, paso * c * 2 / fs);
+        for (int k = 0; k < c * 2 / 4; ++k) { const size_t a = size_t(k * 4 * paso) + 20; const bool uno = k * 4 % c == 0; EXIGIR((energia(y, fs, 1900, a, 900) > energia(y, fs, 1300, a, 900)) == uno, "%d pasos, pulso %d", c, k); }
+    }
+}
+
+static void salidaFinal() {
+    std::puts("salida final");
+    const double fs = 48000;
+    auto tono = [&](double hz, int par, float v, float centro = 0.5f) {
+        Motor m; m.prepararSalida(fs); limpio(m, 1); m.ponerParam(0, int(Acida::Volumen), .3f);
+        if (par) m.ponerParam(kMaster, par, v);
+        m.ponerParam(kMaster, int(Master::EqFrecuencia), centro);
+        const int n = int(std::lround(69 + 12 * std::log2(hz / 440))); m.notaOn(0, n, .8f); auto x = sacar(m, fs, 1.4);
+        return energia(x, fs, 440 * std::pow(2, (n - 69) / 12.0), 30000, 32768);
+    };
+    auto db = [&](double hz, Master p, float v, float centro = 0.5f) { return 20 * std::log10(tono(hz, int(p), v, centro) / tono(hz, 0, 0)); };
+    const double g = db(65, Master::EqGraves, 1), g2 = db(1500, Master::EqGraves, 1), m1 = db(1100, Master::EqMedios, 1), m2 = db(300, Master::EqMedios, 1, .12f), m3 = db(1100, Master::EqMedios, 1, .12f);
+    std::printf("  graves %+.1f dB en 65 Hz y %+.1f en 1500; medios %+.1f en su centro, %+.1f corrido a 300 y %+.1f donde ya no está\n", g, g2, m1, m2, m3);
+    EXIGIR(g > 9 && std::fabs(g2) < 2 && m1 > 10 && m2 > 10 && m3 < 5, "ecualizador");
+    // Plano y apagado no cambian ni una muestra.
+    auto igual = [&](bool toca) { Motor m; m.prepararSalida(fs); if (toca) { m.ponerParam(kMaster, int(Master::EqGraves), .5f); m.ponerParam(kMaster, int(Master::LimFuerza), .9f); m.ponerParam(0, int(Canal::Ancho), .5f); } m.notaOn(0, 45, 1); return sacar(m, fs, .5); };
+    EXIGIR(igual(false) == igual(true), "apagado cambia el sonido");
+    // El limitador sube lo suave y nunca pasa del techo, que después baja con el volumen.
+    auto lim = [&](float fuerza, float techo) { Motor m; m.prepararSalida(fs); for (int i = 0; i < 4; ++i) { m.ponerTipo(i, Tipo::Marea); m.notaOn(i, 40 + 7 * i, 1); } m.ponerParam(kMaster, int(Master::Volumen), 1 / std::sqrt(1.4f)); m.ponerParam(kMaster, int(Master::LimEncendido), 1); m.ponerParam(kMaster, int(Master::LimFuerza), fuerza); m.ponerParam(kMaster, int(Master::LimTecho), techo); return sacar(m, fs, 2); };
+    auto rms = [](const std::vector<float>& x) { double s = 0; for (size_t i = x.size() / 4; i < x.size(); ++i) s += double(x[i]) * double(x[i]); return std::sqrt(s / double(x.size() * 3 / 4)); };
+    const auto a = lim(0, .5f), b = lim(.8f, .5f); EXIGIR(pico(b, 9600) <= .551f && rms(b) > rms(a) * 1.15, "pico %.3f, de %.3f a %.3f", double(pico(b, 9600)), rms(a), rms(b));
+}
+
+static void anchura() {
+    std::puts("anchura");
+    const double fs = 48000; const int n = 48000;
+    auto suena = [&](float v) { Motor m; m.prepararSalida(fs); m.ponerTipo(0, Tipo::Marea); m.ponerParam(0, int(Canal::Ancho), v); m.notaOn(0, 48, .8f); std::vector<float> x(size_t(n) * 2); m.render(x.data(), n); return x; };
+    double lado[3], medio[3]; const float vv[3] = {0, .5f, 1};
+    for (int k = 0; k < 3; ++k) { const auto x = suena(vv[k]); double s = 0, m = 0; for (size_t i = size_t(n) / 2; i < size_t(n); ++i) { const double l = double(x[i * 2]), r = double(x[i * 2 + 1]); s += (l - r) * (l - r); m += (l + r) * (l + r); } lado[k] = std::sqrt(s); medio[k] = std::sqrt(m); }
+    std::printf("  lados: %.1f, %.1f y %.1f\n", lado[0], lado[1], lado[2]);
+    EXIGIR(lado[0] < lado[1] * .01 && lado[2] > lado[1] * 1.6, "no abre ni cierra"); EXIGIR(std::fabs(medio[0] / medio[1] - 1) < .01 && std::fabs(medio[2] / medio[1] - 1) < .01, "cambia lo que se oye en un parlante");
+    // Algo igual en los dos lados también se abre, y al callar no deja restos.
+    Motor m; m.prepararSalida(fs); limpio(m, 1); m.ponerParam(0, int(Canal::Ancho), 1); m.notaOn(0, 60, .8f); std::vector<float> x(size_t(n) * 2); m.render(x.data(), n); double s = 0; for (size_t i = 0; i < size_t(n); ++i) s = std::max(s, double(std::fabs(x[i * 2] - x[i * 2 + 1]))); EXIGIR(s > .02, "mono no se abre: %f", s);
+    m.notaOff(0, 60); sacar(m, fs, 4); EXIGIR(pico(sacar(m, fs, .1)) < 1e-5f, "queda sonando");
+}
+
+static void escalaYTransporte() {
+    std::puts("escala y transporte");
+    Motor m; m.prepararSalida(48000); m.ponerTipo(0, Tipo::Marea); std::vector<float> b(256); Evento e; std::vector<std::pair<int, int>> v;
+    auto lee = [&] { m.render(b.data(), 128); v.clear(); while (m.leerEvento(e)) v.push_back({int(e.tipo), e.a}); return v; };
+    using V = std::vector<std::pair<int, int>>;
+    m.ponerEscala(0, 0xAB5);  // do mayor
+    m.notaOn(0, 61, 1); EXIGIR(lee() == V({{1, 60}}), "do sostenido no va al do");
+    m.notaOn(0, 60, 1); lee(); m.notaOff(0, 60); EXIGIR(lee().empty(), "se apagó con otra tecla abajo"); m.notaOff(0, 61); EXIGIR(lee() == V({{2, 60}}), "no se apagó");
+    m.notaOn(0, 61, 1, true); EXIGIR(lee() == V({{1, 61}}), "la nota libre se corrió"); m.notaOff(0, 61); lee();
+    // Si cambia la escala con la tecla abajo, se apaga la que sonaba.
+    const uint8_t on[] = {0x90, 66, 100}, off[] = {0x80, 66, 0}; m.midi(on, 3); EXIGIR(lee() == V({{1, 65}}), "el controlador no sigue la escala"); m.ponerEscala(0, 0xFFF); m.midi(off, 3); EXIGIR(lee() == V({{2, 65}}), "quedó colgada");
+    sacar(m, 48000, 6); EXIGIR(pico(sacar(m, 48000, .1)) < 1e-4f, "sigue sonando");
+    // Botones: mensajes de tiempo real, MMC, y un control asignado.
+    const uint8_t t[] = {0xFA, 0xFC, 0xF0, 0x7F, 0x00, 0x06, 0x02, 0xF7, 0xF0, 0x7F, 0x7F, 0x06, 0x01, 0xF7, 0xF0, 0x7F, 0x01, 0x06, 0x06, 0xF7, 0xF0, 0x7E, 0x01, 0x06, 0x02, 0xF7, 0xF0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xF8, 0xF7};
+    m.midi(t, sizeof t); EXIGIR(lee() == V({{7, 0}, {7, 1}, {7, 0}, {7, 1}, {7, 2}}), "%zu avisos", v.size());
+    m.aprender(kTransporte, 2); const uint8_t cc[] = {0xB0, 41, 127}; m.midi(cc, 3); lee(); EXIGIR(v == V({{4, 41}, {3, 41}}), "no aprende el botón"); m.midi(cc, 3); m.render(b.data(), 128); EXIGIR(m.leerEvento(e) && e.param == kTransporte * kParams + 2, "destino %d", e.param);
+}
+
+// Cambiar de máquina mientras suena no puede tocar lo que lleva la canción, muestra por muestra.
+static void cambiarDeMaquina() {
+    std::puts("cambiar de máquina");
+    const double fs = 48000;
+    for (int t = 1; t <= 12; ++t) {
+        auto suena = [&](bool cambia) {
+            Motor m; m.prepararSalida(fs); m.ponerTempo(120);
+            for (int i = 0; i < 2; ++i) { m.ponerTipo(i, Tipo(t)); Patron p; p.compases = 2; p.notas = {{0, 30, 48 + i * 7, .8f}, {4, 20, 55 + i * 7, .7f}, {9, 3, 60, .7f}}; m.ponerPatron(i, p); }
+            m.pistaMidi(0); m.tocar(); std::vector<float> x(size_t(fs) * 2 * 3), b(960 * 2);
+            for (int k = 0; k < 150; ++k) {
+                if (cambia && k % 7 == 3) { m.soltarTeclas(); m.pistaMidi((k / 7) % 2 ? 0 : 1); }
+                m.render(b.data(), 960); std::copy(b.begin(), b.end(), x.begin() + k * 1920);
+            }
+            return x;
+        };
+        EXIGIR(suena(false) == suena(true), "la máquina %d se corta", t);
+    }
+    // Lo tocado a mano sí se apaga, y la nota que lleva la canción sigue aunque se haya tocado encima.
+    Motor m; m.prepararSalida(fs); m.ponerTipo(0, Tipo::Marea); m.ponerTipo(1, Tipo::Marea); m.pistaMidi(0);
+    m.notaOn(0, 60, 1); const uint8_t on[] = {0xB0, 64, 127, 0x90, 64, 100, 0x80, 64, 0}; m.midi(on, sizeof on); sacar(m, fs, .5); m.pistaMidi(1); sacar(m, fs, 8); EXIGIR(pico(sacar(m, fs, .1)) < 1e-4f, "quedó pegada una tecla");
+    m.notaOn(1, 60, 1); sacar(m, fs, .3); m.soltarTeclas(); sacar(m, fs, 8); EXIGIR(pico(sacar(m, fs, .1)) < 1e-4f, "no se soltaron las teclas");
+    Patron p; p.compases = 8; p.notas = {{0, 127, 60, .8f}}; m.ponerPatron(1, p); m.tocar(); sacar(m, fs, .5); m.notaOn(1, 60, .8f); sacar(m, fs, .2); m.soltarTeclas(); sacar(m, fs, 3); EXIGIR(pico(sacar(m, fs, .2)) > .01f, "se cortó la nota de la canción");
+}
+
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // si algo se cae, que se vea hasta dónde llegó
-    trama(); verbo(); afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); lecturaJusta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); hilos(); rendimiento();
+    trama(); verbo(); afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); lecturaJusta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); compases(); salidaFinal(); anchura(); escalaYTransporte(); cambiarDeMaquina(); hilos(); rendimiento();
     std::printf(fallas ? "%d fallas\n" : "todo en orden\n", fallas);
     return fallas ? 1 : 0;
 }

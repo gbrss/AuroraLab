@@ -19,6 +19,9 @@ import kotlinx.serialization.json.put
 object Archivos {
     const val PRESET = "aurora"
     const val CANCION = "auroralab"
+    const val SKIN = "auroraskin"
+    /** Ocho compases de 7/4. */
+    private const val ULTIMO = 223.9f
     private val CLAVE = Regex("[A-H][1-8]")
 
     private fun JsonObject.num(k: String) = (this[k] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() }
@@ -116,10 +119,10 @@ object Archivos {
         val p = v as? JsonObject ?: return@mapNotNull null
         k to Patron((p.ent("compases") ?: 1).coerceIn(1, 8), p.lista("notas").mapNotNull { n ->
             val a = n.numeros()?.takeIf { it.size >= 4 } ?: return@mapNotNull null
-            Nota(id(), a[0].coerceIn(0f, 127.9f), a[1].toInt().coerceIn(0, 127), a[2].coerceIn(.02f, 4096f), a[3].coerceIn(0f, 1f))
+            Nota(id(), a[0].coerceIn(0f, ULTIMO), a[1].toInt().coerceIn(0, 127), a[2].coerceIn(.02f, 4096f), a[3].coerceIn(0f, 1f))
         }, p.obj("curvas").orEmpty().mapNotNull { (n, l) ->
             val i = claves(t)[n] ?: return@mapNotNull null
-            val q = (l as? JsonArray).orEmpty().mapNotNull { x -> x.numeros()?.takeIf { it.size >= 2 }?.let { Punto(it[0].coerceIn(0f, 127.9f), it[1].coerceIn(0f, 1f)) } }.sortedBy { it.paso }
+            val q = (l as? JsonArray).orEmpty().mapNotNull { x -> x.numeros()?.takeIf { it.size >= 2 }?.let { Punto(it[0].coerceIn(0f, ULTIMO), it[1].coerceIn(0f, 1f)) } }.sortedBy { it.paso }
             if (q.isEmpty()) null else i to q
         }.toMap(), letra(p, t))
     }.toMap()
@@ -127,13 +130,15 @@ object Archivos {
     fun cancion(p: Proyecto): String = buildJsonObject {
         put("formato", "auroralab-cancion"); put("version", 2); put("nombre", p.nombre); put("tempo", p.tempo); put("shuffle", p.shuffle); put("shuffle16", p.shuffle16)
         put("cancion", p.cancion); put("repetir", p.repetir); put("elegida", p.sel)
+        if (p.pulsos != 4) put("pulsos", p.pulsos)
+        if (p.escala > 0) { put("escala", Escalas.lista[p.escala].clave); put("raiz", p.raiz) }
         p.zona?.let { (a, b) -> put("zona", buildJsonArray { add(JsonPrimitive(a)); add(JsonPrimitive(b)) }) }
         put("master", valores(Mezcla.master) { p.master[it.i] })
         put("pistas", buildJsonArray { p.pistas.forEach { t -> add(buildJsonObject {
             put("id", t.id); put("maquina", t.tipo.clave); put("nombre", t.nombre); put("preset", t.preset); put("actual", t.actual); put("octava", t.octava); put("solo", t.solo)
             put("parametros", valores(t.tipo.params) { t.valores[it.i] }); put("canal", valores(Mezcla.canal) { t.valores[it.i] }); formulas(t.formulas)?.let { put("formulas", it) }; montaje(t.montaje); grabaciones(t.grabaciones)?.let { put("grabaciones", it) }; if (t.tipo == Tipo.VERBO) put("letra", t.letra)
             put("patrones", patrones(t.tipo, t.patrones))
-            put("clips", buildJsonArray { t.clips.forEach { c -> add(buildJsonArray { add(JsonPrimitive(c.inicio)); add(JsonPrimitive(c.largo)); add(JsonPrimitive(c.patron)) }) } })
+            put("clips", buildJsonArray { t.clips.forEach { c -> add(buildJsonArray { add(JsonPrimitive(c.inicio)); add(JsonPrimitive(c.largo)); add(JsonPrimitive(c.patron)); if (c.desde > 0) add(JsonPrimitive(c.desde)) }) } })
         }) } })
     }.toString()
 
@@ -149,10 +154,10 @@ object Archivos {
             Pista(n, tipo, limpiar(t.tex("nombre") ?: "").ifEmpty { tipo.nombre }, preset = limpiar(t.tex("preset") ?: "Neblina"),
                 patrones = patrones(tipo, t.obj("patrones"), id), actual = t.tex("actual")?.takeIf(CLAVE::matches) ?: "A1", octava = (t.ent("octava") ?: tipo.octava).coerceIn(12, 84) / 12 * 12,
                 clips = t.lista("clips").mapNotNull { c ->
-                    val a = (c as? JsonArray)?.takeIf { it.size == 3 } ?: return@mapNotNull null
+                    val a = (c as? JsonArray)?.takeIf { it.size in 3..4 } ?: return@mapNotNull null
                     val i = (a[0] as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null; val l = (a[1] as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
                     val k = (a[2] as? JsonPrimitive)?.contentOrNull?.takeIf(CLAVE::matches) ?: return@mapNotNull null
-                    if (i !in 0..998 || l < 1) null else Clip(id(), i, l.coerceAtMost(999 - i), k)
+                    if (i !in 0..998 || l < 1) null else Clip(id(), i, l.coerceAtMost(999 - i), k, desde = ((a.getOrNull(3) as? JsonPrimitive)?.intOrNull ?: 0).coerceIn(0, 999))
                 }, solo = t.sino("solo") ?: false
             ).con(valores(tipo.params, t.obj("parametros")) + valores(Mezcla.canal, t.obj("canal")) + efectosViejos(t.obj("canal"), Ca.EFECTO)).copy(formulas = formulas(t, tipo), grabaciones = grabaciones(t, tipo), letra = letra(t, tipo) ?: if (tipo == Tipo.VERBO) tr(LETRA) else "", montaje = montaje(t, tipo))
         }
@@ -160,7 +165,8 @@ object Archivos {
         val z = o["zona"]?.numeros()?.takeIf { it.size == 2 }?.let { it[0].toInt().coerceIn(0, 998) to it[1].toInt().coerceIn(1, 999) }?.takeIf { it.first < it.second }
         val m = valores(Mezcla.master, o.obj("master")) + efectosViejos(o.obj("master"), Ma.EFECTO)
         return Proyecto(limpiar(o.tex("nombre") ?: "", 40), pistas, o.ent("elegida")?.takeIf { it in usados } ?: pistas[0].id, Mezcla.master.map { m[it.i] ?: it.inicial },
-            (o.ent("tempo") ?: 124).coerceIn(40, 240), (o.num("shuffle") ?: 0f).coerceIn(0f, 1f), o.sino("shuffle16") ?: true, o.sino("cancion") ?: false, o.sino("repetir") ?: false, z)
+            (o.ent("tempo") ?: 124).coerceIn(40, 240), (o.num("shuffle") ?: 0f).coerceIn(0f, 1f), o.sino("shuffle16") ?: true, o.sino("cancion") ?: false, o.sino("repetir") ?: false, z,
+            (o.ent("pulsos") ?: 4).coerceIn(3, 7), (o.ent("raiz") ?: 0).coerceIn(0, 11), Escalas.lista.indexOfFirst { it.clave == o.tex("escala") }.coerceAtLeast(0)).medido()
     }
 
     /** La versión 0.1.0 guardaba solo Ácida. */
@@ -179,10 +185,37 @@ object Archivos {
         Muestrario.Guardada(o.tex("audio")?.takeIf { it.startsWith("#") && AUDIO.matches(it) } ?: return@mapNotNull null, limpiar(o.tex("nombre") ?: "", 40).ifEmpty { "?" }, (o.num("segundos") ?: 0f).coerceAtLeast(0f), (o.ent("bytes") ?: 0).coerceAtLeast(0))
     }
 
-    data class Ajustes(val idioma: String = "", val api: Int = 0, val volMetro: Float = .5f, val controles: Map<Int, Int> = emptyMap(), val propios: List<Preset> = emptyList(), val avisar: Boolean = true)
+    private fun JsonObjectBuilder.colores(s: Skin) {
+        put("nombre", s.nombre); Skin.COLORES.indices.forEach { put(CLAVES[it], Lab.hex(s.colores[it])) }
+        put("perillas", s.perillas); put("sombra", s.sombra); put("desenfoque", s.desenfoque)
+    }
+    private val CLAVES = listOf("fondo", "paneles", "acento", "segundo", "texto")
+    private fun skin(o: JsonObject, id: String): Skin? {
+        val c = CLAVES.map { Lab.deHex(o.tex(it)) ?: return null }
+        return Skin(id, limpiar(o.tex("nombre") ?: "").ifEmpty { "Importada" }, c[0], c[1], c[2], c[3], c[4], (o.ent("perillas") ?: 0).coerceIn(0, 3), "", (o.num("sombra") ?: .6f).coerceIn(0f, 1f), (o.num("desenfoque") ?: .25f).coerceIn(0f, 1f))
+    }
+    private val FOTO = Regex("[0-9a-f]{32}\\.jpg")
+    /** Las propias, como quedan en el equipo: la foto va aparte. */
+    fun skins(l: List<Skin>): String = buildJsonArray { l.forEach { s -> add(buildJsonObject { put("id", s.id); colores(s); if (s.imagen.isNotEmpty()) put("imagen", s.imagen) }) } }.toString()
+    fun skins(texto: String): List<Skin> = (runCatching { Json.parseToJsonElement(texto) }.getOrNull() as? JsonArray).orEmpty().mapNotNull { x ->
+        val o = x as? JsonObject ?: return@mapNotNull null; val id = o.tex("id")?.takeIf { it.startsWith(Skin.PROPIA) } ?: return@mapNotNull null
+        skin(o, id)?.copy(imagen = o.tex("imagen")?.takeIf(FOTO::matches) ?: "")
+    }.distinctBy { it.id }
+    /** Una skin para compartir, con su foto adentro. */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    fun skin(s: Skin, foto: ByteArray?): String = Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), buildJsonObject {
+        put("formato", "auroralab-skin"); put("version", 1); colores(s); if (foto != null) put("foto", kotlin.io.encoding.Base64.encode(foto))
+    })
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    fun skin(texto: String): Pair<Skin, ByteArray?>? {
+        val o = raiz(texto)?.takeIf { it.tex("formato") == "auroralab-skin" } ?: return null
+        return (skin(o, "") ?: return null) to o.tex("foto")?.takeIf { it.length < 12_000_000 }?.let { runCatching { kotlin.io.encoding.Base64.decode(it) }.getOrNull() }?.takeIf(Skins::esImagen)
+    }
+
+    data class Ajustes(val idioma: String = "", val api: Int = 0, val volMetro: Float = .5f, val controles: Map<Int, Int> = emptyMap(), val propios: List<Preset> = emptyList(), val avisar: Boolean = true, val skin: String = "")
 
     fun ajustes(a: Ajustes): String = buildJsonObject {
-        put("version", 2); put("idioma", a.idioma); put("api", a.api); put("volMetro", a.volMetro); put("avisar", a.avisar)
+        put("version", 2); put("idioma", a.idioma); put("api", a.api); put("volMetro", a.volMetro); put("avisar", a.avisar); put("skin", a.skin)
         put("controles", buildJsonObject { a.controles.forEach { (cc, d) -> put(cc.toString(), d) } })
         put("propios", buildJsonArray { a.propios.forEach { p -> add(buildJsonObject { put("maquina", p.tipo.clave); put("nombre", p.nombre); put("parametros", valores(p.tipo.params) { p.valor(it) }); formulas(p.formulas)?.let { put("formulas", it) }; montaje(p.montaje); grabaciones(p.grabaciones)?.let { put("grabaciones", it) }; p.letra?.let { put("letra", it) } }) } })
     }.toString()
@@ -202,12 +235,12 @@ object Archivos {
                 val v = d as? JsonPrimitive
                 // Antes se guardaba la clave del parámetro de Ácida.
                 val n = v?.intOrNull?.let { if ((o.ent("version") ?: 1) < 2) destinoViejo(it) else it } ?: Tipo.ACIDA.params.find { it.clave == v?.contentOrNull }?.i ?: return@mapNotNull null
-                if (n in 0 until PISTAS * PARAMS || n - MASTER * PARAMS in Mezcla.master.indices) c to n else null
+                if (n in 0 until PISTAS * PARAMS || n - MASTER * PARAMS in Mezcla.master.indices || n - TRANSPORTE * PARAMS in 0..2) c to n else null
             }.toMap(),
             o.lista("propios").mapNotNull { e ->
                 val p = e as? JsonObject ?: return@mapNotNull null
                 val t = tipo(p.tex("maquina") ?: "acida") ?: return@mapNotNull null
                 Preset(t, limpiar(p.tex("nombre") ?: "").ifEmpty { return@mapNotNull null }, valores(t.params, p.obj("parametros")), formulas(p, t), grabaciones(p, t), letra(p, t), montaje(p, t))
-            }, o.sino("avisar") ?: true)
+            }, o.sino("avisar") ?: true, o.tex("skin") ?: "")
     }
 }

@@ -44,7 +44,7 @@ object Midi {
         val partes = LinkedHashMap<Int, Parte>()
         val tempos = ArrayList<Pair<Long, Int>>()
         val programas = IntArray(16) { -1 }; val volumenes = IntArray(16) { -1 }; val lados = IntArray(16) { -1 }
-        val compas = ArrayList<Pair<Int, Int>>()
+        val compas = ArrayList<Triple<Long, Int, Int>>()
         var titulo = ""; var base = 0L; var ultimo = 0L; var nPista = 0; var danado = false
         var i = desde + largo
         while (i + 8 <= b.size) {
@@ -68,7 +68,7 @@ object Midi {
                         val que = l.u8(); val m = l.variable().toInt(); val a = l.i
                         if (que == 0x2F) break
                         if (que == 0x51 && m >= 3) { val us = (l.u8() shl 16) or (l.u8() shl 8) or l.u8(); if (us > 0) tempos += t to us }
-                        if (que == 0x58 && m >= 2) { compas += l.u8() to (1 shl min(6, l.u8())) }
+                        if (que == 0x58 && m >= 2) { compas += Triple(t, l.u8(), 1 shl min(6, l.u8())) }
                         if (que == 3 && m > 0) {
                             val s = b.copyOfRange(a, min(fin, a + m)); val u = s.decodeToString()
                             nombre = Archivos.limpiar(if ('\uFFFD' in u) s.map { (it.toInt() and 255).toChar() }.joinToString("") else u, 40)
@@ -114,15 +114,22 @@ object Midi {
         orden.forEachIndexed { k, (t, us) -> pesos[us] = (pesos[us] ?: 0L) + (orden.getOrNull(k + 1)?.first ?: finTic) - t }
         val bpm = if (division and 0x8000 != 0) 120.0 else 6e7 / pesos.maxBy { it.value }.key
         if (pesos.count { it.value > finTic / 50 } > 1) avisos += tr("Cambia de tempo: quedó en {0} BPM", bpm.roundToInt())
-        if (compas.any { (n, d) -> n * 4 != d * 4 }) avisos += tr("No todo está en 4/4: los compases no coinciden con la regla")
+        // El compás que rige más tiempo. Los que son la mitad o la tercera parte de uno de los nuestros calzan igual.
+        val marcas = compas.filter { it.second > 0 }.sortedBy { it.first }
+        val duran = HashMap<Pair<Int, Int>, Long>()
+        if (marcas.isEmpty() || marcas[0].first > 0) duran[4 to 4] = marcas.firstOrNull()?.first ?: 1L
+        marcas.forEachIndexed { k, (t, n, d) -> duran[n to d] = (duran[n to d] ?: 0L) + max(0L, (marcas.getOrNull(k + 1)?.first ?: finTic) - t) }
+        val (arriba, abajo) = duran.maxBy { it.value }.key
+        val pulsos = pulsosDe(arriba, abajo); val per = (pulsos ?: 4) * 4
+        if (pulsos == null || duran.any { it.value > finTic / 50 && it.key != arriba to abajo && pulsosDe(it.key.first, it.key.second) != pulsos }) avisos += tr("No todo está en {0}: los compases no coinciden con la regla", "${pulsos ?: 4}/4")
 
-        val saltar = floor(lista.minOf { p -> p.notas.minOf { it.inicio } } * porTic / 16 + 1e-6).toInt()
+        val saltar = floor(lista.minOf { p -> p.notas.minOf { it.inicio } } * porTic / per + 1e-6).toInt()
         var compases = 0
         val convertidas = lista.map { p ->
             p.notas.map { n ->
-                val a = redondo(n.inicio * porTic) - saltar * 16; val z = redondo(n.fin * porTic) - saltar * 16
+                val a = redondo(n.inicio * porTic) - saltar * per; val z = redondo(n.fin * porTic) - saltar * per
                 Nota(0, a, n.altura, max(.125f, redondo((z - a).toDouble())), n.fuerza / 127f)
-            }.sortedWith(compareBy({ it.inicio }, { it.altura })).also { l -> compases = max(compases, floor(l.last().inicio / 16).toInt() + 1) }
+            }.sortedWith(compareBy({ it.inicio }, { it.altura })).also { l -> compases = max(compases, floor(l.last().inicio / per).toInt() + 1) }
         }
         if (compases > 512) { avisos += tr("Es muy larga: entran los primeros 512 compases"); compases = 512 }
 
@@ -130,10 +137,10 @@ object Midi {
         val ganancia = 1 - lista.size * .03f
         val cuentas = HashMap<String, Int>()
         val pistas = lista.mapIndexed { n, p ->
-            var notas = convertidas[n].filter { it.inicio < compases * 16 }
+            var notas = convertidas[n].filter { it.inicio < compases * per }
             val ins = instrumento(p, notas)
             if (ins.tipo == Tipo.ACIDA) notas = notas.mapIndexed { k, x -> val s = notas.getOrNull(k + 1); if (s == null || s.inicio <= x.inicio || s.inicio >= x.inicio + x.largo) x else x.copy(largo = s.inicio - x.inicio) }
-            val (patrones, clips) = trocear(notas, compases, id)
+            val (patrones, clips) = trocear(notas, compases, per, id)
             val nombre = tr(ins.nombre); val v = (cuentas[nombre] ?: 0) + 1; cuentas[nombre] = v
             Pista(n, ins.tipo, if (v > 1) "$nombre $v" else nombre, preset = ins.preset, patrones = patrones, actual = clips.firstOrNull()?.patron ?: "A1",
                 octava = if (p.canal == 9) 36 else (notas.map { it.altura }.sorted()[notas.size / 2] - 10).coerceIn(12, 84) / 12 * 12, clips = clips
@@ -142,19 +149,26 @@ object Midi {
         }
         if (danado) avisos += tr("El archivo está incompleto: entró lo que se pudo leer")
         val nombre = Archivos.limpiar(archivo.substringBeforeLast('.').replace('_', ' '), 40).ifEmpty { titulo }.ifEmpty { tr("Importada") }
-        return Resultado(Proyecto(nombre, pistas, pistas[0].id, tempo = bpm.roundToInt().coerceIn(40, 240), cancion = true), avisos)
+        return Resultado(Proyecto(nombre, pistas, pistas[0].id, tempo = bpm.roundToInt().coerceIn(40, 240), cancion = true, pulsos = pulsos ?: 4).medido(), avisos)
     }
 
     /** A un cuarenta y ochavo de paso: no cambia lo que se oye y deja iguales los trozos iguales. */
     private fun redondo(pasos: Double) = ((pasos * 48).roundToInt() / 48.0).toFloat()
 
-    private fun trocear(notas: List<Nota>, compases: Int, id: () -> Int): Pair<Map<String, Patron>, List<Clip>> {
+    /** Cuántas negras tiene el compás nuestro que calza con ese, o null si ninguno. */
+    private fun pulsosDe(arriba: Int, abajo: Int): Int? {
+        if (arriba * 16 % abajo != 0) return null
+        val s = arriba * 16 / abajo
+        return listOf(s, 16, 12, 20, 24, 28).firstOrNull { it in 12..28 && it % 4 == 0 && it % s == 0 }?.div(4)
+    }
+
+    private fun trocear(notas: List<Nota>, compases: Int, per: Int, id: () -> Int): Pair<Map<String, Patron>, List<Clip>> {
         for (tam in listOf(4, 8)) {
             val claves = LinkedHashMap<List<Nota>, String>(); val patrones = LinkedHashMap<String, Patron>(); val clips = ArrayList<Clip>()
-            val grupos = notas.groupBy { floor(it.inicio / (tam * 16)).toInt() }
+            val grupos = notas.groupBy { floor(it.inicio / (tam * per)).toInt() }
             var cabe = true
             for (g in grupos.keys.sorted()) {
-                val l = grupos.getValue(g).map { it.copy(inicio = redondo((it.inicio - g * tam * 16).toDouble())) }
+                val l = grupos.getValue(g).map { it.copy(inicio = redondo((it.inicio - g * tam * per).toDouble())) }
                 val largo = min(tam, compases - g * tam)
                 val k = claves.getOrPut(l) {
                     val n = claves.size
@@ -179,7 +193,7 @@ object Midi {
         fun trozo(d: List<Byte>) { "MTrk".forEach { s.b(it.code) }; s.b(d.size shr 24, d.size shr 16, d.size shr 8, d.size); s += d }
         "MThd".forEach { s.b(it.code) }; s.b(0, 0, 0, 6, 0, 1, 0, p.pistas.size + 1, div shr 8, div and 255)
         val us = (6e7 / p.tempo).roundToInt()
-        trozo(ArrayList<Byte>().apply { nombre(p.nombre)?.let { b(0, 0xFF, 3); v(it.size); addAll(it.toList()) }; b(0, 0xFF, 0x51, 3, us shr 16, us shr 8, us, 0, 0xFF, 0x58, 4, 4, 2, 24, 8, 0, 0xFF, 0x2F, 0) })
+        trozo(ArrayList<Byte>().apply { nombre(p.nombre)?.let { b(0, 0xFF, 3); v(it.size); addAll(it.toList()) }; b(0, 0xFF, 0x51, 3, us shr 16, us shr 8, us, 0, 0xFF, 0x58, 4, p.pulsos, 2, 24, 8, 0, 0xFF, 0x2F, 0) })
         var libre = 0
         p.pistas.forEach { q ->
             // Los canales se acaban en dieciséis: después se comparten.

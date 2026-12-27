@@ -66,7 +66,7 @@ class MuestrasTest {
         u.punto(Muestrario.Punta.BUCLE_A, 9999, total); assertEquals(4968, u.zona!!.bucleA); u.punto(Muestrario.Punta.BUCLE_B, 0, total); assertEquals(5000, u.zona!!.bucleB); u.punto(Muestrario.Punta.INICIO, 7000, total); assertEquals(4968, u.zona!!.inicio); u.punto(Muestrario.Punta.FIN, 10, total); assertEquals(5000, u.zona!!.fin); u.punto(Muestrario.Punta.BUCLE_B, 9000, total); assertEquals(5000, u.zona!!.bucleB)
         s.audios.vuelta = doubleArrayOf(0.0, 0.0, 0.0, 0.0); val antes = u.zona; u.buscarBucle(); assertEquals(antes, u.zona)
         u.igualarVolumen(); assertEquals(5.02f, u.zona!!.volumen, .01f); u.afinar(); assertEquals(57 to .25f, u.zona!!.raiz to u.zona!!.afinar); u.quitar(); assertEquals(1, e.zonas.size)
-        repeat(3) { e.deshacer(); revisar(e, m) }
+        repeat(2) { e.deshacer(); revisar(e, m) }
         // Acercarse, correr y volver.
         assertNull(u.rango()); u.mirar(u.zona!!.audio); assertEquals(0 to total, u.rango()); u.acercar(2f, 0f); assertEquals(0 to 5200, u.rango()); u.correr(.5f); assertEquals(2600 to 7800, u.rango()); u.correr(9f); assertEquals(5200 to 10400, u.rango()); u.acercar(1000f, 1f); assertEquals(10000 to 10400, u.rango()); u.acercar(.001f); assertEquals(0 to total, u.rango()); assertTrue(!u.cerca)
         // En el mapa se corren los bordes o la grabación entera, con su raíz.

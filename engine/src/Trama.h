@@ -16,14 +16,14 @@ namespace auroralab {
 struct FormaModulo { int entradas, salidas; };
 constexpr FormaModulo kFormas[] = {
     {0, 0}, {3, 4}, {1, 2}, {2, 1}, {0, 3}, {3, 1}, {3, 4}, {3, 2}, {2, 1}, {1, 2}, {1, 2}, {2, 2}, {2, 2}, {1, 1}, {2, 2},
-    {3, 2}, {4, 2}, {2, 1}, {2, 1}, {2, 1}, {1, 2}, {2, 2}, {3, 1}, {1, 1}, {1, 1}, {1, 1}, {2, 3}};
+    {3, 2}, {4, 2}, {2, 1}, {2, 1}, {2, 1}, {1, 2}, {2, 2}, {3, 1}, {1, 1}, {1, 1}, {1, 1}, {2, 3}, {0, 2}};
 static_assert(sizeof(kFormas) / sizeof(kFormas[0]) == size_t(Modulo::Total), "falta la forma de un módulo");
 
 // El montaje listo para sonar: en qué orden se calcula y la memoria que necesitan los retardos.
 struct ParTrama final : Recurso {
     static constexpr int kVoces = 6, kCopias = kVoces + 4;
     Montaje m;
-    std::array<int, size_t(kLugares)> orden{}; int cuantos = 0; bool eco = false;
+    std::array<int, size_t(kLugares)> orden{}; int cuantos = 0, arpegio = -1; bool eco = false;
     std::array<std::vector<float>, size_t(kLugares * kCopias)> memoria;
     ParTrama() : Recurso(kMontaje) {}
 
@@ -48,6 +48,8 @@ struct ParTrama final : Recurso {
 private:
     // Solo cuenta lo que llega a la salida, y cada módulo va después de los que lo alimentan.
     void ordenar() {
+        // El arpegio no necesita cables: toca las teclas de toda la máquina. Si hay varios, manda el primero.
+        for (int i = kLugares - 1; i >= 0; --i) if (m.modulos[size_t(i)] == int(Modulo::Arpegio)) arpegio = i;
         std::array<bool, size_t(kLugares)> sirve{}, listo{};
         for (int c : m.cables[size_t(kLugares)]) if (c >= 0 && c / 4 < kLugares) sirve[size_t(c / 4)] = true;
         for (int vuelta = 0; vuelta < kLugares; ++vuelta) for (size_t i = 0; i < size_t(kLugares); ++i) if (sirve[i]) for (int c : m.cables[i]) if (c >= 0 && c / 4 < kLugares) sirve[size_t(c / 4)] = true;
@@ -85,9 +87,9 @@ public:
         if (r_) r_->reservar(fs);
         callar();
     }
-    void callar() override { callarVoces(); q_.saltar(); cuenta_ = 0; ultimo_ = -1; nPuestas_ = 0; }
+    void callar() override { callarVoces(); q_.saltar(); cuenta_ = 0; ultimo_ = -1; nPuestas_ = 0; nTeclas_ = nToca_ = 0; }
     void param(int p, float v) override { if (p >= 0 && p < int(Trama::Total)) q_.poner(p, v); }
-    void ritmo(double pasosPorMuestra) override { paso_ = pasosPorMuestra; }
+    void ritmo(double pasosPorMuestra, double donde) override { paso_ = pasosPorMuestra; arpSuelto_ = donde < 0; if (!arpSuelto_) arpDonde_ = donde; }
 
     // Al cambiar un cable, las notas que suenan siguen: cada módulo que se queda en su lugar
     // conserva su estado, y el salto que quede al final se reparte en unas milésimas.
@@ -101,12 +103,30 @@ public:
                 else { voces_[v].e[i] = {}; voces_[v].sale[i] = {}; estrenar(voces_[v], i, Modulo(n->m.modulos[i])); }
             }
         }
+        // Poner, quitar o mover el arpegio cambia quién toca las notas: se parte de cero.
+        if ((antes ? antes->arpegio : -1) != n->arpegio) soltarTodo();
         r_ = n; cuenta_ = 0; for (auto& v : voces_) v.salta = v.viva;
         return antes;
     }
 
-    // Con una sola voz, las notas se ligan y al soltar una se vuelve a la anterior.
+    // Con el arpegio puesto, las teclas solo se anotan: quien toca es él.
+    bool activa() const override { return nTeclas_ > 0 || Base::activa(); }
     void on(int altura, float fuerza) override {
+        if (!r_ || r_->arpegio < 0) { tocar(altura, fuerza); return; }
+        if (!activa()) despertar();
+        const bool primera = !nTeclas_;
+        dejar(altura); if (nTeclas_ == int(teclas_.size())) dejar(teclas_[0].altura);
+        teclas_[size_t(nTeclas_++)] = {altura, fuerza};
+        if (primera) { arpVa_ = 0; arpEspera_ = true; }
+    }
+    void off(int altura) override {
+        if (!r_ || r_->arpegio < 0) { soltar(altura); return; }
+        dejar(altura); if (!nTeclas_) arpCalla();
+    }
+    void soltarTodo() override { nPuestas_ = nTeclas_ = nToca_ = 0; Base::soltarTodo(); }
+
+    // Con una sola voz, las notas se ligan y al soltar una se vuelve a la anterior.
+    void tocar(int altura, float fuerza) {
         if (!una()) { Base::on(altura, fuerza); return; }
         quitar(altura); if (nPuestas_ == int(puestas_.size())) quitar(puestas_[0]);
         puestas_[size_t(nPuestas_++)] = altura;
@@ -115,15 +135,15 @@ public:
         if (!e) { Base::on(altura, fuerza); return; }
         e->altura = altura; e->fuerza = fuerza; if (!e->puerta) { e->puerta = true; e->dispara = true; e->suerte = azar_(); } if (q_[Trama::Deslizar] <= 0.01f) e->tono = altura; ultimo_ = altura;
     }
-    void off(int altura) override {
+    void soltar(int altura) {
         if (!una()) { Base::off(altura); return; }
         quitar(altura);
         for (auto& v : voces_) { if (!v.viva || v.muere || v.altura != altura) continue; if (nPuestas_) { v.altura = puestas_[size_t(nPuestas_ - 1)]; if (q_[Trama::Deslizar] <= 0.01f) v.tono = v.altura; ultimo_ = v.altura; } else v.puerta = false; }
     }
-    void soltarTodo() override { nPuestas_ = 0; Base::soltarTodo(); }
 
     void siguiente(float& l, float& r) override {
         if (cuenta_-- <= 0) { lento(); cuenta_ = kControl - 1; }
+        if (nTeclas_) arpegiar();
         l = r = 0;
         for (size_t i = 0; i < voces_.size(); ++i) {
             VozTrama& v = voces_[i];
@@ -156,6 +176,38 @@ public:
 private:
     bool una() const { return q_.paso(Trama::Voces, 2) == 1; }
     void quitar(int n) { int k = 0; for (int i = 0; i < nPuestas_; ++i) if (puestas_[size_t(i)] != n) puestas_[size_t(k++)] = puestas_[size_t(i)]; nPuestas_ = k; }
+    struct Tecla { int altura; float fuerza; };
+    void dejar(int n) { int k = 0; for (int i = 0; i < nTeclas_; ++i) if (teclas_[size_t(i)].altura != n) teclas_[size_t(k++)] = teclas_[size_t(i)]; nTeclas_ = k; }
+    void arpCalla() { for (int i = 0; i < nToca_; ++i) soltar(toca_[size_t(i)]); nToca_ = 0; }
+    // Una muestra del arpegio. Los pasos caen en la rejilla de la canción: si se toca apenas tarde
+    // suena de inmediato, y si no, espera al paso que viene. Con la canción detenida, parte al tocar.
+    void arpegiar() {
+        const size_t lugar = size_t(r_->arpegio); const double paso = kCompas[1 + posicion(lugar, 0, kCompases - 1)];
+        if (arpEspera_ && arpSuelto_) arpDonde_ = 0;
+        const double t = arpDonde_ / paso + 1e-7, k = std::floor(t); const float q = float(t - k);
+        const bool cerca = double(q) * paso < 0.3, nuevo = k != arpUltimo_ ? cerca || k == arpUltimo_ + 1 : arpEspera_ && cerca;
+        arpDonde_ += paso_; arpUltimo_ = k;
+        const float largo = 0.05f + perilla(lugar, 3) * 0.95f;
+        if (!nuevo) { if (nToca_ && largo < 0.995f && q >= largo) arpCalla(); return; }
+        arpEspera_ = false;
+        const int n = nTeclas_, orden = posicion(lugar, 1, 6), oct = 1 + posicion(lugar, 2, 4), total = n * oct, va = arpVa_++;
+        std::array<Tecla, 16> s = teclas_; if (orden != 4) std::sort(s.begin(), s.begin() + n, [](const Tecla& a, const Tecla& b) { return a.altura < b.altura; });
+        const int vuelta = orden == 5 ? oct : orden == 2 ? std::max(1, 2 * total - 2) : total, i = va % vuelta;
+        const std::array<int, 16> antes = toca_; const int habia = nToca_; nToca_ = 0;
+        if (std::fabs(azar_()) <= perilla(lugar, 5) + 0.001f) {
+            const float peso = i == 0 ? 1.f : 1 - perilla(lugar, 4) * 0.65f; arpValor_ = vuelta > 1 ? float(i) / float(vuelta - 1) : 0.f;
+            const auto suena = [&](int cual) { const Tecla& x = s[size_t(cual % n)]; const int h = x.altura + 12 * (cual / n); if (h > 127) return; toca_[size_t(nToca_++)] = h; };
+            int cual = i;
+            if (orden == 1) cual = total - 1 - i; else if (orden == 2) cual = i < total ? i : 2 * total - 2 - i;
+            else if (orden == 3) { cual = std::min(total - 1, int(std::fabs(azar_()) * float(total))); if (cual == arpCual_ && total > 1) cual = (cual + 1) % total; arpCual_ = cual; }
+            if (orden == 5) for (int j = 0; j < n; ++j) suena(i * n + j); else suena(cual);
+            // Primero las nuevas y después se sueltan las de antes, para que con una sola voz se liguen.
+            const bool liga = largo >= 0.995f; if (!liga) for (int j = 0; j < habia; ++j) soltar(antes[size_t(j)]);
+            const std::array<int, 16> ahora = toca_;
+            for (int j = 0; j < nToca_; ++j) { float f = 0.8f; for (int z = 0; z < n; ++z) if ((ahora[size_t(j)] - s[size_t(z)].altura) % 12 == 0) f = s[size_t(z)].fuerza; tocar(ahora[size_t(j)], std::max(0.05f, f * peso)); }
+            if (liga) for (int j = 0; j < habia; ++j) { bool sigue = false; for (int z = 0; z < nToca_; ++z) sigue |= ahora[size_t(z)] == antes[size_t(j)]; if (!sigue) soltar(antes[size_t(j)]); }
+        } else for (int j = 0; j < habia; ++j) soltar(antes[size_t(j)]);
+    }
     static float acotar(float x) { return x > -8.f ? (x < 8.f ? x : 8.f) : -8.f; }  // también arregla lo que no es un número
     // Recta hasta la mitad y redonda después: un círculo que se descontrola satura, no revienta.
     static float curva(float x) { const float a = std::fabs(x); if (a <= 0.6f) return x; const float y = 0.6f + 0.4f * std::tanh((a - 0.6f) / 0.4f); return x < 0 ? -y : y; }
@@ -390,6 +442,8 @@ private:
             }
             case Modulo::Bits: { e.f[0] += double(c[1]); if (e.f[0] >= 1) { e.f[0] -= 1; s[0] = std::floor(en(0, 0) * c[0] + 0.5f) / c[0]; } y[0] = s[0]; break; }
             case Modulo::Logica: { const float a = en(0, 0), b = en(1, c[0]); y[0] = a > b ? 1.f : 0.f; y[1] = std::max(a, b); y[2] = std::min(a, b); break; }
+            // El sonido lo pone la máquina entera; de aquí salen el golpe y el lugar de la nota en la vuelta.
+            case Modulo::Arpegio: { if (abre(tecla[1], 0) || !e.n[0]) { e.n[0] = 1; s[2] = arpValor_; } s[1] += (s[2] - s[1]) * 0.05f; y[0] = tecla[1]; y[1] = s[1]; break; }
             default: break;
         }
     }
@@ -400,6 +454,8 @@ private:
     ParTrama* r_ = nullptr;
     std::array<std::array<float, 12>, size_t(kLugares)> c_{};
     std::array<int, 16> puestas_{}; int nPuestas_ = 0;
+    std::array<Tecla, 16> teclas_{}; std::array<int, 16> toca_{}; int nTeclas_ = 0, nToca_ = 0, arpVa_ = 0, arpCual_ = -1;
+    double arpDonde_ = 0, arpUltimo_ = -1; bool arpEspera_ = false, arpSuelto_ = true; float arpValor_ = 0;
     int cuenta_ = 0, calma_ = 12000;
     float entra_ = 0.03f, soltar_ = 0.001f, desliza_ = 1, dc_ = 0.001f, junta_ = 0.005f, ruido_ = 1;
 };

@@ -40,8 +40,8 @@ public:
     // Se llama en cada tramo, también cuando la máquina está callada.
     virtual int escucha() const { return -1; }
     virtual void oir(const float*, int) {}
-    // Cuántos pasos avanza la canción en cada muestra. Se llama en cada tramo.
-    virtual void ritmo(double) {}
+    // Cuántos pasos avanza la canción en cada muestra, y en cuál va, o -1 si está detenida. Se llama en cada tramo.
+    virtual void ritmo(double, double) {}
     virtual void off(int altura) = 0;
     virtual void soltarTodo() = 0;
     virtual bool activa() const = 0;

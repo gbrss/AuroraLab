@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
@@ -47,7 +46,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-private val MARCO = Color(0x6B040309)
+private val MARCO get() = T(0x6B040309)
 
 /** Verbo: arriba lo que canta y con qué; al lado, cómo es la voz. */
 @Composable
@@ -138,7 +137,7 @@ private fun VozGrabada(e: Estudio, modifier: Modifier) {
 private fun OtraMaquina(e: Estudio, modifier: Modifier) {
     val otras = e.p.pistas.filter { it.id != e.p.sel }; val oye = (e.pista.valores[Vb.ESCUCHA] * (PISTAS - 1)).roundToInt()
     // Al abrir, la elegida queda a la vista.
-    val u = LocalDensity.current.density; val donde = rememberScrollState((max(0, otras.indexOfFirst { it.id == oye }) * 72 * u - 30 * u).toInt().coerceAtLeast(0))
+    val u = LocalDensity.current.density; val donde = fila(e, "voz ${e.p.sel}", (max(0, otras.indexOfFirst { it.id == oye }) * 72 * u - 30 * u).toInt().coerceAtLeast(0))
     Row(modifier.clip(RoundedCornerShape(8.dp)).background(C.fondo).horizontalScroll(donde).padding(6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         if (otras.isEmpty()) Texto("Agrega otra máquina desde el Rack para cantar con ella", 14.sp, C.lila, lineas = 2)
         otras.forEach { t ->
@@ -155,14 +154,14 @@ private fun OtraMaquina(e: Estudio, modifier: Modifier) {
 private fun EditorDeLetra(e: Estudio) = Placa(Tipo.VERBO.placa) {
     val foco = LocalFocusManager.current; val c = Tipo.VERBO.color; val propia = e.letraPropia
     var texto by remember(e.p.sel, e.pista.actual, propia) { mutableStateOf(e.letra) }
-    val suena = e.letra; LaunchedEffect(suena) { if (suena != texto) texto = suena }
+    val suena = e.letra; LaunchedEffect(suena) { if (e.letra != texto) texto = e.letra }   // la de ahora: escribiendo rápido, `suena` ya quedó atrás
     Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         Texto("Letra", 20.sp, C.claro, FontWeight.Bold, Ancho.ANCHA, modifier = Modifier.width(92.dp).padding(start = 4.dp))
         Boton("Para todos los patrones", Modifier.weight(1f).fillMaxHeight(), !propia, c, 14.sp) { e.apartarLetra(false) }
         Boton(tr("Solo para {0}", e.pista.actual), Modifier.weight(1f).fillMaxHeight(), propia, c, 14.sp) { e.apartarLetra(true) }
         Boton("Listo", Modifier.width(92.dp).fillMaxHeight(), true, c, 15.sp) { foco.clearFocus(); e.editandoLetra = false }
     }
-    BasicTextField(texto, { texto = Canto.limpiar(it); e.ponerLetra(texto) }, Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(9.dp)).background(C.fondo).border(1.5.dp, c, RoundedCornerShape(9.dp)).padding(12.dp, 9.dp).semantics { contentDescription = tr("Letra") }, textStyle = TextStyle(C.claro, 19.sp, lineHeight = 25.sp, fontFamily = LocalLetras.current.normal), cursorBrush = SolidColor(c))
+    BasicTextField(texto, { texto = Canto.limpiar(it); e.ponerLetra(texto) }, Modifier.fillMaxWidth().height(112.dp).escribe(e).clip(RoundedCornerShape(9.dp)).background(C.fondo).border(1.5.dp, c, RoundedCornerShape(9.dp)).padding(12.dp, 9.dp).semantics { contentDescription = tr("Letra") }, textStyle = TextStyle(C.claro, 19.sp, lineHeight = 25.sp, fontFamily = LocalLetras.current.normal), cursorBrush = SolidColor(c))
     Texto("Cada nota canta una sílaba. Un guion bajo la alarga una nota más (lu_na) y un apóstrofo une dos palabras (te'amo).", 13.sp, C.lila, lineas = 2, modifier = Modifier.fillMaxWidth().height(34.dp))
     FilaPatrones(e, Modifier.fillMaxWidth().height(46.dp)); Teclado(e, Modifier.fillMaxWidth().weight(1f))
 }

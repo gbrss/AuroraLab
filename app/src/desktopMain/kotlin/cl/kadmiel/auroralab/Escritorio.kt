@@ -3,12 +3,14 @@ package cl.kadmiel.auroralab
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.awtEventOrNull
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
@@ -26,6 +28,7 @@ import java.awt.datatransfer.DataFlavor
 import java.awt.dnd.DnDConstants
 import java.awt.dnd.DropTarget
 import java.awt.dnd.DropTargetDropEvent
+import java.awt.event.KeyEvent
 import java.io.File
 import java.net.URI
 import java.util.Locale
@@ -50,6 +53,15 @@ private fun cargarMotor() {
     System.load(f.absolutePath)
 }
 
+/** Skia ya entrega la foto derecha, según lo que anotó la cámara. */
+internal fun achicarFoto(b: ByteArray, lado: Int): ByteArray? = runCatching {
+    val x = org.jetbrains.skia.Image.makeFromEncoded(b); if (x.width.toLong() * x.height > 120_000_000L) return null
+    val k = minOf(1f, lado / maxOf(x.width, x.height).toFloat()); val w = (x.width * k).toInt().coerceAtLeast(1); val h = (x.height * k).toInt().coerceAtLeast(1)
+    val s = org.jetbrains.skia.Surface.makeRasterN32Premul(w, h); s.canvas.clear(-0x1000000)
+    s.canvas.drawImageRect(x, org.jetbrains.skia.Rect.makeWH(x.width.toFloat(), x.height.toFloat()), org.jetbrains.skia.Rect.makeWH(w.toFloat(), h.toFloat()), org.jetbrains.skia.SamplingMode.MITCHELL, null, true)
+    s.makeImageSnapshot().encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 86)!!.bytes
+}.getOrNull()
+
 class SistemaEscritorio : SistemaJvm {
     lateinit var estudio: Estudio
     var ventana: Frame? = null
@@ -59,9 +71,13 @@ class SistemaEscritorio : SistemaJvm {
     override val carpeta get() = datos
     override fun enInterfaz(f: () -> Unit) = EventQueue.invokeLater(f)
     override fun traducir(b: ByteArray): ByteArray? = null
+    override fun achicar(b: ByteArray, lado: Int): ByteArray? = achicarFoto(b, lado)
 
     private fun dialogo(titulo: String, modo: Int, nombre: String? = null): List<File> = FileDialog(ventana, titulo, modo).apply { isMultipleMode = modo == FileDialog.LOAD; if (nombre != null) file = nombre; isVisible = true }.files.toList()
+    /** En la prueba sin manos, dónde quedan los archivos en vez de preguntar. */
+    var paraPrueba: File? = null
     override fun entregar(nombre: String, compartir: Boolean, escribir: ((ByteArray, Int) -> Unit) -> Boolean) {
+        paraPrueba?.let { aArchivo(File(it, nombre), escribir); return }
         EventQueue.invokeLater {
             var f = dialogo(tr("Guardar archivo"), FileDialog.SAVE, nombre).firstOrNull() ?: return@invokeLater estudio.cancelarExportacion().also { thread { escribir { _, _ -> } } }
             if (f.extension.isEmpty()) f = File(f.path + "." + nombre.substringAfterLast('.'))
@@ -163,9 +179,25 @@ private class Soltar(private val sistema: SistemaEscritorio) : DropTarget() {
     }
 }
 
-/** Las dos filas de letras tocan como un piano: Z es el primer do y Q el de la octava siguiente. */
-private val PIANO = listOf(Key.Z, Key.S, Key.X, Key.D, Key.C, Key.V, Key.G, Key.B, Key.H, Key.N, Key.J, Key.M).withIndex().associate { it.value to it.index } +
-    listOf(Key.Q, Key.Two, Key.W, Key.Three, Key.E, Key.R, Key.Five, Key.T, Key.Six, Key.Y, Key.Seven, Key.U, Key.I).withIndex().associate { it.value to it.index + 12 }
+/** Java no dice el lugar de la tecla, solo su letra: aquí se vuelve al lugar según el idioma del teclado. */
+private fun lugar(k: KeyEvent, idioma: String): Char? {
+    val suya = (k.extendedKeyCode - 0x1000000).takeIf { it in 1..0xffff }?.toChar()?.lowercaseChar()
+    if (idioma == "fr") when (k.keyCode) {
+        KeyEvent.VK_A -> return 'q'; KeyEvent.VK_Q -> return 'a'; KeyEvent.VK_Z -> return 'w'; KeyEvent.VK_W -> return 'z'; KeyEvent.VK_M -> return ';'
+        KeyEvent.VK_AMPERSAND -> return '1'; KeyEvent.VK_QUOTEDBL -> return '3'; KeyEvent.VK_QUOTE -> return '4'; KeyEvent.VK_LEFT_PARENTHESIS -> return '5'; KeyEvent.VK_MINUS -> return '6'; KeyEvent.VK_UNDERSCORE -> return '8'
+        else -> when (suya) { 'é' -> return '2'; 'è' -> return '7'; 'ç' -> return '9'; 'à' -> return '0'; else -> {} }
+    }
+    if (idioma == "de") when (k.keyCode) { KeyEvent.VK_Y -> return 'z'; KeyEvent.VK_Z -> return 'y' }
+    return when (k.keyCode) {
+        in KeyEvent.VK_A..KeyEvent.VK_Z -> 'a' + (k.keyCode - KeyEvent.VK_A)
+        in KeyEvent.VK_0..KeyEvent.VK_9 -> '0' + (k.keyCode - KeyEvent.VK_0)
+        KeyEvent.VK_SEMICOLON -> ';'
+        KeyEvent.VK_QUOTE, KeyEvent.VK_DEAD_ACUTE, KeyEvent.VK_DEAD_TILDE, KeyEvent.VK_BRACELEFT -> '\''
+        KeyEvent.VK_SHIFT -> Teclas.PEDAL
+        KeyEvent.VK_SPACE -> ' '
+        else -> when (suya) { 'ñ', 'ö', 'ç', 'ж' -> ';'; 'ä', 'ù', 'э' -> '\''; else -> null }
+    }
+}
 
 fun main(args: Array<String>) {
     cargarMotor()
@@ -183,26 +215,34 @@ private fun abrirVentana(e: Estudio, sistema: SistemaEscritorio, alAbrir: ((Fram
     fun salir() { e.parar(); e.guardar(); Jni.cerrar(); exitApplication() }
     sistema.salir = { salir() }
     val icono = BitmapPainter(ImageIO.read(SistemaEscritorio::class.java.getResource("/icono.png")).toComposeImageBitmap())
-    val sonando = HashMap<Key, Pair<Int, Int>>()
+    val t = e.teclado; runCatching { t.idioma = java.awt.im.InputContext.getInstance().locale.language }
     Window(::salir, rememberWindowState(size = DpSize(1240.dp, 600.dp), position = WindowPosition(androidx.compose.ui.Alignment.Center)), title = "AuroraLab", icon = icono, onKeyEvent = { k ->
-        val n = PIANO[k.key]
+        val c = k.awtEventOrNull?.let { lugar(it, t.idioma) }
         when {
-            k.type == KeyEventType.KeyUp && k.key in sonando -> { sonando.remove(k.key)?.let { (t, x) -> e.motor.notaOff(t, x) }; true }
-            k.type != KeyEventType.KeyDown -> false
-            k.isCtrlPressed && k.key == Key.Z -> { e.deshacer(); true }
-            k.isCtrlPressed || k.isAltPressed -> false
-            k.key == Key.Spacebar -> { e.tocar(); true }
-            n != null -> { if (k.key !in sonando) { val x = if (e.pista.tipo == Tipo.PULSO) NOTAS_PULSO[n % 8] else e.pista.octava + n; sonando[k.key] = e.p.sel to x; e.motor.notaOn(e.p.sel, x, .85f) }; true }
-            else -> false
+            k.type == KeyEventType.KeyDown && k.isCtrlPressed && k.key == Key.Z && t.campos.isEmpty() -> { e.deshacer(); true }
+            k.type == KeyEventType.KeyDown && k.isCtrlPressed && k.key == Key.Y && t.campos.isEmpty() -> { e.rehacer(); true }
+            c == null -> false
+            k.type == KeyEventType.KeyUp -> t.sube(c)
+            k.type != KeyEventType.KeyDown || k.isCtrlPressed || k.isAltPressed || k.isMetaPressed -> false
+            else -> t.baja(c)
         }
     }) {
         window.minimumSize = Dimension(860, 420)
         sistema.ventana = window
         androidx.compose.runtime.LaunchedEffect(window) { runCatching { window.contentPane.dropTarget = Soltar(sistema) } }
+        androidx.compose.runtime.LaunchedEffect(window) {
+            window.addWindowFocusListener(object : java.awt.event.WindowAdapter() {
+                override fun windowGainedFocus(x: java.awt.event.WindowEvent) { runCatching { t.idioma = window.inputContext.locale.language } }
+                override fun windowLostFocus(x: java.awt.event.WindowEvent) = t.soltarTodo()
+            })
+        }
         androidx.compose.runtime.LaunchedEffect(Unit) { alAbrir?.invoke(window) }
         Box(Modifier.fillMaxSize()) { App(e) }
     }
 }
+
+/** Quién recibe las teclas, por si no llegan. */
+private fun foco(v: Frame) = "ventana con foco: ${v.isFocused}, lo tiene ${java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner?.javaClass?.name}"
 
 /** Comprobación sin manos: abre, suena, exporta y deja una foto. La usa GitHub Actions. */
 private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
@@ -221,6 +261,17 @@ private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
                     while (!toco && k++ < 600) { Thread.sleep(50); toco = e.teclas.isNotEmpty() }
                     ver("controlador MIDI", e.controladores.isNotEmpty(), e.controladores); ver("suenan sus teclas", toco)
                 }
+                // El teclado del computador, con las teclas de verdad del sistema.
+                EventQueue.invokeAndWait { e.elegirPista(e.p.pistas.first { it.tipo == Tipo.PRISMA }.id); v.toFront() }; Thread.sleep(1200)
+                var llegan = 0; var suben = 0; java.awt.Toolkit.getDefaultToolkit().addAWTEventListener({ x -> if (x.id == KeyEvent.KEY_PRESSED) llegan++; if (x.id == KeyEvent.KEY_RELEASED) suben++ }, java.awt.AWTEvent.KEY_EVENT_MASK)
+                val r = java.awt.Robot(); val base = e.pista.octava; val acorde = listOf(KeyEvent.VK_A, KeyEvent.VK_D, KeyEvent.VK_G)
+                fun suenan() = e.teclas.map { it - base }.sorted()
+                acorde.forEach(r::keyPress); Thread.sleep(1500); ver("el teclado toca un acorde", suenan() == listOf(0, 4, 7), "${suenan()} ${foco(v)}, llegaron $llegan"); ver("mantenerlas no las repite", suben == 0, suben)
+                runCatching { ImageIO.write(r.createScreenCapture(v.bounds), "png", File(carpeta, "teclado.png")) }
+                r.keyPress(KeyEvent.VK_SHIFT); Thread.sleep(300); acorde.forEach(r::keyRelease); Thread.sleep(500); ver("Shift sostiene", suenan() == listOf(0, 4, 7), suenan())
+                r.keyRelease(KeyEvent.VK_SHIFT); Thread.sleep(500); ver("al soltar calla", suenan().isEmpty(), suenan())
+                r.keyPress(KeyEvent.VK_X); Thread.sleep(200); r.keyRelease(KeyEvent.VK_X); Thread.sleep(400); ver("X sube la octava", e.pista.octava == base + 12, e.pista.octava)
+                r.keyPress(KeyEvent.VK_Z); Thread.sleep(200); r.keyRelease(KeyEvent.VK_Z); Thread.sleep(400); ver("Z la baja", e.pista.octava == base, e.pista.octava)
                 EventQueue.invokeAndWait { e.modoCancion(true); e.vista = Vista.CANCION; e.partir = 6; e.tocar() }
                 var pico = 0f; repeat(40) { Thread.sleep(75); pico = maxOf(pico, e.motor.nivel()) }
                 ver("suena", pico > .05f, pico); ver("avanza", e.posicion > 97, e.posicion)
@@ -232,6 +283,27 @@ private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
                 ver("exporta", kotlin.math.abs(w.length() - 44 - s * 48000 * 4) < 9000, "${w.length()} bytes, ${"%.0f".format(s / ((System.nanoTime() - t) / 1e9))} veces más rápido que en vivo")
                 EventQueue.invokeAndWait { e.parar() }
                 fun esperar(si: () -> Boolean): Boolean { repeat(600) { if (si()) return true; Thread.sleep(50) }; return false }
+                // En OGG, y cada máquina por su lado, como lo haría el botón Guardar.
+                sistema.paraPrueba = carpeta; val antes = e.p
+                fun guardar(nombre: String): File { val f = File(carpeta, Archivos.nombreDe(e.p.nombre, nombre)); f.delete(); EventQueue.invokeAndWait { e.entregar(false) }; esperar { f.isFile && e.avance == null }; return f }
+                val cuadros = 48000 * (2 * 240.0 / e.p.tempo + 3)
+                fun revisar(b: ByteArray) = sistema.audios.abrir(b, Int.MAX_VALUE)?.let { a -> (a.cuadros to sistema.audios.pico(a, 0, 0)).also { sistema.audios.soltar(a) } }
+                EventQueue.invokeAndWait { e.ponerZona(8, 10); e.queExportar = 1; e.formato = 3 }
+                val ogg = revisar(guardar("ogg").readBytes()); ver("exporta en OGG", ogg != null && kotlin.math.abs(ogg.first - cuadros) < 3000 && ogg.second > .1f, "$ogg de $cuadros")
+                EventQueue.invokeAndWait { e.porMaquina = true }
+                val partes = sistema.desempaquetar(guardar("zip").readBytes()).orEmpty(); val suenanTodas = partes.map { it.nombre to revisar(it.bytes) }
+                ver("exporta por máquina", suenanTodas.size == 4 && suenanTodas.all { (n, a) -> n.endsWith(".ogg") && a != null && kotlin.math.abs(a.first - cuadros) < 3000 && a.second > .01f }, suenanTodas)
+                sistema.paraPrueba = null; EventQueue.invokeAndWait { e.porMaquina = false; e.formato = 0; e.queExportar = 0; e.poner(antes) }
+                // Una skin con una foto grande.
+                val foto = java.io.ByteArrayOutputStream().also { o -> ImageIO.write(java.awt.image.BufferedImage(3200, 1800, java.awt.image.BufferedImage.TYPE_INT_RGB).also { b -> b.createGraphics().run { paint = java.awt.GradientPaint(0f, 0f, java.awt.Color(20, 30, 90), 3200f, 1800f, java.awt.Color(240, 130, 90)); fillRect(0, 0, 3200, 1800); dispose() } }, "png", o) }.toByteArray()
+                EventQueue.invokeAndWait { e.recibir("foto.png", foto) }
+                ver("pone una foto en la skin", esperar { e.skins.foto != null && e.skins.colores != null } && ImageIO.read(e.skins.foto!!.inputStream()).let { it.width == 1600 && it.height == 900 }, "${foto.size} a ${e.skins.foto?.size} bytes")
+                EventQueue.invokeAndWait { e.skins.coloresDeLaFoto() }; Thread.sleep(700); runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "skin.png")) }
+                EventQueue.invokeAndWait { e.skins.guardar("De prueba") }; ver("la guarda y la reconoce", Estudio(sistema.motorAparte(48000), sistema).skins.let { it.actual.nombre == "De prueba" && it.foto != null }, e.skins.actual.nombre)
+                EventQueue.invokeAndWait { e.skins.borrar(e.skins.actual); e.vista = Vista.CANCION }
+                // Un compás de 3/4 en el motor de verdad: la canción dura tres cuartos.
+                EventQueue.invokeAndWait { e.ponerPulsos(3); e.partir = 13; e.modoCancion(true); e.tocar() }; Thread.sleep(400); val en = e.posicion
+                ver("toca en 3/4", en in 156.0..168.0 && esperar { !e.sonando }, en); EventQueue.invokeAndWait { e.ponerPulsos(4) }
                 fun tocar(n: Int): Float { val t = e.p.sel; e.motor.notaOn(t, n, .9f); var p = 0f; repeat(25) { Thread.sleep(25); p = maxOf(p, e.motor.nivel()) }; e.motor.notaOff(t, n); Thread.sleep(1200); return p }
                 fun enCinta() = e.muestras.cargando.isEmpty() && !e.muestras.pensando && e.pista.tipo == Tipo.CINTA && e.muestras.deTecla()?.let { e.muestras.entera(it.audio) } != null
                 EventQueue.invokeAndWait { e.agregar(Tipo.CINTA) }
@@ -244,6 +316,7 @@ private fun prueba(e: Estudio, sistema: SistemaEscritorio, carpeta: File) {
                 EventQueue.invokeAndWait { e.agregar(Tipo.VERBO); e.ponerLetra("Qué lindo es cantar") }
                 ver("separa la letra en sílabas", e.silabas(e.letra).size == 6, e.silabas(e.letra)); val voz = tocar(60); ver("canta la letra", voz > .02f, voz)
                 EventQueue.invokeAndWait { e.agregar(Tipo.TRAMA) }; val modulos = tocar(60); ver("suena Trama", modulos > .02f, modulos)
+                EventQueue.invokeAndWait { e.cargar(Fabrica.preset(Tipo.TRAMA, "Cascada")) }; val arpegio = tocar(60); ver("suena un arpegio", arpegio > .02f, arpegio); EventQueue.invokeAndWait { e.cargar(Montajes.todos[0]) }; Thread.sleep(2500)  // que se apague la cola del arpegio
                 EventQueue.invokeAndWait { e.unir(BORDE, 0, -1) }; val suelta = tocar(60); ver("sin el cable de salida calla", suelta < .002f, suelta); EventQueue.invokeAndWait { e.deshacer(); e.editandoTrama = true }; Thread.sleep(800)
                 runCatching { ImageIO.write(java.awt.Robot().createScreenCapture(v.bounds), "png", File(carpeta, "trama.png")) }; EventQueue.invokeAndWait { e.quitarPista(); e.elegirPista(e.p.pistas.last { it.tipo == Tipo.VERBO }.id) }
                 // Desde "Tus grabaciones" va a Verbo; desde fuera iría a una máquina nueva.

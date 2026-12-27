@@ -3,6 +3,9 @@
 package cl.kadmiel.auroralab
 
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
@@ -12,7 +15,7 @@ import kotlin.math.sin
 private object MotorMudo : Motor {
     override fun tipo(pista: Int, tipo: Int) {}
     override fun param(pista: Int, p: Int, v: Float) {}
-    override fun patron(pista: Int, compases: Int, notas: FloatArray, puntos: FloatArray, silabas: IntArray) {}
+    override fun patron(pista: Int, pasos: Int, notas: FloatArray, puntos: FloatArray, silabas: IntArray) {}
     override fun letra(pista: Int, texto: String) {}
     override fun montaje(pista: Int, numeros: IntArray) {}
     override fun silabas(texto: String) = if (texto.startsWith("Aurora")) listOf("Au", "ro", "ra", "luz", "de", "la", "ma", "ña", "na") else texto.split(' ', '-', '\n').filter { it.isNotBlank() }
@@ -24,7 +27,11 @@ private object MotorMudo : Motor {
     override fun tocar(desde: Double) {}
     override fun detener() {}
     override fun silencio() {}
-    override fun notaOn(pista: Int, n: Int, fuerza: Float) {}
+    override fun soltarTeclas() {}
+    val tocadas = ArrayList<Pair<Int, Float>>()
+    override fun notaOn(pista: Int, n: Int, fuerza: Float, libre: Boolean) { tocadas += n to fuerza }
+    override fun compas(pasos: Int) {}
+    override fun escala(pista: Int, mascara: Int) {}
     override fun notaOff(pista: Int, n: Int) {}
     override fun pistaMidi(pista: Int) {}
     override fun aprender(pista: Int, p: Int) {}
@@ -60,11 +67,13 @@ private object SistemaMudo : Sistema {
     var guardadas = emptyList<Muestrario.Guardada>()
     override fun leer(nombre: String): String? = if (nombre == Muestrario.LISTA) Archivos.guardadas(guardadas) else null
     override val audios = AudiosMudos
-    override fun leerBytes(nombre: String) = ByteArray(9)
-    override fun escribirBytes(nombre: String, b: ByteArray) = true
+    override fun leerBytes(nombre: String) = if (nombre.endsWith(".jpg")) fotos[nombre] else ByteArray(9)
+    val fotos = HashMap<String, ByteArray>()
+    override fun escribirBytes(nombre: String, b: ByteArray): Boolean { if (nombre.endsWith(".jpg")) fotos[nombre] = b; return true }
     override fun recurso(nombre: String): ByteArray? = File("src/commonMain/composeResources/files", nombre).takeIf { it.isFile }?.readBytes()
     override fun huella(b: ByteArray) = "0".repeat(64)
     override fun traducir(b: ByteArray): ByteArray? = null
+    override fun achicar(b: ByteArray, lado: Int) = achicarFoto(b, lado)
     override fun empaquetar(a: List<Archivo>) = ByteArray(0)
     override fun desempaquetar(b: ByteArray): List<Archivo>? = null
     override fun <T> turno(f: () -> T) = f()
@@ -76,6 +85,8 @@ private object SistemaMudo : Sistema {
     override fun listar(carpeta: String) = listOf("Viento sur.auroralab", "Noche en Parral.auroralab", "Prueba con teclado.auroralab")
     override fun entregar(nombre: String, compartir: Boolean, escribir: ((ByteArray, Int) -> Unit) -> Boolean) {}
     override fun motorAparte(frecuencia: Int): MotorAparte = error("sin motor")
+    override fun ogg(frecuencia: Int): Codificador = error("sin motor")
+    override fun paquete(salida: (ByteArray, Int) -> Unit): Paquete = error("sin motor")
     override val salidas = listOf("Auto", "AAudio", "OpenSL")
     override val comparte = true
     override val idioma = "es"
@@ -104,6 +115,27 @@ fun main(args: Array<String>) {
         }
         println("$nombre listo")
     }
+    // Dos toques en el título le cambian el nombre a la máquina. Uno solo, dos lentos o en la barra de la izquierda, no.
+    run {
+        fun abre(x: Float, y: Float, vararg horas: Long): Boolean {
+            val e = Estudio(MotorMudo, SistemaMudo); val s = ImageComposeScene(1830, 824, Density(2f)) { App(e, animar = false) }; var t = 0L
+            repeat(5) { s.render(t); t += 16_000_000; Thread.sleep(20) }
+            for (h in horas) for ((d, tipo) in listOf(0L to PointerEventType.Press, 50L to PointerEventType.Release)) { s.sendPointerEvent(tipo, Offset(x, y), timeMillis = 1000 + h + d, type = PointerType.Touch); s.render(t); t += 16_000_000 }
+            return (e.cuadrito == Cuadrito.NOMBRE).also { s.close() }
+        }
+        check(abre(240f, 40f, 0, 150)) { "dos toques en el título no abren el nombre" }
+        check(!abre(240f, 40f, 0) && !abre(240f, 40f, 0, 900) && !abre(64f, 150f, 0, 150)) { "el nombre se abre cuando no debe" }
+        println("doble toque listo")
+    }
+    // En los pads de Pulso, más abajo suena más fuerte.
+    run {
+        val e = Estudio(MotorMudo, SistemaMudo).apply { elegirPista(1) }; val s = ImageComposeScene(1830, 824, Density(2f)) { App(e, animar = false) }; var t = 0L
+        repeat(5) { s.render(t); t += 16_000_000; Thread.sleep(20) }; MotorMudo.tocadas.clear()
+        for ((k, y) in listOf(536f, 670f, 806f).withIndex()) for (tipo in listOf(PointerEventType.Press, PointerEventType.Release)) { s.sendPointerEvent(tipo, Offset(440f, y), timeMillis = 5000L + k * 400 + if (tipo == PointerEventType.Press) 0 else 60, type = PointerType.Touch); s.render(t); t += 16_000_000 }
+        s.close(); val f = MotorMudo.tocadas.toList()
+        check(f.map { it.first } == listOf(38, 38, 38) && f[0].second < .25f && f[1].second in .55f..<.8f && f[2].second == 1f) { "la fuerza de los pads no sigue al dedo: $f" }
+        println("fuerza de los pads lista")
+    }
     foto("acida") { tocar() }
     foto("pulso") { elegirPista(1); tocar() }
     foto("prisma") { elegirPista(2); tocar() }
@@ -111,6 +143,15 @@ fun main(args: Array<String>) {
     for (t in listOf(Tipo.COBRE, Tipo.GIRO, Tipo.FIBRA, Tipo.MAREA, Tipo.PIXEL)) foto(t.clave) { agregar(t); mensajeN = 0; tocar() }
     fun Estudio.verbo() { agregar(Tipo.VERBO); mensajeN = 0; notas { listOf(60, 64, 67, 65, 64, 62, 64, 62).mapIndexed { i, n -> Nota(900 + i, i * 2f, n, 1.8f, .85f) } } }
     foto("verbo") { verbo(); tocar() }
+    // Con la cámara a un lado y al otro, como en un teléfono.
+    foto("camara") { camara = Camara(52f, 412f, 30f, true); mensajeN = 0; tocar() }
+    foto("camara-alta") { camara = Camara(52f, 385f, 40f, true); mensajeN = 0; tocar() }
+    foto("camara-baja") { camara = Camara(52f, 470f, 34f, true); mensajeN = 0; tocar() }
+    foto("teclas") { elegirPista(2); teclado.idioma = "es"; teclado.visibles = true; mensajeN = 0; tocar() }
+    foto("teclas-pulso") { elegirPista(1); teclado.idioma = "es"; teclado.visibles = true; mensajeN = 0; tocar() }
+    foto("aviso-gestos") { elegirPista(2); toqueCortado(); tocar() }
+    foto("camara-derecha") { camara = Camara(92f, 412f, 30f, false); mensajeN = 0; tocar() }
+    foto("trama-arpegio") { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Cascada")); mensajeN = 0; camara = Camara(52f, 412f, 30f, true); editandoTrama = true; tocar() }
     foto("trama") { agregar(Tipo.TRAMA); mensajeN = 0; tocar() }
     foto("trama-cables") { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Luciérnaga")); mensajeN = 0; lugar = 3; editandoTrama = true; tocar() }
     foto("verbo-letra") { verbo(); editandoLetra = true }
@@ -136,14 +177,38 @@ fun main(args: Array<String>) {
     args.getOrNull(1)?.let { m -> File(m).takeIf { it.exists() }?.let { f -> foto("importada") { recibir(f.name, f.readBytes()); mensajeN = 0; tocar() } } }
     MotorMudo.donde = 6.4
     foto("rack") { listOf(Tipo.COBRE, Tipo.GIRO, Tipo.FIBRA).forEach { agregar(it) }; mensajeN = 0; vista = Vista.AGREGAR }
+    foto("rack-reemplazar") { renombrar("Bajo del coro"); reemplazando = true; mensajeN = 0; vista = Vista.AGREGAR }
+    foto("compas") { ponerPulsos(3); mensajeN = 0; cuadrito = Cuadrito.COMPAS; tocar() }
+    foto("estilos") { elegirPista(1); abrirEstilos(); ponerEstilo(10); mensajeN = 0 }
+    foto("pulso-cumbia") { elegirPista(1); abrirEstilos(); ponerEstilo(10); cerrarEstilos(true); mensajeN = 0; tocar() }
+    foto("nombre") { elegirPista(0); mensajeN = 0; cuadrito = Cuadrito.NOMBRE }
+    foto("escala") { elegirPista(2); ponerEscala(9, 6); mensajeN = 0; cuadrito = Cuadrito.ESCALA; tocar() }
+    foto("escala-teclado") { elegirPista(2); ponerEscala(9, 6); mensajeN = 0; tocar() }
+    foto("editor-elegir") { elegirPista(2); ponerEscala(0, 2); eligiendo = true; porTiempo = true; notas { l -> l.map { it.copy(elegida = it.inicio in 4f..10f) } }; mensajeN = 0; tocar(); editar(true) }
+    foto("editor-siete") { ponerPulsos(7); mensajeN = 0; tocar(); editar(true) }
+    foto("compases") { modoCancion(true); vista = Vista.CANCION; ajustando = true; ponerZona(5, 8); insertarCompases(); mensajeN = 0 }
+    foto("exportar-ogg") { vista = Vista.EXPORTAR; formato = 3; porMaquina = true }
+    foto("botones") { vista = Vista.MIDI; esperar(TRANSPORTE, 0) }
     foto("presets") { guardarPreset("Mi bajo"); mensajeN = 0; vista = Vista.PRESETS }
     foto("midi") { conexion(listOf("Controlador de prueba"), false); mensajeN = 0; vista = Vista.MIDI }
     foto("menu") { vista = Vista.MENU }
     foto("abrir") { verCanciones() }
+    val atardecer = File("../herramientas/atardecer.jpg").readBytes()
+    foto("skins") { vista = Vista.SKINS }
+    foto("skin-editor") { skins.recibirFoto(atardecer); skins.cambiar(skins.actual.copy(nombre = "Atardecer", fondo = 0x1A1330, panel = 0x2C2148, acento = 0xFFB36B, acento2 = 0xF0708A, texto = 0xFFF4EA, sombra = .5f, desenfoque = .1f)) }
+    foto("skin-foto") { skins.recibirFoto(atardecer); skins.cambiar(skins.actual.copy(nombre = "Atardecer", fondo = 0x1A1330, panel = 0x2C2148, acento = 0xFFB36B, acento2 = 0xF0708A, texto = 0xFFF4EA, sombra = .4f, desenfoque = 0f, perillas = 2)); vista = Vista.MAQUINA; elegirPista(2) }
     // Una hoja por idioma, para revisar que los textos quepan. No van al README.
     args.getOrNull(2)?.let { d ->
-        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "cinta" to { agregar(Tipo.CINTA) }, "verbo" to { verbo() }, "trama" to { agregar(Tipo.TRAMA) }, "trama-cables" to { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Marioneta")); lugar = 5; editandoTrama = true }, "verbo-letra" to { verbo(); editandoLetra = true }, "cinta-editor" to { agregar(Tipo.CINTA); muestras.editar(true) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "pulso" to { elegirPista(1) }))
+        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "cinta" to { agregar(Tipo.CINTA) }, "verbo" to { verbo() }, "trama" to { agregar(Tipo.TRAMA) }, "trama-cables" to { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Marioneta")); lugar = 5; editandoTrama = true }, "verbo-letra" to { verbo(); editandoLetra = true }, "cinta-editor" to { agregar(Tipo.CINTA); muestras.editar(true) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR; porMaquina = true }, "compas" to { cuadrito = Cuadrito.COMPAS }, "escala" to { cuadrito = Cuadrito.ESCALA }, "estilos" to { elegirPista(1); abrirEstilos(); ponerEstilo(10) }, "pulso-cumbia" to { elegirPista(1); abrirEstilos(); ponerEstilo(10); cerrarEstilos(true) }, "compases" to { modoCancion(true); vista = Vista.CANCION; ajustando = true; ponerZona(2, 5) }, "reemplazar" to { vista = Vista.AGREGAR; reemplazando = true }, "editor-elegir" to { eligiendo = true; ponerEscala(9, 6); editar(true) }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "skins" to { vista = Vista.SKINS }, "skin-editor" to { skins.recibirFoto(atardecer) }, "pulso" to { elegirPista(1) }))
             foto("../$d/$c-$n", 1098, 494) { elegirIdioma(c); f() }
+        // Y una por skin, para revisar que todo se lea.
+        val pantallas = listOf<Pair<String, Estudio.() -> Unit>>("acida" to { tocar() }, "pulso" to { elegirPista(1); tocar() }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "cinta" to { agregar(Tipo.CINTA); muestras.editar(true) }, "verbo" to { verbo() }, "trama" to { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Marioneta")); lugar = 5; editandoTrama = true },
+            "editor" to { editar(true) }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "efectos" to { vista = Vista.EFECTOS }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "midi" to { vista = Vista.MIDI }, "estilos" to { elegirPista(1); abrirEstilos(); ponerEstilo(10) }, "asignar" to { modoAsignar() }, "skins" to { vista = Vista.SKINS })
+        for (k in Skin.fabrica) for ((n, f) in pantallas) foto("../$d/skin-${k.id}-$n", 1098, 494) { skins.elegir(k); f() }
+        foto("../$d/skin-mala", 1098, 494) { skins.editar(); skins.cual = 4; skins.ponerColor(0x2A2550); skins.cual = 0 }
+        foto("../$d/skin-defoto", 1098, 494) { skins.recibirFoto(atardecer) }
+        foto("../$d/skin-girada", 1098, 494) { skins.recibirFoto(File("../herramientas/foto-girada.jpg").readBytes()); skins.cambiar(skins.actual.copy(sombra = .3f, desenfoque = 0f)); vista = Vista.MAQUINA }
+        for (i in 0..3) foto("../$d/perillas-$i", 1098, 494) { skins.editar(); skins.cambiar(skins.actual.copy(perillas = i)); vista = Vista.MAQUINA }
     }
     // Los sonidos de fábrica, para medirlos con herramientas/laboratorio.
     File(dir, "../herramientas/laboratorio").takeIf { it.isDirectory }?.let { d ->

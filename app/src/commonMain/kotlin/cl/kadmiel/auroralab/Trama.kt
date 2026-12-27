@@ -59,7 +59,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private val Grupo.color get() = when (this) { Grupo.FUENTES -> Color(0xFF5CE8D3); Grupo.FORMA -> Color(0xFFC58BFA); Grupo.CONTROL -> Color(0xFFFFC46B); Grupo.RITMO -> Color(0xFFFF8FA8); Grupo.MEZCLA -> Color(0xFF8FA2FF); Grupo.ESPACIO -> Color(0xFF9FE36B) }
+private val Grupo.color get() = when (this) { Grupo.FUENTES -> T(0xFF5CE8D3); Grupo.FORMA -> T(0xFFC58BFA); Grupo.CONTROL -> T(0xFFFFC46B); Grupo.RITMO -> T(0xFFFF8FA8); Grupo.MEZCLA -> T(0xFF8FA2FF); Grupo.ESPACIO -> T(0xFF9FE36B) }
 private const val CONECTOR = "M5 4a2 2 0 1 0 0 4a2 2 0 1 0 0-4M19 16a2 2 0 1 0 0 4a2 2 0 1 0 0-4M7 6c8 0 2 12 10 12"
 
 /** Dónde queda cada cosa en el dibujo: el teclado a la izquierda, la salida a la derecha y doce lugares al medio. */
@@ -97,23 +97,23 @@ private fun DrawScope.montaje(e: Estudio, m: Montaje, mini: Boolean, medidor: Te
         drawText(r, topLeft = Offset(if (lado < 0) x else if (lado > 0) x - r.size.width else x - r.size.width / 2f, y - r.size.height / 2f))
     }
     fun dibujo(d: String, color: Color, c: Offset, tam: Float) = translate(c.x - tam / 2, c.y - tam / 2) { scale(tam / 24, tam / 24, Offset.Zero) { drawPath(trazo(d), color, style = Stroke(2.1f, cap = StrokeCap.Round, join = StrokeJoin.Round)) } }
-    fun enchufe(p: Offset, color: Color, lleno: Boolean) { if (mini) return; drawCircle(Color(0xFF05040C), 6 * u, p); drawCircle(color, 4.6f * u, p, style = Stroke(1.8f * u)); if (lleno) drawCircle(color, 2.6f * u, p) }
+    fun enchufe(p: Offset, color: Color, lleno: Boolean) { if (mini) return; drawCircle(T(0xFF05040C), 6 * u, p); drawCircle(color, 4.6f * u, p, style = Stroke(1.8f * u)); if (lleno) drawCircle(color, 2.6f * u, p) }
     val usadas = m.cables.toSet(); val r = CornerRadius(if (mini) 6 * u else 11 * u)
     // Los dos bordes.
     for ((caja, d, n) in listOf(Triple(pl.lugar(BORDE), "M3 6h18v12H3zM8 6v7M12 6v7M16 6v7", "Teclado"), Triple(pl.salida, "M4 9v6h4l5 4V5L8 9zM16.500 9a4.500 4.500 0 0 1 0 6", "Salida"))) {
-        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF27324A), Color(0xFF10141F)), caja.top, caja.bottom), caja.topLeft, caja.size, r)
+        drawRoundRect(Brush.verticalGradient(listOf(T(0xFF27324A), T(0xFF10141F)), caja.top, caja.bottom), caja.topLeft, caja.size, r)
         if (!mini) { dibujo(d, C.claro, Offset(caja.center.x, caja.top + 17 * u), 19 * u); rotulo(n, 12f, C.claro, caja.center.x, caja.top + 35 * u, caja.width - 8 * u, 0) }
     }
     for (i in 0 until LUGARES) {
         if (i == oculto) continue
         val caja = pl.lugar(i); val q = m.modulo(i); val si = i == elegido
         if (q == null) {
-            drawRoundRect(Color(0x40040309), caja.topLeft, caja.size, r); drawRoundRect(if (si) C.claro else Color(0x33CFDDF5), caja.topLeft, caja.size, r, style = Stroke((if (si) 2f else 1f) * u))
-            if (!mini) { val c = caja.center; val k = 7 * u; drawLine(Color(0x99CFDDF5), Offset(c.x - k, c.y), Offset(c.x + k, c.y), 2 * u, StrokeCap.Round); drawLine(Color(0x99CFDDF5), Offset(c.x, c.y - k), Offset(c.x, c.y + k), 2 * u, StrokeCap.Round) }
+            drawRoundRect(T(0x40040309), caja.topLeft, caja.size, r); drawRoundRect(if (si) C.claro else T(0x33CFDDF5), caja.topLeft, caja.size, r, style = Stroke((if (si) 2f else 1f) * u))
+            if (!mini) { val c = caja.center; val k = 7 * u; drawLine(T(0x99CFDDF5), Offset(c.x - k, c.y), Offset(c.x + k, c.y), 2 * u, StrokeCap.Round); drawLine(T(0x99CFDDF5), Offset(c.x, c.y - k), Offset(c.x, c.y + k), 2 * u, StrokeCap.Round) }
             continue
         }
         val color = q.grupo.color
-        drawRoundRect(Brush.linearGradient(listOf(color.copy(alpha = .32f), Color(0xFF111726)), caja.topLeft, caja.bottomRight), caja.topLeft, caja.size, r)
+        drawRoundRect(Brush.linearGradient(listOf(color.copy(alpha = .32f), T(0xFF111726)), caja.topLeft, caja.bottomRight), caja.topLeft, caja.size, r)
         if (si) drawRoundRect(C.claro, caja.topLeft, caja.size, r, style = Stroke(2 * u))
         if (mini) dibujo(q.dibujo, color, caja.center, 17 * u) else {
             dibujo(q.dibujo, color.copy(alpha = .5f), Offset(caja.center.x, caja.center.y + 9 * u), 26 * u); rotulo(q.nombre, 14f, C.claro, caja.center.x, caja.top + 11 * u, caja.width - 16 * u, 0)
@@ -127,8 +127,8 @@ private fun DrawScope.montaje(e: Estudio, m: Montaje, mini: Boolean, medidor: Te
     m.cables.forEachIndexed { k, c ->
         if (c < 0) return@forEachIndexed
         val suyo = elegido < 0 || k / 4 == elegido || c / 4 == elegido; val color = m.colorDe(c); val a = pl.sale(m, c / 4, c % 4).let { if (c / 4 == BORDE && c % 4 == 0 && !mini) it.copy(y = it.y + 8 * u) else it }; val b = pl.entrada(m, k / 4, k % 4); val p = cable(a, b, u); val g = if (mini) 1.7f * u else 3f * u
-        drawPath(p, Color(0x99040309), style = Stroke(g + 2.4f * u, cap = StrokeCap.Round)); drawPath(p, color.copy(alpha = if (suyo) .95f else .42f), style = Stroke(g, cap = StrokeCap.Round))
-        if (luz >= 0) for (j in 0..1) { val q = punto(a, b, u, (luz + j * .5f + k * .13f) % 1f); drawCircle(color.copy(alpha = .3f), g * 1.9f, q); drawCircle(Color.White, g * .7f, q) }
+        drawPath(p, T(0x99040309), style = Stroke(g + 2.4f * u, cap = StrokeCap.Round)); drawPath(p, color.copy(alpha = if (suyo) .95f else .42f), style = Stroke(g, cap = StrokeCap.Round))
+        if (luz >= 0) for (j in 0..1) { val q = punto(a, b, u, (luz + j * .5f + k * .13f) % 1f); drawCircle(color.copy(alpha = .3f), g * 1.9f, q); drawCircle(T(0xFFFFFFFF), g * .7f, q) }
     }
     if (!mini) {
         for (i in 0..BORDE) {
@@ -148,7 +148,7 @@ private fun PerillaDeModulo(e: Estudio, m: Montaje, i: Int, k: Int, ancho: Int, 
 @Composable
 internal fun Trama(e: Estudio) = if (e.editandoTrama) EditorDeMontaje(e) else Cuerpo(e, Tipo.TRAMA) {
     val m = e.pista.montaje ?: Montaje(); val medidor = rememberTextMeasurer(200); val l = LocalLetras.current; val q = m.modulo(e.lugar); val c = Tipo.TRAMA.color
-    Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp)).background(Color(0x6B040309)).tocable("Abrir los módulos y cables") { e.editandoTrama = true }.padding(8.dp)) {
+    Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp)).background(T(0x6B040309)).tocable("Abrir los módulos y cables") { e.editandoTrama = true }.padding(8.dp)) {
         Canvas(Modifier.fillMaxSize()) { montaje(e, m, true, medidor, l.normal, l.angosta, e.lugar) }
         Row(Modifier.align(Alignment.BottomEnd).clip(RoundedCornerShape(8.dp)).background(c).padding(9.dp, 4.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) { Icono(CONECTOR, C.fondo, Modifier.size(17.dp), 2.4f); Texto("Cables", 14.sp, C.fondo, FontWeight.SemiBold) }
     }
@@ -250,10 +250,10 @@ private fun EditorDeMontaje(e: Estudio) = Placa(Tipo.TRAMA.placa) {
         }) {
             montaje(e, m, false, medidor, l.normal, l.angosta, e.lugar, luces, arrastra); val u = 1.dp.toPx(); val p = dedo ?: return@Canvas; val pl = Plano(size.width, size.height, u, false)
             if (arrastra >= 0) { val q = m.modulo(arrastra)!!; val t = pl.lugar(0).size; drawRoundRect(q.grupo.color.copy(alpha = .75f), p - Offset(t.width / 2, t.height / 2), t, CornerRadius(11 * u)); pl.en(p)?.let { val r = pl.lugar(it); drawRoundRect(C.claro, r.topLeft, r.size, CornerRadius(11 * u), style = Stroke(2.5f * u)) } }
-            else if (desde >= 0) { val a = pl.sale(m, desde / 4, desde % 4); val b = if (cerca >= 0) pl.entrada(m, cerca / 4, cerca % 4) else p; drawPath(cable(a, b, u), m.colorDe(desde).copy(alpha = .35f), style = Stroke(9 * u, cap = StrokeCap.Round)); drawPath(cable(a, b, u), Color.White, style = Stroke(3 * u, cap = StrokeCap.Round)); drawCircle(Color.White, 6 * u, b) }
+            else if (desde >= 0) { val a = pl.sale(m, desde / 4, desde % 4); val b = if (cerca >= 0) pl.entrada(m, cerca / 4, cerca % 4) else p; drawPath(cable(a, b, u), m.colorDe(desde).copy(alpha = .35f), style = Stroke(9 * u, cap = StrokeCap.Round)); drawPath(cable(a, b, u), T(0xFFFFFFFF), style = Stroke(3 * u, cap = StrokeCap.Round)); drawCircle(T(0xFFFFFFFF), 6 * u, b) }
         }
     }
-    Row(Modifier.fillMaxWidth().height(94.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x8C040309)).padding(6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(94.dp).clip(RoundedCornerShape(10.dp)).background(T(0x8C040309)).padding(6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         val q = m.modulo(e.lugar)
         if (otro >= 0 && espera) { // el módulo tiene varias: se elige con un botón grande
             val sale = hacia >= 0; val ops = if (sale) m.salidas(otro) else m.entradas(otro)
@@ -286,7 +286,7 @@ private fun Elegir(e: Estudio, m: Montaje, modifier: Modifier, poner: (Int) -> U
     val lista = MODULOS.indices.drop(1).sortedBy { MODULOS[it]!!.grupo.ordinal }
     for (f in lista.chunked(6)) Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(5.dp)) {
         for (n in f) { val q = MODULOS[n]!!; val si = m.modulos[e.lugar] == n
-            Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp)).background(Brush.linearGradient(listOf(q.grupo.color.copy(alpha = if (si) .7f else .3f), Color(0xFF111726)))).tocable(tr("Poner {0}", tr(q.nombre))) { poner(n) }.padding(horizontal = 8.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp)).background(Brush.linearGradient(listOf(q.grupo.color.copy(alpha = if (si) .7f else .3f), T(0xFF111726)))).tocable(tr("Poner {0}", tr(q.nombre))) { poner(n) }.padding(horizontal = 8.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
                 Icono(q.dibujo, q.grupo.color, Modifier.size(21.dp), 2.2f); Column { Texto(q.nombre, 14.sp, C.claro, FontWeight.SemiBold); Texto(q.bajada, 11.sp, C.lila, ancho = Ancho.ANGOSTA) }
             }
         }

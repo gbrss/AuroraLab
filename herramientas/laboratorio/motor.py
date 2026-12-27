@@ -23,7 +23,7 @@ VOLUMEN, PAN, GRAVES, MEDIOS, AGUDOS, ECO, ESPACIO, MUDO, EFECTO1, EFECTO2 = 96,
 def compilar(fuentes=MOTOR):
     """Compila el motor y lo carga. Con otra carpeta se compara contra otra versión."""
     so = pathlib.Path(tempfile.mkdtemp()) / "motor.so"
-    subprocess.run(["g++", "-std=c++17", "-O3", "-fPIC", "-shared", f"-I{fuentes}/include", f"-I{fuentes}/src", str(AQUI / "puente.cpp"), f"{fuentes}/src/Engine.cpp", f"{fuentes}/src/Analisis.cpp", "-o", str(so)], check=True)
+    subprocess.run(["g++", "-std=c++17", "-O3", "-fPIC", "-shared", f"-I{fuentes}/include", f"-I{fuentes}/src", str(AQUI / "puente.cpp"), *map(str, sorted(pathlib.Path(fuentes, "src").glob("*.cpp"))), "-o", str(so)], check=True)
     b = C.CDLL(str(so))
     b.m_crear.restype = P
     b.m_crear.argtypes = [D]

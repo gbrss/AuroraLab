@@ -7,17 +7,20 @@
 
 namespace auroralab {
 
-// Tres bandas: 200 Hz, 1 kHz y 5 kHz, de -12 a +12 dB. Plano no gasta nada.
+// Tres bandas: 200 Hz, 1 kHz y 5 kHz, de -12 a +12 dB. Plano no gasta nada. La del medio se puede correr.
 class Ecualizador {
 public:
     void preparar(double fs) { fs_ = fs; k_ = 1.f - float(std::exp(-kCada / (0.012 * fs))); limpiar(); }
-    void limpiar() { v_ = meta_; mueve_ = false; for (int i = 0; i < 3; ++i) { b_[size_t(i)].z = {}; calcular(i); } }
+    void limpiar() { v_ = meta_; centro_ = metaCentro_; mueve_ = false; for (int i = 0; i < 3; ++i) { b_[size_t(i)].z = {}; calcular(i); } }
     void poner(int banda, float v) { if (meta_[size_t(banda)] != v) { meta_[size_t(banda)] = v; mueve_ = true; } }
+    // De 200 Hz a 6 kHz; al medio, cerca de 1 kHz.
+    void centro(float v) { const float f = 200.f * std::pow(30.f, v); if (f != metaCentro_) { metaCentro_ = f; if (centro_ <= 0) centro_ = f; mueve_ = true; } }
     bool plano() const { return !mueve_ && !b_[0].usa && !b_[1].usa && !b_[2].usa; }
     void paso(float& l, float& r) {
         // Las bandas se mueven de a poco hasta donde se pidió.
         if (mueve_ && --cuenta_ <= 0) {
             cuenta_ = kCada; mueve_ = false;
+            if (metaCentro_ > 0 && centro_ != metaCentro_) { centro_ *= std::pow(metaCentro_ / centro_, k_); if (std::fabs(centro_ / metaCentro_ - 1) < 1e-3f) centro_ = metaCentro_; else mueve_ = true; calcular(1); }
             for (size_t i = 0; i < 3; ++i) {
                 if (v_[i] == meta_[i]) continue;
                 v_[i] += (meta_[i] - v_[i]) * k_; if (std::fabs(v_[i] - meta_[i]) < 5e-4f) v_[i] = meta_[i]; else mueve_ = true;
@@ -46,7 +49,7 @@ private:
         const bool antes = b.usa;
         b.usa = std::fabs(db) > 0.02;
         if (!antes) b.z = {};
-        const double A = std::pow(10, db / 40), t = std::tan(kPi * std::min(fs_ * 0.4, i == 0 ? 200.0 : i == 1 ? 1000.0 : 5000.0) / fs_);
+        const double A = std::pow(10, db / 40), t = std::tan(kPi * std::min(fs_ * 0.4, i == 0 ? 200.0 : i == 1 ? (centro_ > 0 ? double(centro_) : 1000.0) : 5000.0) / fs_);
         double g, k, m0 = 1, m1, m2;
         if (i == 0) { g = t / std::sqrt(A); k = std::sqrt(2.0); m1 = k * (A - 1); m2 = A * A - 1; }
         else if (i == 1) { g = t; k = 1.43 / A; m1 = k * (A * A - 1); m2 = 0; }
@@ -55,11 +58,37 @@ private:
         b.a1 = float(a1); b.a2 = float(g * a1); b.a3 = float(g * g * a1); b.m0 = float(m0); b.m1 = float(m1); b.m2 = float(m2);
     }
     double fs_ = 48000;
-    float k_ = 0.02f;
+    float k_ = 0.02f, centro_ = 0, metaCentro_ = 0;
     int cuenta_ = 0;
     bool mueve_ = false;
     std::array<float, 3> v_{0.5f, 0.5f, 0.5f}, meta_{0.5f, 0.5f, 0.5f};
     std::array<Banda, 3> b_{};
+};
+
+// Anchura del canal. Al medio no toca nada; hacia abajo junta los lados hasta dejarlos iguales y hacia
+// arriba los separa. A lo que suena igual en los dos lados le agrega una diferencia corta, que
+// desaparece al sumarlos: en un parlante solo se oye como siempre.
+class Ancho {
+public:
+    void preparar(double fs) { a_ = unsigned(std::min(kM - 1.0, 0.0113 * fs)); b_ = unsigned(std::min(double(kM), 0.0179 * fs)); limpiar(); }
+    void limpiar() { d_.fill(0); v_ = meta_; quieto_ = 1 << 20; }
+    void poner(float v) { meta_ = v; }
+    bool usa() const { return meta_ != 0.5f || v_ != 0.5f; }
+    bool colea() const { return usa() && quieto_ <= int(b_); }
+    void paso(float& l, float& r) {
+        v_ += (meta_ - v_) * 0.002f; if (std::fabs(meta_ - v_) < 1e-5f) v_ = meta_;
+        const float m = 0.5f * (l + r), abre = std::max(0.f, v_ * 2 - 1); float s = 0.5f * (l - r);
+        d_[w_ & kM] = m;
+        s = s * (v_ * 2) + (d_[(w_ - a_) & kM] - d_[(w_ - b_) & kM]) * abre * 0.45f; ++w_;
+        if (std::fabs(m) + std::fabs(s) > 1e-5f) quieto_ = 0; else if (quieto_ < (1 << 20)) ++quieto_;
+        l = m + s; r = m - s;
+    }
+private:
+    static constexpr unsigned kM = 4095;
+    std::array<float, size_t(kM) + 1> d_{};
+    unsigned w_ = 0, a_ = 542, b_ = 859;
+    int quieto_ = 1 << 20;
+    float v_ = 0.5f, meta_ = 0.5f;
 };
 
 // Eco que rebota de lado a lado, a tempo.

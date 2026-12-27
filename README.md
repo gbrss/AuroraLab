@@ -7,12 +7,12 @@
 **Un estudio de música completo para Android, Windows y Linux, con motor de audio propio y código abierto.**<br>
 Gratis, sin cuentas, sin anuncios y sin conexión.
 
-[![Android](https://img.shields.io/badge/⬇_Android-8_o_superior-2dd4bf?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-android)
+[![Android](https://img.shields.io/badge/⬇_Android-9_o_superior-2dd4bf?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-android)
 [![Windows](https://img.shields.io/badge/⬇_Windows-10_u_11-818cf8?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-windows)
 [![Linux](https://img.shields.io/badge/⬇_Linux-Debian_y_Ubuntu-e85fd9?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-linux)
 [![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
-![Versión](https://img.shields.io/badge/versión-0.7.0_de_prueba-a855f7)
+![Versión](https://img.shields.io/badge/versión-0.9.0_de_prueba-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
 ![C++17](https://img.shields.io/badge/motor-C++17-00599c?logo=cplusplus&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/interfaz-Kotlin-7f52ff?logo=kotlin&logoColor=white)
@@ -43,21 +43,24 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 | 👾 **Píxel** | El sonido se escribe con fórmulas de 8 bits, y dos de ellas se mezclan |
 | 📼 **Cinta** | Sampler con 36 instrumentos grabados de verdad: piano, guitarras, cuerdas, vientos, percusión y batería. También toca tus propios sonidos |
 | 🎤 **Verbo** | Canta la letra que escribas, en español: mujer, hombre, niño, robot, coro, gigante o susurro. También es un vocoder que canta con tu voz grabada o con otra máquina |
-| 🔌 **Trama** | Sintetizador modular: doce lugares, 26 módulos y cables que se tiran con el dedo. Trae 15 montajes listos |
+| 🔌 **Trama** | Sintetizador modular: doce lugares, 27 módulos y cables que se tiran con el dedo. Trae 25 montajes listos, diez de ellos arpegios |
 | 🎙️ **Tus sonidos** | Impórtalos en WAV, FLAC, MP3, OGG, AIFF o SFZ, o grábalos con el micrófono. AuroraLab reconoce la nota, busca el bucle y los corta en golpes |
 | ✨ **Efectos** | 24 distintos, con hasta cuatro perillas: distorsión, compresor, coro, flanger, fases, retardo, sala, ecualizador, cabina, vinilo, puerta y más. Dos por máquina y dos en el máster |
 | 📈 **Automatización** | Cualquier perilla se mueve sola: grábala en vivo o dibuja su curva |
-| 📤 **Exportar** | Canción, zona o patrón a WAV en estéreo, y las notas a MIDI |
-| 🎚️ **Mezcla y máster** | Hasta 14 máquinas con ecualizador, eco a tempo, reverberación, lado, silencio y solo |
-| 🗂️ **Canción** | Línea de tiempo para poner, mover, alargar y repetir patrones, de hasta 999 compases |
+| 📤 **Exportar** | Canción, zona o patrón a WAV u OGG, todo junto o cada máquina en su archivo, y las notas a MIDI |
+| 🎚️ **Mezcla y máster** | Hasta 14 máquinas con ecualizador, eco a tempo, reverberación, lado, anchura, silencio y solo. En el máster, ecualizador y limitador siempre a mano |
+| 🗂️ **Canción** | Línea de tiempo para poner, mover, alargar y repetir patrones, de hasta 999 compases, e insertar o quitar compases en medio |
 | 🎼 **Patrones** | 64 patrones de 1 a 8 compases, con notas de cualquier largo y fuerza propia |
-| ✏️ **Editor táctil** | Dibujar, elegir, copiar, pegar, imán, zoom y 80 pasos de deshacer |
+| ✏️ **Editor táctil** | Dibujar, elegir por zona o por tiempo, transponer, copiar, pegar, imán, zoom, y 80 pasos de deshacer y rehacer |
+| 🥁 **Estilos** | 18 ritmos listos para Pulso, de rock y metal a cumbia, salsa y reggaetón, cada uno con base, variación y remate |
+| 🎶 **Escalas** | Fija el teclado a una de doce escalas y no hay nota fuera de lugar, tampoco desde tu controlador |
 | ⏺️ **Grabación en vivo** | Compensa la latencia de la salida de audio y ajusta las notas a la rejilla |
-| 🎹 **Controlador USB** | Reconoce controladores MIDI al conectarlos y maneja cualquier perilla de la app |
+| 🎹 **Controlador USB** | Reconoce controladores MIDI al conectarlos y maneja cualquier perilla de la app, y también reproducir, detener y grabar |
 | 💾 **Archivos** | Canciones y presets de cada máquina para guardar, importar, exportar y compartir |
-| ⏱️ **Ritmo** | Tempo de 40 a 240 BPM, marcación por toques, metrónomo y shuffle |
+| ⏱️ **Ritmo** | Compases de 3/4 a 7/4, tempo de 40 a 240 BPM, marcación por toques, metrónomo y shuffle |
 | ⚡ **Baja latencia** | AAudio u OpenSL ES en Android, WASAPI en Windows, PulseAudio, ALSA o JACK en Linux |
 | 🔄 **Se actualiza sola** | Avisa cuando hay una versión nueva y la instala desde el menú |
+| 🎨 **Skins** | Nueve listas, claras y oscuras, y un editor para hacer la tuya: colores, estilo de perillas y foto de fondo |
 | 🌍 **Seis idiomas** | Español, inglés, francés, portugués, alemán y ruso |
 | 🔒 **Privado** | Nada tuyo sale del equipo. El micrófono se pide recién si quieres grabar |
 
@@ -141,9 +144,25 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 
 <img src="docs/mezcla.png" alt="Un canal por máquina" width="760">
 
+### Máster
+
+<img src="docs/master.png" alt="Eco, espacio, ecualizador, limitador y volumen de la salida" width="760">
+
+### Escalas
+
+<img src="docs/escala.png" alt="Doce escalas para el teclado" width="760">
+
 ### Editor de patrones
 
 <img src="docs/editor.png" alt="Editor de notas con herramientas y fuerza" width="760">
+
+### Skins
+
+<img src="docs/skins.png" alt="Skins de fábrica" width="760">
+
+<img src="docs/skin-editor.png" alt="Editor de skins, con cinco colores y una foto de fondo" width="760">
+
+<img src="docs/skin-foto.png" alt="Prisma con una skin propia" width="760">
 
 </div>
 
@@ -170,9 +189,14 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 
 | Tecla | Acción |
 | --- | --- |
-| **Z** a **M**, y **Q** a **I** | Tocar dos octavas, con las teclas negras en la fila de arriba |
+| **A** a **Ñ** | Tocar las teclas blancas |
+| **W E T Y U O P** | Tocar las negras |
+| **Z** y **X** | Bajar y subir la octava |
+| **1** a **0** | Elegir la fuerza |
+| **Shift** | Sostener las notas mientras está abajo |
 | **Espacio** | Reproducir o detener |
 | **Ctrl + Z** | Deshacer |
+| **Ctrl + Y** | Rehacer |
 
 ### 📈 Automatizar una perilla
 
@@ -181,7 +205,30 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 
 ### 📤 Exportar
 
-Abre **Menú > Exportar o compartir**, elige WAV, MIDI o proyecto y qué parte quieres. El WAV se calcula más rápido que en vivo y sin cortes.
+Abre **Menú > Exportar o compartir**, elige WAV, OGG, MIDI o proyecto y qué parte quieres. El audio se calcula más rápido que en vivo y sin cortes.
+
+Con **Por máquina** sale un ZIP con un archivo de audio para cada una, todos del mismo largo, para mezclarlos en otro programa. Llevan su canal, sus efectos, el eco y el espacio, pero no los efectos, el ecualizador ni el limitador del máster.
+
+### 🎼 Compás y estructura
+
+- Toca **4/4**, a la derecha, para cambiar el compás de toda la canción.
+- En **Canción**, abre **Compases**, elige un tramo en la regla y pulsa **Insertar** o **Quitar**: lo que sigue se corre solo, y los patrones cortados continúan donde iban.
+- Los golpes de **Pulso** responden a dónde los tocas: arriba suenan suave y, mientras más abajo, más fuerte. Al grabar queda esa fuerza.
+- En **Pulso**, abre **Estilos** y toca uno para oírlo en el patrón. Trae su batería y, si quieres, su tempo.
+- Toca dos veces el título de una máquina para cambiarle el nombre.
+- En **Rack** también puedes cambiarle el nombre, duplicarla con sus patrones o reemplazarla por otra sin perder los patrones, la canción ni la mezcla.
+
+### 🎨 Hacer una skin
+
+En **Menú**, entra a **Skins** y toca una para usarla. Con **Crear la mía** partes de la que tengas puesta:
+
+- Son cinco colores: fondo, paneles, dos acentos y texto. Los demás tonos salen de ellos, y cada máquina conserva uno propio.
+- Las perillas tienen cuatro estilos: luces, aguja, anillo y plano.
+- Puedes poner una foto de fondo, oscurecerla, desenfocarla y tomar los colores de ella.
+- Si algo cuesta leerlo, aparece un aviso, y **Corregir** ajusta la luz lo justo.
+- Mientras la haces puedes recorrer toda la app para verla. Al guardarla, queda junto a las demás.
+
+Una skin se exporta como archivo `.auroraskin`, con su foto adentro. La foto se achica y se le quitan los datos de la cámara, como el lugar y la fecha.
 
 ### 🔄 Actualizar
 
@@ -238,12 +285,13 @@ Al abrir, AuroraLab consulta el número de la última versión. Si hay una nueva
 | **Fuentes** | Oscilador, Enjambre, Operador, Ruido, Cuerda |
 | **Forma** | Filtro, Escalera, Vocal, Anillo, Pliegue, Bits |
 | **Control** | Envolvente, Golpe, Vaivén, Azar, Control, Comparar |
-| **Ritmo** | Reloj, Secuencia, Escala |
+| **Ritmo** | Arpegio, Reloj, Secuencia, Escala |
 | **Mezcla** | Nivel, Mezcla, Cruce |
 | **Espacio** | Eco, Coro, Lados |
 
 - Sin cable, las fuentes siguen la tecla y las envolventes, la puerta: con un oscilador unido a la salida ya suena.
 - Lo que entra por **Nota** se suma a la tecla, así una secuencia se toca en cualquier tono.
+- **Arpegio** no necesita cables: ponlo en un lugar, mantén un acorde y lo toca nota por nota, al tempo de la canción. Puede subir, bajar, ir y volver, ir al azar, seguir el orden en que tocas o repetir el acorde.
 - Un cable puede volver hacia atrás. Lo que se descontrola satura, pero no revienta.
 - Arrastra un módulo desde su centro para cambiarlo de lugar: sus cables lo siguen.
 
@@ -260,6 +308,7 @@ Se respetan notas, fuerza, pedal, volumen y lado. Si el archivo cambia de tempo,
 1. Conéctalo por USB. Si el teléfono lo necesita, usa un adaptador OTG.
 2. Abre **MIDI**: aparecerá solo.
 3. Para usar sus perillas, pulsa **Asignar una perilla**, toca la que quieras y mueve la del controlador.
+4. Para sus botones, toca **Reproducir**, **Detener** o **Grabar** en esa misma pantalla y aprieta el del controlador. Los que mandan mensajes de transporte MIDI o MMC funcionan sin asignarlos.
 
 ### 💾 Formato de los presets
 
@@ -289,6 +338,9 @@ Un archivo `.aurora` es texto JSON. Cada parámetro va de 0 a 1 y los que falten
 - [x] Cinta, un sampler con instrumentos grabados y tus propios sonidos, también en Pulso
 - [x] Verbo, una voz que canta tu letra, y vocoder
 - [x] Trama, un sintetizador modular con cables
+- [x] Compases de 3/4 a 7/4, escalas, máster fijo, exportar por máquina y en OGG
+- [x] Skins, y un editor para hacer las propias
+- [ ] Estilos para bajos y acordes, primeros pasos y canciones de ejemplo
 - [ ] Ajustes según el uso real, y versión 1.0
 - [ ] [Comunidad](docs/COMUNIDAD.md): compartir sonidos, skins y canciones, remixes y colaboraciones
 
@@ -355,6 +407,7 @@ app/src/
 herramientas/
   laboratorio/          Mide el sonido: clics, ruido digital, sonoridad y consumo
   instrumentos.py       Arma los instrumentos de Cinta con grabaciones de dominio público
+  golpes.py             Sintetiza las baterías Perreo y Dembow de Pulso
   prueba_android.py     Usa la app en un Android emulado
 ```
 
@@ -369,11 +422,11 @@ Copyright © 2026 [Kadmiel Software](https://kadmiel.cl). AuroraLab es software 
 
 Usa [Oboe](https://github.com/google/oboe) y [Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) (Apache 2.0), [miniaudio](https://github.com/mackron/miniaudio) (dominio público o MIT-0) y las tipografías [Saira](https://github.com/Omnibus-Type/Saira) ([OFL](docs/LICENCIA-Saira.txt)) y, en ruso, [Roboto Condensed](https://github.com/googlefonts/roboto-classic) ([OFL](docs/LICENCIA-Roboto.txt)).
 
-Los archivos de audio se abren con [dr_libs](https://github.com/mackron/dr_libs) y [stb_vorbis](https://github.com/nothings/stb), ambas de dominio público o MIT.
+Los archivos de audio se abren con [dr_libs](https://github.com/mackron/dr_libs) y [stb_vorbis](https://github.com/nothings/stb), ambas de dominio público o MIT. Los OGG se escriben con [libogg](https://github.com/xiph/ogg) y [libvorbis](https://github.com/xiph/vorbis), de Xiph.Org ([BSD](docs/LICENCIA-Xiph.txt)).
 
 ### 🎻 Instrumentos grabados
 
-Los instrumentos de Cinta y las baterías de Pulso parten de colecciones que sus autores dejaron en el dominio público ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.es)). Gracias a quienes las grabaron:
+Las baterías Perreo y Dembow de Pulso se sintetizaron para AuroraLab. Los instrumentos de Cinta y las demás baterías grabadas de Pulso parten de colecciones que sus autores dejaron en el dominio público ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.es)). Gracias a quienes las grabaron:
 
 | Colección | Autores | Qué aporta |
 | --- | --- | --- |

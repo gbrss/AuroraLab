@@ -28,7 +28,23 @@ object Fabrica {
         p("Trueno", listOf(30, 55, 92, 76), listOf(30, 60, 85, 68), listOf(32, 60, 88, 62), listOf(30, 60, 80, 62), listOf(34, 40, 55, 59), listOf(32, 40, 85, 55), listOf(30, 70, 88, 69), listOf(28, 50, 80, 52)),
         k("Acústica", "pulso_acustica"),
         k("Latina", "pulso_latina"),
-        p("Juguete", listOf(76, 85, 35, 78), listOf(80, 40, 30, 68), listOf(80, 60, 30, 66), listOf(82, 40, 45, 68), listOf(80, 20, 35, 66), listOf(78, 20, 45, 62), listOf(80, 80, 40, 72), listOf(80, 80, 45, 62))
+        p("Juguete", listOf(76, 85, 35, 78), listOf(80, 40, 30, 68), listOf(80, 60, 30, 66), listOf(82, 40, 45, 68), listOf(80, 20, 35, 66), listOf(78, 20, 45, 62), listOf(80, 80, 40, 72), listOf(80, 80, 45, 62)),
+        k("Perreo", "pulso_perreo"),
+        k("Dembow", "pulso_dembow"),
+        p("Trampa", listOf(26, 60, 97, 87), listOf(60, 85, 28, 80), listOf(46, 80, 48, 74), listOf(70, 80, 18, 92), listOf(70, 35, 14, 97), listOf(66, 35, 58, 72), listOf(28, 40, 80, 75), listOf(72, 30, 30, 71)),
+        p("Bodega", listOf(44, 85, 50, 81), listOf(48, 65, 45, 69), listOf(52, 75, 52, 76), listOf(56, 60, 30, 83), listOf(52, 60, 26, 78), listOf(50, 60, 60, 70), listOf(50, 50, 50, 71), listOf(48, 60, 35, 71)),
+        p("Fábrica", listOf(36, 95, 58, 87), listOf(38, 90, 30, 70), listOf(40, 85, 60, 70), listOf(30, 90, 45, 79), listOf(42, 75, 16, 75), listOf(38, 75, 55, 62), listOf(30, 80, 65, 75), listOf(26, 85, 50, 69)),
+        p("Cartón", listOf(48, 70, 42, 81), listOf(40, 90, 34, 76), listOf(40, 70, 38, 79), listOf(44, 60, 40, 77), listOf(40, 50, 30, 75), listOf(38, 50, 50, 63), listOf(44, 60, 42, 77), listOf(46, 40, 30, 71)),
+        p("Terciopelo", listOf(38, 30, 60, 77), listOf(56, 45, 30, 80), listOf(58, 45, 36, 76), listOf(52, 25, 40, 86), listOf(62, 20, 22, 92), listOf(60, 20, 48, 72), listOf(40, 30, 60, 71), listOf(64, 20, 25, 71)),
+        p("Ochentas", listOf(46, 75, 45, 81), listOf(44, 80, 72, 68), listOf(50, 70, 62, 72), listOf(60, 60, 40, 76), listOf(46, 55, 22, 81), listOf(44, 55, 62, 68), listOf(56, 85, 72, 77), listOf(50, 60, 40, 73)),
+        p("Polvo", listOf(52, 45, 34, 77), listOf(52, 55, 40, 77), listOf(46, 40, 45, 74), listOf(48, 50, 30, 90), listOf(34, 55, 34, 72), listOf(32, 50, 70, 61), listOf(50, 45, 48, 75), listOf(44, 30, 28, 73)),
+        k("Rock", "pulso_rock"),
+        k("Metal", "pulso_metal"),
+        k("Cumbia", "pulso_cumbia"),
+        k("Bachata", "pulso_bachata"),
+        k("Merengue", "pulso_merengue"),
+        k("Bossa", "pulso_bossa"),
+        k("Samba", "pulso_samba")
     )
     private val prisma = listOf(
         s("Rocío"),

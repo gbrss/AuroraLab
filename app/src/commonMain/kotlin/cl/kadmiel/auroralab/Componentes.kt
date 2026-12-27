@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -76,11 +77,20 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import org.jetbrains.compose.resources.Font as FuenteRes
 
+/** Los colores de la interfaz, según la skin. */
 object C {
-    val fondo = Color(0xFF040309); val riel = Color(0xFF0A0817); val tecla = Color(0xFF1D1940); val activo = Color(0xFF3A3374)
-    val calipso = Color(0xFF7FF0E0); val acida = Color(0xFF2DD4BF); val violeta = Color(0xFFA855F7); val indigo = Color(0xFF7C86FF); val fucsia = Color(0xFFE667DC)
-    val claro = Color(0xFFE9FFFB); val lila = Color(0xFFCFCBF1); val rotulo = Color(0xFFA9F5EA); val rojo = Color(0xFFFF5C7A); val apagado = Color(0xFF9A93C7); val ambar = Color(0xFFFFB45C)
+    private val t get() = Pintura.tinte
+    val fondo get() = Color(t.fondo); val riel get() = Color(t.riel); val tecla get() = Color(t.tecla); val activo get() = Color(t.activo)
+    val calipso get() = Color(t.calipso); val acida get() = Color(t.acida); val violeta get() = Color(t.violeta); val indigo get() = Color(t.indigo); val fucsia get() = Color(t.fucsia)
+    val claro get() = Color(t.claro); val lila get() = Color(t.lila); val rotulo get() = Color(t.rotulo); val rojo get() = Color(t.rojo); val apagado get() = Color(t.apagado); val ambar get() = Color(t.ambar)
 }
+/** Un color de Aurora, 0xAARRGGBB, llevado a la skin. */
+fun T(argb: Long) = Color(Pintura.tinte.pinta(argb.toInt()))
+/** Con una foto de fondo, las placas la dejan ver. */
+fun Color.sobreFoto(parte: Float) = if (Pintura.tinte.skin.imagen.isEmpty()) this else copy(alpha = alpha * parte)
+/** Lo mismo para el piano, que en una skin clara no se da vuelta. */
+fun Tp(argb: Long) = Color(Pintura.tinte.tecla(argb.toInt()))
+private fun Tm(argb: Long) = Color(Pintura.tinte.maquina(argb.toInt()))
 
 class Letras(val normal: FontFamily, val angosta: FontFamily, val ancha: FontFamily)
 val LocalLetras = staticCompositionLocalOf<Letras> { error("sin tipografía") }
@@ -138,14 +148,14 @@ fun Icono(d: String, color: Color, modifier: Modifier = Modifier, grosor: Float 
 /** Marco hundido, como los de un equipo de rack. */
 @Composable
 fun Seccion(titulo: String?, modifier: Modifier = Modifier, color: Color = C.lila, alTocar: (() -> Unit)? = null, contenido: @Composable () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(9.dp)).background(Color(0x6B040309)), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.clip(RoundedCornerShape(9.dp)).background(T(0x6B040309)), horizontalAlignment = Alignment.CenterHorizontally) {
         if (titulo != null) Texto(titulo, 12.sp, color, FontWeight.SemiBold, modifier = (if (alTocar == null) Modifier.align(Alignment.Start) else Modifier.fillMaxWidth().tocable(tr("Sonido de {0}", tr(titulo)), accion = alTocar)).then(Modifier.margen(8, 5)))
         Box(Modifier.weight(1f), Alignment.Center) { contenido() }
     }
 }
 
-val Tipo.color get() = when (this) { Tipo.ACIDA -> C.acida; Tipo.PULSO -> C.violeta; Tipo.PRISMA -> C.indigo; Tipo.VELO -> C.fucsia; Tipo.COBRE -> Color(0xFFF2A26B); Tipo.GIRO -> Color(0xFFFF7F93); Tipo.FIBRA -> Color(0xFF9FE36B); Tipo.MAREA -> Color(0xFF55BFFA); Tipo.PIXEL -> Color(0xFFFFD95E); Tipo.CINTA -> Color(0xFFF1DDB8); Tipo.VERBO -> Color(0xFFFF9BC2); Tipo.TRAMA -> Color(0xFFBFD6F2) }
-val Tipo.placa get() = when (this) { Tipo.ACIDA -> listOf(Color(0xFF123C46), Color(0xFF0A1424)); Tipo.PULSO -> listOf(Color(0xFF3B1C6B), Color(0xFF120A26)); Tipo.PRISMA -> listOf(Color(0xFF27307F), Color(0xFF0C0E2C)); Tipo.VELO -> listOf(Color(0xFF5E2260), Color(0xFF1B0A26)); Tipo.COBRE -> listOf(Color(0xFF63361F), Color(0xFF1C0D14)); Tipo.GIRO -> listOf(Color(0xFF692438), Color(0xFF1D0A18)); Tipo.FIBRA -> listOf(Color(0xFF24502B), Color(0xFF0A1716)); Tipo.MAREA -> listOf(Color(0xFF134A78), Color(0xFF081227)); Tipo.PIXEL -> listOf(Color(0xFF56470F), Color(0xFF181207)); Tipo.CINTA -> listOf(Color(0xFF51453F), Color(0xFF151018)); Tipo.VERBO -> listOf(Color(0xFF6A2350), Color(0xFF1A0A1E)); Tipo.TRAMA -> listOf(Color(0xFF33445F), Color(0xFF0A0F1B)) }
+val Tipo.color get() = when (this) { Tipo.ACIDA -> C.acida; Tipo.PULSO -> Tm(0xFFA855F7); Tipo.PRISMA -> Tm(0xFF7C86FF); Tipo.VELO -> Tm(0xFFE667DC); Tipo.COBRE -> Tm(0xFFF2A26B); Tipo.GIRO -> Tm(0xFFFF7F93); Tipo.FIBRA -> Tm(0xFF9FE36B); Tipo.MAREA -> Tm(0xFF55BFFA); Tipo.PIXEL -> Tm(0xFFFFD95E); Tipo.CINTA -> Tm(0xFFF1DDB8); Tipo.VERBO -> Tm(0xFFFF9BC2); Tipo.TRAMA -> Tm(0xFFBFD6F2) }
+val Tipo.placa get() = when (this) { Tipo.ACIDA -> listOf(T(0xFF123C46), T(0xFF0A1424)); Tipo.PULSO -> listOf(T(0xFF3B1C6B), T(0xFF120A26)); Tipo.PRISMA -> listOf(T(0xFF27307F), T(0xFF0C0E2C)); Tipo.VELO -> listOf(T(0xFF5E2260), T(0xFF1B0A26)); Tipo.COBRE -> listOf(T(0xFF63361F), T(0xFF1C0D14)); Tipo.GIRO -> listOf(T(0xFF692438), T(0xFF1D0A18)); Tipo.FIBRA -> listOf(T(0xFF24502B), T(0xFF0A1716)); Tipo.MAREA -> listOf(T(0xFF134A78), T(0xFF081227)); Tipo.PIXEL -> listOf(T(0xFF56470F), T(0xFF181207)); Tipo.CINTA -> listOf(T(0xFF51453F), T(0xFF151018)); Tipo.VERBO -> listOf(T(0xFF6A2350), T(0xFF1A0A1E)); Tipo.TRAMA -> listOf(T(0xFF33445F), T(0xFF0A0F1B)) }
 val Tipo.dibujo get() = when (this) { Tipo.ACIDA -> "M3 18L12 5v13L21 5"; Tipo.PULSO -> "M5 9v10M10 4v15M15 8v11M20 12v7"; Tipo.PRISMA -> "M12 4L3 19h18zM12 4v15"; Tipo.VELO -> "M3 18c4 0 3-12 7-12s3 9 6 9 2-6 5-6"; Tipo.COBRE -> "M12 3v5M8 8h8l2 9H6zM10 17a2 2 0 0 0 4 0"; Tipo.GIRO -> "M5 4v16M10 4v11M15 4v14M20 4v8"; Tipo.FIBRA -> "M4 5c5 5 11 5 16 0M4 12h16M4 19c5-5 11-5 16 0"; Tipo.MAREA -> "M2 9l6-4v8l6-4v8l6-4M2 17l6-3"; Tipo.PIXEL -> "M4 16v-4h4V8h4v4h4v4h4"; Tipo.CINTA -> "M3 6h18v12H3zM6 11.500a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M14 11.500a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"; Tipo.VERBO -> "M3 11c3-1 5-4 7-4 1 0 1 1 2 1s1-1 2-1c2 0 4 3 7 4-2 4-5 7-9 7s-7-3-9-7zM3 11h18"; Tipo.TRAMA -> "M5 4a2 2 0 1 0 0 4a2 2 0 1 0 0-4M19 16a2 2 0 1 0 0 4a2 2 0 1 0 0-4M19 4a2 2 0 1 0 0 4a2 2 0 1 0 0-4M7 6c7 0 3 12 10 12M5 16v4M5 8c0 6 8 4 12-1" }
 
 /** El color de un control también cuenta en qué va la asignación al controlador. */
@@ -187,7 +197,7 @@ fun Modifier.girar(nombre: String, valor: Float, inicial: Float, recorrido: Dp, 
 @Composable
 fun PerillaLibre(nombre: String, valor: Float, tam: Dp, ancho: Dp, color: Color, inicial: Float, centrada: Boolean = false, marcada: Boolean = false, empieza: () -> Unit = {}, termina: () -> Unit = {}, alTocar: (() -> Unit)? = null, etiqueta: String = nombre, vivo: (() -> Float)? = null, cambia: (Float) -> Unit) =
     Column(Modifier.width(ancho).girar(etiqueta, valor, inicial, 150.dp, empieza, termina, alTocar, cambia), horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.size(tam, tam * .92f)) { cara(vivo?.invoke() ?: valor, color, centrada, marcada); if (vivo != null) drawCircle(Color(0xFFFFB45C), size.width * .05f, Offset(size.width * .5f, size.height * .97f)) }
+        Canvas(Modifier.size(tam, tam * .92f)) { cara(vivo?.invoke() ?: valor, color, centrada, marcada); if (vivo != null) drawCircle(C.ambar, size.width * .05f, Offset(size.width * .5f, size.height * .97f)) }
         Texto(nombre, if (tam > 80.dp) 14.sp else 12.sp, C.rotulo, ancho = Ancho.ANGOSTA)
     }
 
@@ -199,9 +209,9 @@ fun Deslizador(e: Estudio, pista: Int, par: Par, alto: Dp, color: Color, ancho: 
         drawLine(C.fondo, Offset(x, a), Offset(x, b), 9 * u, StrokeCap.Round)
         drawLine(c.copy(alpha = .75f), Offset(x, y), Offset(x, b), 3 * u, StrokeCap.Round)
         val w = size.width.coerceAtMost(36 * u)
-        drawRoundRect(Color(0x99040309), Offset(x - w / 2, y - 9 * u), Size(w, 22 * u), CornerRadius(5 * u))
-        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF6A62B4), Color(0xFF2C2660)), y - 11 * u, y + 11 * u), Offset(x - w / 2, y - 11 * u), Size(w, 21 * u), CornerRadius(5 * u))
-        drawLine(if (marcada) C.fucsia else if (e.automatizado(pista, par.i)) Color(0xFFFFB45C) else c, Offset(x - w * .3f, y - .5f * u), Offset(x + w * .3f, y - .5f * u), 3 * u, StrokeCap.Round)
+        drawRoundRect(T(0x99040309), Offset(x - w / 2, y - 9 * u), Size(w, 22 * u), CornerRadius(5 * u))
+        drawRoundRect(Brush.verticalGradient(listOf(T(0xFF6A62B4), T(0xFF2C2660)), y - 11 * u, y + 11 * u), Offset(x - w / 2, y - 11 * u), Size(w, 21 * u), CornerRadius(5 * u))
+        drawLine(if (marcada) C.fucsia else if (e.automatizado(pista, par.i)) C.ambar else c, Offset(x - w * .3f, y - .5f * u), Offset(x + w * .3f, y - .5f * u), 3 * u, StrokeCap.Round)
     }
 }
 
@@ -213,28 +223,53 @@ fun Medidor(e: Estudio, pista: Int, color: Color, modifier: Modifier) = Canvas(m
     drawRect(Brush.verticalGradient(listOf(C.claro, color, color)), Offset(0f, size.height * (1 - v)), Size(size.width, size.height * v))
 }
 
-/** Anillo de trece luces y una tapa con brillo arriba a la izquierda. */
-private fun DrawScope.cara(v: Float, color: Color, centrada: Boolean, marcada: Boolean) {
-    val k = size.width / 60f; val c = Offset(30 * k, 30 * k); val r = 25 * k; val grueso = 3.4f * k
-    val a = if (centrada) (if (v >= .5f) 6 else (v * 13).toInt()) else 0
-    val b = if (centrada) (if (v >= .5f) max(7, ceil(v * 13).toInt()) else 7) else (v * 13).roundToInt()
-    for (i in 0 until 13) drawArc(if (i in a until b) color else C.activo, 135f + i * 270f / 13 + 1.5f, 270f / 13 - 7f, false, Offset(c.x - r, c.y - r), Size(2 * r, 2 * r), style = Stroke(grueso))
-    drawCircle(Color(0x99040309), 19 * k, Offset(c.x, c.y + 2 * k))
-    drawCircle(Brush.radialGradient(0f to Color(0xFF6A62B4), .5f to Color(0xFF2C2660), 1f to Color(0xFF100D28), center = Offset(25 * k, 21 * k), radius = 32 * k), 18.5f * k, c)
-    rotate(v * 270 - 135, c) { drawLine(C.claro, Offset(c.x, 14.5f * k), Offset(c.x, 22.5f * k), 3 * k, StrokeCap.Round) }
-    if (marcada) drawCircle(C.fucsia, 4 * k, Offset(30 * k, 51 * k))
+/** Una perilla con el estilo y los colores de la skin: anillo de luces, aguja, anillo entero o plana. */
+internal fun DrawScope.cara(v: Float, color: Color, centrada: Boolean, marcada: Boolean, q: Tinte = Pintura.tinte) {
+    val k = size.width / 60f; val c = Offset(30 * k, 30 * k); val r = 25 * k; val gira = v * 270 - 135; val claro = Color(q.claro); val activo = Color(q.activo)
+    fun arco(color: Color, desde: Float, hasta: Float, radio: Float, grueso: Float) = drawArc(color, 135 + 270 * desde, 270 * (hasta - desde), false, Offset(c.x - radio, c.y - radio), Size(2 * radio, 2 * radio), style = Stroke(grueso, cap = StrokeCap.Round))
+    val de = if (centrada) minOf(v, .5f) else 0f; val hasta = if (centrada) max(v, .5f) else v
+    fun tapa(radio: Float) {
+        drawCircle(Color(q.pinta(0x99040309.toInt())), radio + .5f * k, Offset(c.x, c.y + 2 * k))
+        drawCircle(Brush.radialGradient(0f to Color(q.pinta(0xFF6A62B4.toInt())), .5f to Color(q.pinta(0xFF2C2660.toInt())), 1f to Color(q.pinta(0xFF100D28.toInt())), center = Offset(25 * k, 21 * k), radius = 32 * k), radio, c)
+    }
+    when (q.skin.perillas) {
+        1 -> {
+            for (i in 0..10) rotate(i * 27f - 135, c) { val si = i / 10f in de - .01f..hasta + .01f; drawLine(if (si) color else activo, Offset(c.x, 3 * k), Offset(c.x, (if (i % 5 == 0) 8.5f else 7f) * k), 2 * k, StrokeCap.Round) }
+            drawCircle(Color(q.fondo), 19.5f * k, c); drawCircle(activo, 19.5f * k, c, style = Stroke(1.5f * k))
+            rotate(gira, c) { drawLine(color, Offset(c.x, c.y + 5 * k), Offset(c.x, 13 * k), 3 * k, StrokeCap.Round) }
+            drawCircle(claro, 3.6f * k, c)
+        }
+        2 -> {
+            arco(activo, 0f, 1f, r - k, 5.5f * k); if (hasta - de > .004f) arco(color, de, hasta, r - k, 5.5f * k)
+            tapa(16 * k)
+            rotate(gira, c) { drawCircle(claro, 3.4f * k, Offset(c.x, c.y - r + k)) }
+        }
+        3 -> {
+            arco(activo, 0f, 1f, r, 2.2f * k); if (hasta - de > .004f) arco(color, de, hasta, r, 2.2f * k)
+            drawCircle(activo, 19.5f * k, c)
+            rotate(gira, c) { drawLine(claro, Offset(c.x, 13 * k), Offset(c.x, 21 * k), 3.4f * k, StrokeCap.Round) }
+        }
+        else -> {
+            val a = if (centrada) (if (v >= .5f) 6 else (v * 13).toInt()) else 0
+            val b = if (centrada) (if (v >= .5f) max(7, ceil(v * 13).toInt()) else 7) else (v * 13).roundToInt()
+            for (i in 0 until 13) drawArc(if (i in a until b) color else activo, 135f + i * 270f / 13 + 1.5f, 270f / 13 - 7f, false, Offset(c.x - r, c.y - r), Size(2 * r, 2 * r), style = Stroke(3.4f * k))
+            tapa(18.5f * k)
+            rotate(gira, c) { drawLine(claro, Offset(c.x, 14.5f * k), Offset(c.x, 22.5f * k), 3 * k, StrokeCap.Round) }
+        }
+    }
+    if (marcada) drawCircle(Color(q.fucsia), 4 * k, Offset(30 * k, 51 * k))
 }
 
-private val colores = listOf(C.acida, C.violeta, C.indigo, C.fucsia)
 private fun cortina(c: Color) = Brush.verticalGradient(0f to c.copy(alpha = 0f), .4f to c.copy(alpha = .4f), .84f to c, .92f to C.claro.copy(alpha = .85f), 1f to c.copy(alpha = 0f), startY = 0f, endY = 100f)
-private val cortinas = colores.map(::cortina)
+private var cortinasDe: Tinte? = null; private var hechas = emptyList<Brush>()
+private val cortinas: List<Brush> get() { if (cortinasDe !== Pintura.tinte) { hechas = listOf(C.acida, C.violeta).map(::cortina); cortinasDe = Pintura.tinte }; return hechas }
 
 /** La aurora respira sola y crece con el sonido. */
 @Composable
 fun Aurora(e: Estudio, tiempo: () -> Float, modifier: Modifier = Modifier) {
     val onda = remember { FloatArray(900) }; val camino = remember { Path() }
     Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(C.fondo).semantics { contentDescription = tr("Lo que está sonando") }) {
-        val t = tiempo(); val lv = (e.nivel * 1.6f).coerceIn(0f, 1f); val w = size.width; val h = size.height; val u = 1.dp.toPx()
+        val t = tiempo(); val lv = (e.nivel * 1.6f).coerceIn(0f, 1f); val w = size.width; val h = size.height; val u = 1.dp.toPx(); val telas = cortinas; val clara = Pintura.tinte.clara
         for ((capa, fuerza, o) in listOf(Triple(1, .6f, 2.1f), Triple(0, 1f, 0f))) {
             var a = -20f
             while (a < w / u + 20) {
@@ -242,7 +277,7 @@ fun Aurora(e: Estudio, tiempo: () -> Float, modifier: Modifier = Modifier) {
                 val largo = h * (.5f + .4f * lv) * (.75f + .35f * n) * fuerza
                 val y = h * (.84f + .07f * sin(a * .03f + t * .4f + o)); val x = (a + 14 * sin(a * .035f + t * .35f + o)) * u
                 withTransform({ translate(x, y - largo); scale(1f, largo * 1.12f / 100f, Offset.Zero) }) {
-                    drawRect(cortinas[capa], Offset.Zero, Size(9 * u, 100f), alpha = ((.16f + .14f * n + .3f * lv) * fuerza).coerceIn(.02f, 1f), blendMode = BlendMode.Plus)
+                    drawRect(telas[capa], Offset.Zero, Size(9 * u, 100f), alpha = ((.16f + .14f * n + .3f * lv) * fuerza).coerceIn(.02f, 1f), blendMode = if (clara) BlendMode.SrcOver else BlendMode.Plus)
                 }
                 a += 5f
             }
@@ -261,23 +296,25 @@ fun Aurora(e: Estudio, tiempo: () -> Float, modifier: Modifier = Modifier) {
 }
 
 /** Varios dedos a la vez y arrastre entre teclas. Cada dedo recuerda en qué pista tocó. */
-private fun Modifier.dedos(e: Estudio, clave: Any, nota: (Float, Float, Float, Float) -> Int): Modifier = pointerInput(clave) {
+private fun Modifier.dedos(e: Estudio, clave: Any, fuerza: (Float) -> Float = { .8f + .2f * it.coerceIn(0f, 1f) }, nota: (Float, Float, Float, Float) -> Int): Modifier = pointerInput(clave) {
     val pista = e.p.sel
     awaitPointerEventScope {
         val dedos = HashMap<Long, Int>()
         try {
             while (true) {
-                for (c in awaitPointerEvent().changes) {
+                val v = awaitPointerEvent(); if (v.changes.any { it.pressed && it.type == PointerType.Touch }) e.teclado.visibles = false
+                for (c in v.changes) {
                     val id = c.id.value; val antes = dedos[id]
                     val n = if (c.pressed) nota(c.position.x, c.position.y, size.width.toFloat(), size.height.toFloat()) else null
                     if (n != antes && (antes != null || !c.previousPressed)) {
-                        if (n != null) { e.motor.notaOn(pista, n, .8f + .2f * (c.position.y / size.height).coerceIn(0f, 1f)); dedos[id] = n }
+                        if (n != null) { e.motor.notaOn(pista, n, fuerza(c.position.y / size.height)); dedos[id] = n }
                         if (antes != null) { if (dedos.none { it.key != id && it.value == antes }) e.motor.notaOff(pista, antes); if (n == null) dedos.remove(id) }
                     }
                     c.consume()
                 }
+                e.dedos = dedos.size
             }
-        } finally { dedos.values.forEach { e.motor.notaOff(pista, it) } }
+        } finally { e.dedos = 0; dedos.values.forEach { e.motor.notaOff(pista, it) } }
     }
 }
 
@@ -292,45 +329,51 @@ fun Teclado(e: Estudio, modifier: Modifier = Modifier, zona: IntRange? = null) {
         val i = (x / k).toInt().coerceIn(0, 14)
         return base + i / 7 * 12 + blancas[i % 7]
     }
+    val escala = if (e.pista.esBateria) Escalas.TODAS else e.p.mascara
     val l = LocalLetras.current
     val medidor = androidx.compose.ui.text.rememberTextMeasurer()
-    Canvas(modifier.clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)).background(C.fondo).semantics { contentDescription = tr("Teclado") }.dedos(e, e.p.sel to base, ::nota)) {
+    Canvas(modifier.clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)).background(Tp(0xFF040309)).semantics { contentDescription = tr("Teclado") + if (e.teclas.isEmpty()) "" else ". " + tr("Suena {0}", e.teclas.sorted().joinToString(", ") { nombreNota(it) }) }.dedos(e, e.p.sel to base, nota = ::nota)) {
+        fun letra(t: String, o: Offset, c: Color) { val m = medidor.measure(t, TextStyle(c, 17.sp, FontWeight.Bold, fontFamily = l.normal)); drawText(m, topLeft = o - Offset(m.size.width / 2f, m.size.height / 2f)) }
         val k = size.width / 15; val u = 1.dp.toPx(); val r = CornerRadius(6 * u); val luz = Brush.verticalGradient(listOf(color, C.calipso))
         for (i in 0 until 15) {
             val n = base + i / 7 * 12 + blancas[i % 7]
-            drawRoundRect(if (n in e.teclas) luz else Brush.verticalGradient(0f to Color(0xFF9B94D2), .72f to Color(0xFFDAD6F6), 1f to Color(0xFFB7B1E6)), Offset(i * k + u, 4 * u), Size(k - 2 * u, size.height - 4 * u), r)
-            if (zona != null && n !in zona) drawRoundRect(Color(0x8C040309), Offset(i * k + u, 4 * u), Size(k - 2 * u, size.height - 4 * u), r)
+            drawRoundRect(if (n in e.teclas) luz else Brush.verticalGradient(0f to Tp(0xFF9B94D2), .72f to Tp(0xFFDAD6F6), 1f to Tp(0xFFB7B1E6)), Offset(i * k + u, 4 * u), Size(k - 2 * u, size.height - 4 * u), r)
+            if ((zona != null && n !in zona) || !Escalas.tiene(escala, n)) drawRoundRect(Tp(0x8C040309), Offset(i * k + u, 4 * u), Size(k - 2 * u, size.height - 4 * u), r)
             if (i % 7 == 0) {
-                val m = medidor.measure(nombreNota(n), TextStyle(Color(0xFF2A2550), 11.sp, FontWeight.Bold, fontFamily = l.normal))
+                val m = medidor.measure(nombreNota(n), TextStyle(Tp(0xFF2A2550), 11.sp, FontWeight.Bold, fontFamily = l.normal))
                 drawText(m, topLeft = Offset(i * k + (k - m.size.width) / 2, size.height - m.size.height - 5 * u))
             }
+            e.teclado.letra(n - base)?.let { letra(it, Offset(i * k + k / 2, size.height - 38 * u), Tp(0xFF2A2550)) }
         }
         for (i in 0 until 14) {
             val n = base + i / 7 * 12 + blancas[i % 7] + 1
             if (!esNegra(n)) continue
             val x = (i + 1) * k - k * .32f; val h = size.height * .58f
-            drawRoundRect(Color(0xFF3A3374), Offset(x, 4 * u), Size(k * .64f, h), r)
-            drawRoundRect(if (n in e.teclas) luz else Brush.verticalGradient(listOf(Color(0xFF2C2660), Color(0xFF0C0A1C))), Offset(x, 4 * u), Size(k * .64f, h - 7 * u), r)
+            drawRoundRect(Tp(0xFF3A3374), Offset(x, 4 * u), Size(k * .64f, h), r)
+            drawRoundRect(if (n in e.teclas) luz else Brush.verticalGradient(listOf(Tp(0xFF2C2660), Tp(0xFF0C0A1C))), Offset(x, 4 * u), Size(k * .64f, h - 7 * u), r)
+            if (escala != Escalas.TODAS && Escalas.tiene(escala, n)) drawRoundRect(color, Offset(x + k * .2f, h - 9 * u), Size(k * .24f, 4 * u), CornerRadius(2 * u))
+            e.teclado.letra(n - base)?.let { letra(it, Offset(x + k * .32f, h - 17 * u), Tp(0xFFFFFFFF)) }
         }
     }
 }
 
-/** Los ocho golpes de Pulso. Se encienden al tocarlos y cuando los toca el patrón. */
+/** Los ocho golpes de Pulso. Mientras más abajo se tocan, más fuerte suenan. Se encienden según su fuerza, con el dedo o con el patrón. */
 @Composable
 fun Golpes(e: Estudio, modifier: Modifier = Modifier, elegido: Int = -1) {
     val l = LocalLetras.current; val medidor = androidx.compose.ui.text.rememberTextMeasurer()
-    Canvas(modifier.semantics { contentDescription = tr("Golpes") }.dedos(e, e.p.sel) { x, _, w, _ -> NOTAS_PULSO[(x / w * 8).toInt().coerceIn(0, 7)] }) {
+    Canvas(modifier.semantics { contentDescription = tr("Golpes") }.dedos(e, e.p.sel, ::fuerzaDelPad) { x, _, w, _ -> NOTAS_PULSO[(x / w * 8).toInt().coerceIn(0, 7)] }) {
         val g = 5.dp.toPx(); val k = (size.width + g) / 8; val u = 1.dp.toPx(); val r = CornerRadius(12 * u)
         val pos = if (e.posicion >= 0 && !e.p.cancion) (e.posicion % e.patron.pasos).toFloat() else -9f
         for (i in 0 until 8) {
-            var luz = if (e.teclas.any { golpeDe(it) == i }) 1f else 0f
+            var luz = if (e.teclas.any { golpeDe(it) == i }) .25f + .75f * e.fuerzas[i] else 0f
             if (pos >= 0) for (n in e.patron.visibles) { val d = pos - n.inicio; if (d in 0f..1.6f && golpeDe(n.altura) == i) luz = max(luz, (1 - d / 1.6f) * (.4f + .6f * n.fuerza)) }
             val o = Offset(i * k, 0f); val t = Size(k - g, size.height)
-            drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF2A1454), Color(0xFF4A2288))), o, t, r)
-            if (luz > 0) drawRoundRect(Brush.radialGradient(listOf(C.claro.copy(alpha = luz * .9f), C.violeta.copy(alpha = luz * .85f), C.violeta.copy(alpha = 0f)), Offset(o.x + t.width / 2, size.height * .5f), size.height * .85f), o, t, r)
-            if (i == elegido) drawRoundRect(C.calipso, o + Offset(u, u), Size(t.width - 2 * u, t.height - 2 * u), r, Stroke(2 * u)) else drawRoundRect(Color(0x33E9FFFB), o, t, r, Stroke(u))
-            val m = medidor.measure(tr(GOLPES[i]), TextStyle(C.claro, 15.sp, FontWeight.SemiBold, fontFamily = l.normal))
+            drawRoundRect(Brush.verticalGradient(listOf(T(0xFF1C0D3A), T(0xFF5B2BA6))), o, t, r)
+            if (luz > 0) drawRoundRect(Brush.radialGradient(listOf((if (Pintura.tinte.clara) Tipo.PULSO.color else C.claro).copy(alpha = luz * .9f), Tipo.PULSO.color.copy(alpha = luz * .85f), Tipo.PULSO.color.copy(alpha = 0f)), Offset(o.x + t.width / 2, size.height * .5f), size.height * .85f), o, t, r)
+            if (i == elegido) drawRoundRect(C.calipso, o + Offset(u, u), Size(t.width - 2 * u, t.height - 2 * u), r, Stroke(2 * u)) else drawRoundRect(T(0x33E9FFFB), o, t, r, Stroke(u))
+            val m = medidor.measure(tr(e.pista.golpes[i]), TextStyle(C.claro, 15.sp, FontWeight.SemiBold, fontFamily = l.normal))
             drawText(m, topLeft = Offset(o.x + (t.width - m.size.width) / 2, size.height - m.size.height - 8 * u))
+            e.teclado.letraDeGolpe(i)?.let { x -> val q = medidor.measure(x, TextStyle(C.calipso, 17.sp, FontWeight.Bold, fontFamily = l.normal)); drawText(q, topLeft = Offset(o.x + (t.width - q.size.width) / 2, 7 * u)) }
         }
     }
 }
@@ -363,7 +406,7 @@ fun Barras(e: Estudio, cuantas: Int, modifier: Modifier = Modifier, rotulos: Lis
         for (i in 0 until cuantas) {
             val v = if (e.automatizado(pista, i)) e.vivo(pista, i) else e.valor(pista, i); val y = a + h * (1 - v); val f = i / (cuantas - 1f)
             // En el órgano, las barras llevan los tres colores de siempre.
-            val c = if (rotulos != null) (if (i < 2) Color(0xFFB0673E) else if (i in listOf(2, 3, 5, 8)) C.claro else Color(0xFF8A83C9)) else if (f < .5f) androidx.compose.ui.graphics.lerp(C.fucsia, C.indigo, f * 2) else androidx.compose.ui.graphics.lerp(C.indigo, C.acida, f * 2 - 1)
+            val c = if (rotulos != null) (if (i < 2) T(0xFFB0673E) else if (i in listOf(2, 3, 5, 8)) C.claro else T(0xFF8A83C9)) else if (f < .5f) androidx.compose.ui.graphics.lerp(C.fucsia, C.indigo, f * 2) else androidx.compose.ui.graphics.lerp(C.indigo, C.acida, f * 2 - 1)
             val d = pista * PARAMS + i; val luz = if (e.esperando == d) C.rojo else if (e.asignando && d in e.controles.values) C.fucsia else c
             drawRect(Brush.verticalGradient(listOf(luz.copy(alpha = .95f), luz.copy(alpha = .3f)), y, base + 1), Offset(i * w + 2 * u, y), Size(w - 4 * u, base - y))
             drawRoundRect(if (rotulos != null) tipo.color else C.claro, Offset(i * w + 2 * u, y - 1.5f * u), Size(w - 4 * u, 3 * u), CornerRadius(1.5f * u))
