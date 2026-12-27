@@ -199,7 +199,19 @@ pid = sh(f"pidof {APP}").strip()
 revisar("proceso vivo", bool(pid), pid)
 revisar("salida de audio abierta", bool(pid) and re.search(rf"\b{pid}\b", pistas) is not None or "AAudio" in sh("dumpsys media.aaudio"))
 revisar("parte en el idioma del teléfono", hay('"Rack"') and hay("Edit"))
+if int(sh("getprop ro.build.version.sdk")) >= 31:
+    # Si la pantalla cambia de tamaño con la app abierta, debe seguir ocupándola entera.
+    sh("wm size 720x1480")
+    time.sleep(6)
+    foto("1-otro-tamaño")
+    encogida = re.search(r"SizeCompatScale=.*|areBoundsLetterboxed=true", sh("dumpsys activity activities"))
+    sh("wm size reset")
+    time.sleep(6)
+    revisar("ocupa toda la pantalla si cambia de tamaño", al_frente() and not encogida, encogida.group() if encogida else "")
 revisar("abre el menú", ir(32, 32, "Close"))
+if fallas:
+    foto("3-menu")
+    sys.exit("No parte bien: no vale la pena seguir. " + ", ".join(fallas))
 for idioma, palabra in (("Deutsch", "Schließen"), ("Русский", "Закрыть"), ("Español", "Cerrar")):
     revisar("idioma " + idioma, buscar(f"^\\s*{idioma}\\s*$") and hay(palabra))
     foto("2-" + idioma[:2])
@@ -577,7 +589,9 @@ time.sleep(2)
 foto("14-toques-al-azar")
 log = adb("logcat", "-d")
 (salida / "logcat.txt").write_text(log)
-malos = [l for l in log.splitlines() if re.search(r"FATAL EXCEPTION|Fatal signal|ANR in " + re.escape(APP), l)]
+# A veces se cae uiautomator, con que esta prueba lee la pantalla: ese proceso no es la app.
+lector = {l.split()[2] for l in log.splitlines() if "at com.android.commands.uiautomator" in l}
+malos = [l for l in log.splitlines() if re.search(r"FATAL EXCEPTION|Fatal signal|ANR in " + re.escape(APP), l) and l.split()[2] not in lector]
 revisar("sin cierres", not malos and sh(f"pidof {APP}").strip() == pid, "\n".join(malos[:5]))
 if malos:
     i = log.index(malos[0])

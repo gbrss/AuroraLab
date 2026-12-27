@@ -2,6 +2,7 @@ Ritmos listos por estilo, quince baterías nuevas y una corrección importante a
 
 **Corregido**
 - Al pasar de una máquina a otra mientras suena, **el sonido ya no se corta**. Tampoco al cambiar la escala.
+- En Android 12 o superior, la app ya no queda encogida si la pantalla cambia de tamaño.
 
 **Pulso**
 - **Estilos**: 18 ritmos con base, variación y remate. Rock, metal, pop, funk, R&B, hip hop, trap, reggaetón, house, techno, cumbia, salsa, bachata, merengue, bossa nova, samba, balada y vals.

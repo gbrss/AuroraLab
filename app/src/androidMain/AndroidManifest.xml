@@ -26,6 +26,10 @@
             android:launchMode="singleTask"
             android:resizeableActivity="false"
             android:screenOrientation="sensorLandscape">
+            <!-- Sin esto, Android 12 o más nuevo puede dejar la app encogida, con un aviso para reiniciarla, si la pantalla cambia de tamaño. -->
+            <meta-data
+                android:name="android.supports_size_changes"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
