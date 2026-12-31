@@ -1,0 +1,64 @@
+{
+  "version": "0.11.0",
+  "fecha": "2026-12-31",
+  "notas": "Para sonar menos a máquina y empezar más rápido.\n\n- **Humanizar**: en el editor, corre un poco cada golpe y le cambia la fuerza. Deshacer lo quita.\n- **Probabilidad por nota**: elige cuántas veces suena cada una, donde antes solo estaba la fuerza.\n- **Máster de un toque**: Limpio, Cálido, Brillante, Más graves o Fuerte.\n- **Volumen percibido**: un medidor en LUFS, para saber si tu canción quedó suave o muy fuerte.\n- **Canciones de ejemplo**: house, reggaetón y cumbia, en **Abrir**.\n- **Primeros pasos**: una guía corta la primera vez, y siempre disponible en el Menú.\n\n| Sistema | Archivo |\n| --- | --- |\n| Android 9 o superior | `AuroraLab-Android.apk` |\n| Windows 10 u 11 | `AuroraLab-Windows.msi`, o el `.zip` sin instalar |\n| Debian, Ubuntu y derivados | `AuroraLab-Linux.deb` |\n| Otras distribuciones de Linux | `AuroraLab-Linux.tar.gz` |\n\nWindows mostrará un aviso porque el instalador no está firmado.\n",
+  "resumen": {
+    "es": [
+      "Humanizar y probabilidad por nota",
+      "Máster de un toque y medidor de volumen percibido",
+      "Canciones de ejemplo y guía de primeros pasos"
+    ],
+    "en": [
+      "Humanize and per-note chance",
+      "One-touch master and a loudness meter",
+      "Demo songs and a getting-started guide"
+    ],
+    "fr": [
+      "Humaniser et probabilité par note",
+      "Master en une touche et mesure du niveau perçu",
+      "Morceaux d'exemple et guide de démarrage"
+    ],
+    "pt": [
+      "Humanizar e chance por nota",
+      "Master em um toque e medidor de volume percebido",
+      "Músicas de exemplo e guia de primeiros passos"
+    ],
+    "de": [
+      "Humanisieren und Wahrscheinlichkeit pro Note",
+      "Ein-Tipp-Master und Lautheitsanzeige",
+      "Beispielsongs und eine Einstiegshilfe"
+    ],
+    "ru": [
+      "Оживление и шанс для каждой ноты",
+      "Мастер в одно касание и измеритель громкости",
+      "Примеры песен и руководство для начала"
+    ]
+  },
+  "archivos": {
+    "android": {
+      "url": "https://github.com/gbrss/AuroraLab/releases/download/v0.11.0/AuroraLab-Android.apk",
+      "sha256": "27f5d61d9e9fc6b706f9eaa423201f916080f0735891198c5ce503c864232cdc",
+      "bytes": 36525995
+    },
+    "msi": {
+      "url": "https://github.com/gbrss/AuroraLab/releases/download/v0.11.0/AuroraLab-Windows.msi",
+      "sha256": "14483a6b28f785358d5ba9e5992c79935e7c4ebb29fe78ff8cfd613abed489a7",
+      "bytes": 64909716
+    },
+    "zip": {
+      "url": "https://github.com/gbrss/AuroraLab/releases/download/v0.11.0/AuroraLab-Windows.zip",
+      "sha256": "717c1bebfa33121bbd80b890c4bf6888821094b5b35d9f10fd549f3de2e86c36",
+      "bytes": 62603340
+    },
+    "deb": {
+      "url": "https://github.com/gbrss/AuroraLab/releases/download/v0.11.0/AuroraLab-Linux.deb",
+      "sha256": "c5e17aef72a44a578f607ced83ae047bd140f741d97626c73006ab90c1788aae",
+      "bytes": 61491240
+    },
+    "tar": {
+      "url": "https://github.com/gbrss/AuroraLab/releases/download/v0.11.0/AuroraLab-Linux.tar.gz",
+      "sha256": "c7231be86f6844313fa6120a17e8c602a16ce04d1b01dfef7b7887a97d22916f",
+      "bytes": 70634232
+    }
+  }
+}
