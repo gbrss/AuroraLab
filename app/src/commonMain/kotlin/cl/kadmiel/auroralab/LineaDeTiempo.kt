@@ -49,13 +49,15 @@ private val NOMBRES = 92.dp
 @Composable
 fun Cancion(e: Estudio) = Placa(listOf(T(0xFF1B3A63), T(0xFF0A1024))) {
     val total = e.p.compases
-    if (e.ajustando) AjustarCompases(e) else Cabecera(e, "Canción", "Línea de tiempo", if (total == 0) "Toca la línea para poner el patrón elegido" else if (e.p.repetir) e.p.zona?.let { tr("Se repite del {0} al {1}, de {2}", it.first + 1, it.second, total) } ?: tr("Se repite entera, {0} compases", total) else tr("{0} compases, {1}", total, duracion(total * e.p.pulsos, e.p.tempo))) {
+    val elegida = e.secciones.elegida
+    if (elegida != null) AjustarSeccion(e, elegida) else if (e.ajustando) AjustarCompases(e) else Cabecera(e, "Canción", "Línea de tiempo", if (total == 0) "Toca la línea para poner el patrón elegido" else if (e.p.repetir) e.p.zona?.let { tr("Se repite del {0} al {1}, de {2}", it.first + 1, it.second, total) } ?: tr("Se repite entera, {0} compases", total) else tr("{0} compases, {1}", total, duracion(total * e.p.pulsos, e.p.tempo))) {
         val m = Modifier.fillMaxHeight()
         Boton("Duplicar", m.width(76.dp), tenue = e.clipsElegidos == 0) { e.duplicarClips() }
         Boton("Borrar", m.width(64.dp), tenue = e.clipsElegidos == 0) { e.borrarClips() }
         Boton("Compases", m.width(80.dp), etiqueta = "Insertar o quitar compases") { e.ajustando = true }
         Boton(tr("Ver {0}", e.verCompases), m.width(70.dp), etiqueta = tr("Se ven {0} compases, cambiar", e.verCompases)) { e.verCompases = if (e.verCompases >= 128) 8 else e.verCompases * 2; e.verDesde = e.verDesde / e.verCompases * e.verCompases }
     }
+    Row(Modifier.fillMaxWidth().height(30.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) { Texto("Secciones", 14.sp, C.lila, FontWeight.SemiBold, modifier = Modifier.width(NOMBRES).padding(start = 8.dp)); FranjaDeSecciones(e, Modifier.weight(1f).fillMaxHeight()) }
     val sube = fila(e, "línea de tiempo")
     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
         val alto = max(44f, maxHeight.value / max(4, e.p.pistas.size)).dp
@@ -140,6 +142,7 @@ private fun Trozos(e: Estudio, modifier: Modifier, subir: (Float) -> Unit) {
         val n = e.p.pistas.size; val alto = size.height / n; val px = size.width / e.verCompases; val u = 1.dp.toPx(); val desde = e.verDesde
         for (i in 0 until n) { if (i % 2 == 1) drawRect(T(0x40040309), Offset(0f, i * alto), Size(size.width, alto)); drawLine(T(0xB3040309), Offset(0f, (i + 1) * alto), Offset(size.width, (i + 1) * alto), 2 * u) }
         for (b in 0..e.verCompases) if (e.verCompases <= 32 || (desde + b) % 4 == 0) drawLine(if ((desde + b) % 4 == 0) T(0x66CFCBF1) else T(0x24CFCBF1), Offset(b * px, 0f), Offset(b * px, size.height), u)
+        for (s in e.p.secciones) for (b in listOf(s.inicio, s.fin)) if (b in desde..desde + e.verCompases) drawLine(colorDeSeccion(s.color).copy(alpha = .75f), Offset((b - desde) * px, 0f), Offset((b - desde) * px, size.height), 1.5f * u)
         e.p.pistas.forEachIndexed { i, q ->
             val color = q.tipo.color
             for (c in q.clips) {

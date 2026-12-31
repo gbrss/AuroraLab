@@ -50,15 +50,15 @@ class Skins(private val e: Estudio, private val sistema: Sistema) {
     fun cancelar() { borrador = null; usar(todas.find { it.id == antes.id } ?: Skin.AURORA); limpiarFotos() }
     fun guardar(nombre: String): Boolean {
         val s = borrador ?: return false; val n = Archivos.limpiar(nombre)
-        if (n.isEmpty()) { e.decir("Escribe un nombre para la skin"); return false }
-        if (todas.any { it.id != s.id && it.nombre.equals(n, true) }) { e.decir("Ya hay una skin con ese nombre"); return false }
+        if (n.isEmpty()) { e.decir("Escribe un nombre para el tema"); return false }
+        if (todas.any { it.id != s.id && it.nombre.equals(n, true) }) { e.decir("Ya hay un tema con ese nombre"); return false }
         // Con textos que no se leen no se podría ni volver a elegir otra.
         val lista = s.copy(nombre = n).let { if (4 in it.ilegibles()) it.legible() else it }
         propias = if (propias.any { it.id == s.id }) propias.map { if (it.id == s.id) lista else it } else propias + lista
-        borrador = null; usar(lista); guardarLista(); limpiarFotos(); e.decir("{0} guardada", n)
+        borrador = null; usar(lista); guardarLista(); limpiarFotos(); e.decir("{0} guardado", n)
         return true
     }
-    fun borrar(s: Skin) { propias = propias - s; if (actual.id == s.id) usar(Skin.AURORA); guardarLista(); limpiarFotos(); e.decir("{0} borrada", s.nombre) }
+    fun borrar(s: Skin) { propias = propias - s; if (actual.id == s.id) usar(Skin.AURORA); guardarLista(); limpiarFotos(); e.decir("{0} borrado", s.nombre) }
 
     /** La foto se guarda achicada, y sin los datos de dónde o cuándo se tomó. */
     fun recibirFoto(b: ByteArray) {
@@ -71,6 +71,16 @@ class Skins(private val e: Estudio, private val sistema: Sistema) {
     }
     fun quitarFoto() { colores = null; borrador?.let { cambiar(it.copy(imagen = "")) } }
     fun coloresDeLaFoto() { val s = borrador ?: return; colores?.let { cambiar(Skin.deFoto(it, s)) } }
+    /** Agrega las que no estén ya, con otro nombre si se repite. Devuelve cuántas. */
+    fun sumar(l: List<Skin>): Int {
+        var van = 0
+        for (s in l) {
+            if (propias.any { it.copy(id = "") == s.copy(id = "") }) continue
+            var n = s.nombre; var i = 2; while (todas.any { it.nombre.equals(n, true) }) n = "${s.nombre.take(21)} ${i++}"
+            propias = propias + s.copy(id = Skin.PROPIA + ((propias.maxOfOrNull { it.id.removePrefix(Skin.PROPIA).toIntOrNull() ?: 0 } ?: 0) + 1), nombre = n).legible(); van++
+        }
+        if (van > 0) guardarLista(); limpiarFotos(); return van
+    }
     /** Borra las fotos que ya no usa ninguna. */
     private fun limpiarFotos() { val usadas = propias.map { it.imagen }.toSet(); sistema.listar(CARPETA).filter { it.endsWith(".jpg") && it !in usadas }.forEach { sistema.borrar(ruta(it)) } }
 
@@ -86,7 +96,7 @@ class Skins(private val e: Estudio, private val sistema: Sistema) {
         val nueva = s.copy(id = Skin.PROPIA + ((propias.maxOfOrNull { it.id.removePrefix(Skin.PROPIA).toIntOrNull() ?: 0 } ?: 0) + 1), nombre = n, imagen = "").legible()
         var foto = ""
         sistema.enFondo({ if (b != null) sistema.achicar(b, LADO)?.let { x -> foto = sistema.huella(x).take(32) + ".jpg"; if (!sistema.escribirBytes(ruta(foto), x)) foto = "" } }) {
-            val lista = nueva.copy(imagen = foto); propias = propias + lista; usar(lista); guardarLista(); e.vista = Vista.SKINS; e.decir("{0} importada", n)
+            val lista = nueva.copy(imagen = foto); propias = propias + lista; usar(lista); guardarLista(); e.vista = Vista.SKINS; e.decir("{0} importado", n)
         }
         return true
     }

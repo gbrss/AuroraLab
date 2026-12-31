@@ -47,6 +47,10 @@ interface Motor {
     /** Si es [libre], suena esa nota aunque la pista tenga una escala. */
     fun notaOn(pista: Int, n: Int, fuerza: Float, libre: Boolean = false)
     fun notaOff(pista: Int, n: Int)
+    /** Mientras se mantiene apretado un golpe de Pulso, se repite cada tantos pasos. Cero no repite. */
+    fun repeticion(pasos: Float)
+    /** Con qué fuerza sigue repitiéndose un golpe apretado. */
+    fun presion(pista: Int, n: Int, fuerza: Float)
     fun pistaMidi(pista: Int)
     /** El parámetro -1 cancela o suelta. */
     fun aprender(pista: Int, p: Int)
@@ -56,6 +60,7 @@ interface Motor {
     fun posicion(): Double
     fun sonando(): Boolean
     fun nivel(): Float
+    /** El de cada pista y, después, izquierda y derecha de cada una y de la salida. */
     fun niveles(destino: FloatArray)
     /** Los parámetros de una pista como suenan ahora, con la automatización. */
     fun vivos(pista: Int, destino: FloatArray)
@@ -184,7 +189,7 @@ object Px { const val A = 0; const val B = 1; const val C = 2; const val MEZCLA 
 object Ci { const val AFINAR = 0; const val FINO = 1; const val INICIO = 2; const val DESLIZAR = 3; const val FILTRO = 4; const val CORTE = 5; const val RESO = 6; const val ENV = 7; const val ATAQUE = 8; const val CAIDA = 9; const val SOSTEN = 10; const val SOLTAR = 11; const val RITMO = 12; const val FONDO = 13; const val DESTINO = 14; const val TOQUE = 15; const val ANCHURA = 16; const val MODO = 17; const val VOLUMEN = 18 }
 object Vb { const val FUENTE = 0; const val MODO = 1; const val VOCES = 2; const val BOCA = 3; const val TIMBRE = 4; const val HUMANO = 5; const val AIRE = 6; const val CONSONANTES = 7; const val RAPIDEZ = 8; const val CORO = 9; const val SUB = 10; const val DESLIZAR = 11; const val RITMO = 12; const val FONDO = 13; const val ATAQUE = 14; const val SOLTAR = 15; const val VELOCIDAD = 16; const val BANDAS = 17; const val ESCUCHA = 18; const val ANCHURA = 19; const val VOLUMEN = 20 }
 val FUENTES = listOf("Letra", "Tu voz", "Máquina"); val MODOS_VERBO = listOf("Sílabas", "Frase"); val VOCES_VERBO = listOf("Varias", "Una")
-object Ca { const val VOLUMEN = 96; const val LADO = 97; const val GRAVES = 98; const val MEDIOS = 99; const val AGUDOS = 100; const val ECO = 101; const val ESPACIO = 102; const val MUDO = 103; const val EFECTO = 104; const val ANCHO = 116 }
+object Ca { const val VOLUMEN = 96; const val LADO = 97; const val GRAVES = 98; const val MEDIOS = 99; const val AGUDOS = 100; const val ECO = 101; const val ESPACIO = 102; const val MUDO = 103; const val EFECTO = 104; const val ANCHO = 116; const val BOMBEO = 117; const val VUELTA = 118 }
 object Ma { const val VOLUMEN = 8; const val EFECTO = 9; const val GRAVES = 21; const val MEDIOS = 22; const val FRECUENCIA = 23; const val AGUDOS = 24; const val FUERZA = 25; const val TECHO = 26; const val SOLTAR = 27; const val LIMITADOR = 28 }
 
 /** Relación de frecuencia de cada operador de Cobre. Igual que en el motor. */
@@ -286,7 +291,8 @@ private fun espacios(desde: Int) = (0..1).flatMap { k -> listOf("clase" to 0f, "
 
 object Mezcla {
     val canal = pares(Triple("volumen", "Volumen", .75f), Triple("lado", "Lado", .5f), Triple("graves", "Graves", .5f), Triple("medios", "Medios", .5f), Triple("agudos", "Agudos", .5f),
-        Triple("eco", "Eco", 0f), Triple("espacio", "Espacio", 0f), Triple("mudo", "Mudo", 0f), centrados = setOf("lado", "graves", "medios", "agudos"), desde = CANAL) + espacios(Ca.EFECTO) + Par(Ca.ANCHO, "anchura", "Anchura", .5f, true)
+        Triple("eco", "Eco", 0f), Triple("espacio", "Espacio", 0f), Triple("mudo", "Mudo", 0f), centrados = setOf("lado", "graves", "medios", "agudos"), desde = CANAL) + espacios(Ca.EFECTO) + Par(Ca.ANCHO, "anchura", "Anchura", .5f, true) +
+        Par(Ca.BOMBEO, "bombeo", "Bombeo", 0f) + Par(Ca.VUELTA, "bombeo_vuelta", "Vuelta", .5f)
     val master = pares(Triple("eco_tiempo", "Tiempo", 4 / 7f), Triple("eco_repeticion", "Repetición", .4f), Triple("eco_apagado", "Apagado", .4f), Triple("eco_mezcla", "Mezcla", .7f),
         Triple("espacio_tamano", "Tamaño", .45f), Triple("espacio_distancia", "Distancia", .15f), Triple("espacio_apagado", "Apagado", .4f), Triple("espacio_mezcla", "Mezcla", .7f), Triple("volumen", "Volumen", .8f)) + espacios(Ma.EFECTO) +
         // De fábrica no hacen nada: las canciones de antes suenan igual.
@@ -367,6 +373,8 @@ data class Proyecto(
     val cancion: Boolean = false, val repetir: Boolean = false, val zona: Pair<Int, Int>? = null,
     /** Cuántas negras tiene cada compás. Vale para toda la canción. */
     val pulsos: Int = 4,
+    /** Las partes de la canción, en orden y sin montarse. */
+    val secciones: List<Seccion> = emptyList(),
     /** La escala en que se toca, desde 0 por Do. Sin escala, se tocan todas las notas. */
     val raiz: Int = 0, val escala: Int = 0
 ) {
@@ -417,11 +425,11 @@ data class Proyecto(
     }
 
     /** Agrega [n] compases vacíos antes de [a]. Los trozos que pasaban por ahí se parten y siguen después, donde iban. */
-    fun insertar(a: Int, n: Int, id: () -> Int) = copy(pistas = pistas.map { q -> if (q.clips.none { it.fin > a }) q else q.copy(clips = q.clips.flatMap { c ->
+    fun insertar(a: Int, n: Int, id: () -> Int) = copy(secciones = secciones.map { if (it.inicio >= a) it.copy(inicio = it.inicio + n) else if (it.fin > a) it.copy(largo = it.largo + n) else it }, pistas = pistas.map { q -> if (q.clips.none { it.fin > a }) q else q.copy(clips = q.clips.flatMap { c ->
         if (c.fin <= a) listOf(c) else if (c.inicio >= a) listOf(c.copy(inicio = c.inicio + n)) else listOf(c.copy(largo = a - c.inicio), c.copy(id = id(), inicio = a + n, largo = c.fin - a, desde = c.desde + a - c.inicio))
     }) })
     /** Quita los compases de [a] a [b] y acerca lo que sigue. Las dos partes de un mismo trozo se vuelven a unir si calzan. */
-    fun recortar(a: Int, b: Int, id: () -> Int) = copy(pistas = pistas.map { q -> if (q.clips.none { it.fin > a }) q else {
+    fun recortar(a: Int, b: Int, id: () -> Int) = copy(secciones = secciones.mapNotNull { s -> (s.largo - (minOf(b, s.fin) - maxOf(a, s.inicio)).coerceAtLeast(0)).takeIf { it > 0 }?.let { s.copy(inicio = if (s.inicio >= b) s.inicio - (b - a) else minOf(s.inicio, a), largo = it) } }, pistas = pistas.map { q -> if (q.clips.none { it.fin > a }) q else {
         val l = q.clips.flatMap { c ->
             if (c.fin <= a) listOf(c) else if (c.inicio >= b) listOf(c.copy(inicio = c.inicio - (b - a))) else buildList {
                 if (c.inicio < a) add(c.copy(largo = a - c.inicio))
@@ -433,10 +441,17 @@ data class Proyecto(
     } })
 
     /** Solo una máquina, sin lo que Máster le hace a la mezcla. Las demás quedan calladas para que la canción dure lo mismo. */
-    fun sola(id: Int) = copy(repetir = false, pistas = pistas.map { if (it.id == id) it.copy(solo = false) else it.copy(solo = false, patrones = emptyMap(), grabaciones = null) },
+    fun sola(id: Int) = copy(repetir = false, pistas = pistas.map { q ->
+        if (q.id == id) q.copy(solo = false).con(Ca.MUDO, 0f)
+        // Si baja con el bombo, la batería sigue marcándolo, pero sin oírse.
+        else if (q.tipo == Tipo.PULSO && suena(q) && (pistas.find { it.id == id }?.valores?.get(Ca.BOMBEO) ?: 0f) > 0f) q.copy(solo = false, grabaciones = null, patrones = q.patrones.mapValues { it.value.copy(curvas = emptyMap()) }).con(mapOf(Ca.VOLUMEN to 0f, Ca.MUDO to 0f))
+        else q.copy(solo = false, patrones = emptyMap(), grabaciones = null) },
         master = master.mapIndexed { i, v -> when (i) { Ma.EFECTO + 5, Ma.EFECTO + POR_EFECTO + 5, Ma.LIMITADOR -> 0f; Ma.GRAVES, Ma.MEDIOS, Ma.AGUDOS -> .5f; else -> v } })
-    /** Las que se oyen: ni en silencio ni tapadas por otra en Solo. */
-    val audibles get() = pistas.any { it.solo }.let { hay -> pistas.filter { !it.mudo && (!hay || it.solo) } }
+    /** Las que se oyen. */
+    val audibles get() = pistas.filter(::suena)
+    val haySolo get() = pistas.any { it.solo }
+    /** Con alguna en Solo suenan todas esas, aunque estuvieran en silencio, y ninguna más. */
+    fun suena(q: Pista) = if (haySolo) q.solo else !q.mudo
 
     /** Lo que se escribe en un archivo: la canción o, si se pide, el patrón que está puesto. */
     fun paraArchivo(patron: Boolean): Proyecto {

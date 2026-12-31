@@ -131,6 +131,8 @@ JNI(void, tocar)(JNIEnv*, jobject, jlong h, jdouble d) { en(h).tocar(d); }
 JNI(void, detener)(JNIEnv*, jobject, jlong h) { en(h).detener(); }
 JNI(void, silencio)(JNIEnv*, jobject, jlong h) { en(h).silencio(); }
 JNI(void, soltarTeclas)(JNIEnv*, jobject, jlong h) { en(h).soltarTeclas(); }
+JNI(void, repeticion)(JNIEnv*, jobject, jlong h, jfloat pasos) { en(h).ponerRepeticion(pasos); }
+JNI(void, presion)(JNIEnv*, jobject, jlong h, jint t, jint n, jfloat f) { en(h).presion(t, n, f); }
 JNI(void, notaOn)(JNIEnv*, jobject, jlong h, jint t, jint n, jfloat f, jboolean libre) { en(h).notaOn(t, n, f, libre); }
 JNI(void, notaOff)(JNIEnv*, jobject, jlong h, jint t, jint n) { en(h).notaOff(t, n); }
 JNI(void, pistaMidi)(JNIEnv*, jobject, jlong h, jint t) { en(h).pistaMidi(t); }
@@ -158,9 +160,11 @@ JNI(jdouble, posicion)(JNIEnv*, jobject, jlong h) { return en(h).posicion(); }
 JNI(jboolean, sonando)(JNIEnv*, jobject, jlong h) { return en(h).sonando(); }
 JNI(jfloat, nivel)(JNIEnv*, jobject, jlong h) { return en(h).nivelSalida(); }
 JNI(void, niveles)(JNIEnv* e, jobject, jlong h, jfloatArray destino) {
-    float b[kMaxPistas];
+    // Una por pista, y si caben, los dos lados de cada una y los de la salida.
+    constexpr int n = kMaxPistas * 3 + 2; float b[n];
     for (int i = 0; i < kMaxPistas; ++i) b[i] = en(h).nivel(i);
-    e->SetFloatArrayRegion(destino, 0, std::min<jsize>(kMaxPistas, e->GetArrayLength(destino)), b);
+    for (int i = 0; i < 2 * (kMaxPistas + 1); ++i) b[kMaxPistas + i] = en(h).nivelLado(i / 2 == kMaxPistas ? kMaster : i / 2, i % 2);
+    e->SetFloatArrayRegion(destino, 0, std::min<jsize>(n, e->GetArrayLength(destino)), b);
 }
 JNI(void, vivos)(JNIEnv* e, jobject, jlong h, jint t, jfloatArray destino) {
     float b[kParams];

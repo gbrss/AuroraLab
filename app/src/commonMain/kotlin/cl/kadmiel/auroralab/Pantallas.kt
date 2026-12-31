@@ -261,8 +261,7 @@ internal fun Encabezado(e: Estudio) = Row(Modifier.fillMaxWidth().height(44.dp),
     }
     if (e.asignando) Boton("Listo", Modifier.width(76.dp).fillMaxHeight(), true, C.fucsia, 15.sp) { e.modoAsignar() } else {
         if (q.tipo == Tipo.PULSO) BotonDeGolpes(e)
-        Boton("M", Modifier.width(44.dp).fillMaxHeight(), q.mudo, C.rojo, 16.sp, etiqueta = if (q.mudo) "Quitar silencio" else "Silenciar") { e.mudo(q.id) }
-        Boton("S", Modifier.width(44.dp).fillMaxHeight(), q.solo, C.calipso, 16.sp, etiqueta = if (q.solo) "Quitar solo" else "Oír solo esta") { e.solo(q.id) }
+        BotonM(e, q, Modifier.width(44.dp).fillMaxHeight()); BotonS(e, q, Modifier.width(44.dp).fillMaxHeight())
         Deshacer(e)
     }
 }
@@ -386,19 +385,22 @@ fun Casilla(t: String, elegida: Boolean, llena: Boolean, etiqueta: String, modif
 @Composable
 internal fun FilaPatrones(e: Estudio, modifier: Modifier) = Row(modifier, Arrangement.spacedBy(5.dp)) {
     val alto = Modifier.fillMaxHeight(); val q = e.pista; val banco = q.actual[0]; val color = q.tipo.color
-    Box(alto.width(54.dp).clip(RoundedCornerShape(8.dp)).background(C.fondo).tocable(tr("Banco {0}, elegir otro", banco)) { e.eligiendoPatron = !e.eligiendoPatron }, Alignment.Center) { Texto("$banco", 21.sp, peso = FontWeight.Bold) }
+    Box(alto.width(54.dp).clip(RoundedCornerShape(8.dp)).background(C.fondo).tocable(tr("Banco {0}, elegir otro", banco)) { e.eligiendoPatron = !e.eligiendoPatron; e.eligiendoRepeticion = false }, Alignment.Center) { Texto("$banco", 21.sp, peso = FontWeight.Bold) }
     if (e.eligiendoPatron) for (b in 'A'..'H') Casilla("$b", b == banco, (1..8).any { q.lleno("$b$it") }, tr("Banco {0}", b), alto.weight(1f), color) { e.elegirPatron("$b${q.actual[1]}"); e.eligiendoPatron = false }
+    else if (e.eligiendoRepeticion && q.tipo == Tipo.PULSO) for (i in 0..Estudio.REPETICIONES.size) Casilla(if (i == 0) "No" else Estudio.REPETICIONES[i - 1].first, i == e.repeticion, false, if (i == 0) "No repetir los golpes" else tr("Repetir cada {0}", Estudio.REPETICIONES[i - 1].first), alto.weight(1f), C.ambar) { e.ponerRepeticion(i) }
     else for (i in 1..8) Casilla("$i", "$banco$i" == q.actual, q.lleno("$banco$i"), tr("Patrón {0}", "$banco$i"), alto.weight(1f), color) { e.elegirPatron("$banco$i") }
     if (q.tipo != Tipo.PULSO) {
         if (!q.esBateria) { val con = e.p.escala > 0
-            Column(alto.width(56.dp).clip(RoundedCornerShape(8.dp)).background(if (con) color else C.tecla).tocable(tr("Escala del teclado: {0}, cambiar", tr(e.nombreEscala.ifEmpty { "Todas las notas" }))) { e.cuadrito = Cuadrito.ESCALA }, Arrangement.Center, Alignment.CenterHorizontally) {
+            Column(alto.width(56.dp).clip(RoundedCornerShape(8.dp)).background(if (con || e.conAcordes) color else C.tecla).tocable(tr("Escala del teclado: {0}, cambiar", tr(e.nombreEscala.ifEmpty { "Todas las notas" }))) { e.cuadrito = Cuadrito.ESCALA }, Arrangement.Center, Alignment.CenterHorizontally) {
                 if (con) Texto(nombreNota(e.p.raiz + 60).dropLast(1), 16.sp, C.fondo, FontWeight.Bold)
-                Texto("Escala", if (con) 11.sp else 13.sp, if (con) C.fondo else C.claro, FontWeight.SemiBold)
+                Texto("Escala", if (con) 11.sp else 13.sp, if (con || e.conAcordes) C.fondo else C.claro, FontWeight.SemiBold); if (!con) Texto("y acordes", 11.sp, if (e.conAcordes) C.fondo else C.lila)
             }
         }
-        Boton("Oct−", alto.width(48.dp), etiqueta = "Bajar octava") { e.octava(-1) }
-        Boton("Oct+", alto.width(48.dp), etiqueta = "Subir octava") { e.octava(1) }
+        if (!q.esBateria) Boton("Estilos", alto.width(56.dp), tam = 13.sp, etiqueta = "Bajos y acordes listos por estilo") { e.abrirEstilos() }
+        Boton("Oct−", alto.width(44.dp), etiqueta = "Bajar octava") { e.octava(-1) }
+        Boton("Oct+", alto.width(44.dp), etiqueta = "Subir octava") { e.octava(1) }
     }
+    if (q.tipo == Tipo.PULSO) Boton(Estudio.REPETICIONES.getOrNull(e.repeticion - 1)?.first ?: "Redoble", alto.width(66.dp), e.repeticion > 0 || e.eligiendoRepeticion, C.ambar, 14.sp, etiqueta = "Repetir un golpe mientras lo mantienes") { e.eligiendoRepeticion = !e.eligiendoRepeticion; e.eligiendoPatron = false }
     if (q.tipo == Tipo.PULSO) Boton("Estilos", alto.width(74.dp), tam = 14.sp, etiqueta = "Ritmos listos por estilo") { e.abrirEstilos() }
     Boton("Editar", alto.width(82.dp), true, C.acida, 15.sp) { e.editar(true) }
 }
@@ -435,30 +437,6 @@ private fun Agregar(e: Estudio) = Placa(listOf(T(0xFF211C58), T(0xFF0B0920))) {
             fila.forEach { t ->
                 Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(11.dp)).background(Brush.linearGradient(t.placa)).tocable(tr(if (e.reemplazando) "Reemplazar por {0}" else "Agregar {0}", t.nombre)) { foco.clearFocus(); if (e.reemplazando) e.reemplazar(t) else e.agregar(t) }.padding(horizontal = 12.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
                     Icono(t.dibujo, t.color, Modifier.size(27.dp), 2f); Column { Texto(t.nombre, 17.sp, C.claro, FontWeight.Bold, Ancho.ANCHA); Texto(t.bajada, 13.sp, C.lila) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MesaDeMezcla(e: Estudio) = Placa(listOf(T(0xFF231E5C), T(0xFF0B0920))) {
-    Cabecera(e, "Mezcla", "Un canal por máquina", "Toca un nombre para ir a esa máquina")
-    Row(Modifier.fillMaxWidth().weight(1f).horizontalScroll(fila(e, "mezcla")), Arrangement.spacedBy(6.dp)) {
-        e.p.pistas.forEach { q ->
-            val c = q.tipo.color; val n = q.nombre
-            fun par(i: Int) = Mezcla.canal[i - CANAL]
-            Column(Modifier.width(180.dp).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(T(0x6B040309)).padding(8.dp, 4.dp), Arrangement.spacedBy(2.dp)) {
-                Row(Modifier.fillMaxWidth().height(28.dp).tocable(tr("Ir a {0}", tr(n))) { e.elegirPista(q.id) }, verticalAlignment = Alignment.CenterVertically) { Texto(n, 16.sp, c, FontWeight.Bold, modifier = Modifier.weight(1f)); Box(Modifier.size(9.dp).background(c, RoundedCornerShape(5.dp))) }
-                listOf(listOf(Ca.AGUDOS, Ca.MEDIOS, Ca.GRAVES), listOf(Ca.ECO, Ca.ESPACIO, Ca.LADO, Ca.ANCHO)).forEach { f -> Row { f.forEach { Perilla(e, q.id, par(it), if (f.size > 3) 37.dp else 42.dp, (164 / f.size).dp, if (it == Ca.ECO) C.acida else if (it == Ca.ESPACIO) C.violeta else c, grupo = n) } } }
-                Spacer(Modifier.weight(1f))
-                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                    Deslizador(e, q.id, par(Ca.VOLUMEN), 172.dp, c, 56.dp, grupo = n)
-                    Medidor(e, q.id, c, Modifier.size(14.dp, 156.dp))
-                    Column(Modifier.weight(1f), Arrangement.spacedBy(10.dp)) {
-                        Boton("M", Modifier.fillMaxWidth().height(56.dp), q.mudo, C.rojo, 18.sp, etiqueta = tr("Silenciar {0}", tr(n))) { e.mudo(q.id) }
-                        Boton("S", Modifier.fillMaxWidth().height(56.dp), q.solo, C.calipso, 18.sp, etiqueta = tr("Oír solo {0}", tr(n))) { e.solo(q.id) }
-                    }
                 }
             }
         }
@@ -592,7 +570,8 @@ private fun Menu(e: Estudio) = Placa(listOf(T(0xFF211C58), T(0xFF0B0920))) {
             Accion("Guardar", "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6", f) { foco.clearFocus(); e.guardarCancion() }
             Accion("Proyecto nuevo", "M12 5v14M5 12h14", f) { foco.clearFocus(); e.nuevo() }
             Accion("Exportar o compartir", "M12 15V3M7 8l5-5 5 5M4 14v6h16v-6", f) { foco.clearFocus(); e.vista = Vista.EXPORTAR }
-            Accion("Skins", "M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.500-2-1-2 0-3.500 2-3.500H18a3 3 0 0 0 3-3C21 7 17 3 12 3zM8 10.500v.1M12 7.500v.1M16 10.500v.1", f, e.skins.editando, C.fucsia) { foco.clearFocus(); e.vista = Vista.SKINS }
+            Accion("Temas", "M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.500-2-1-2 0-3.500 2-3.500H18a3 3 0 0 0 3-3C21 7 17 3 12 3zM8 10.500v.1M12 7.500v.1M16 10.500v.1", f, e.skins.editando, C.fucsia) { foco.clearFocus(); e.vista = Vista.SKINS }
+            Accion("Respaldo", "M12 3a9 9 0 1 0 9 9M21 4v5h-5M12 7.500V12l3 2", f) { foco.clearFocus(); e.cuadrito = Cuadrito.RESPALDO }
             val n = e.nueva
             Accion(if (n != null) tr("Actualizar a {0}", n.version) else "Buscar actualización", "M20 6v5h-5M4 18v-5h5M5.500 9a7 7 0 0 1 12-2.500L20 11M4 13l2.500 4.500a7 7 0 0 0 12-2.500", f, n != null, C.ambar) { foco.clearFocus(); e.vista = Vista.ACTUALIZAR; if (n == null) e.buscarVersion() }
         }
@@ -751,11 +730,12 @@ private fun CambiarNombre(e: Estudio) {
 
 @Composable
 private fun Estilos(e: Estudio) = Column(Modifier.width(760.dp).shadow(16.dp, RoundedCornerShape(18.dp)).background(C.riel, RoundedCornerShape(18.dp)).border(1.dp, C.activo, RoundedCornerShape(18.dp)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }.padding(16.dp), Arrangement.spacedBy(9.dp)) {
-    val s = Estilo.lista.getOrNull(e.estilo); val color = Tipo.PULSO.color
+    val s = Estilo.lista.getOrNull(e.estilo); val pulso = e.pista.tipo == Tipo.PULSO; val color = e.pista.tipo.color
+    val tono = if (e.p.escala > 0) e.nombreEscala else s?.let { nombreNota(e.p.raiz + 60).dropLast(1) + " " + tr(if (EstiloTonal.lista[e.estilo].menor) "Menor" else "Mayor") } ?: ""
     Row(Modifier.fillMaxWidth().height(42.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Texto("Estilos", 20.sp, C.claro, FontWeight.Bold, Ancho.ANCHA)
         Box(Modifier.weight(1f).padding(start = 6.dp)) {
-            Texto(if (s == null) tr("Toca uno para oírlo en el patrón {0}", e.pista.actual) else tr("Suena en el patrón {0}, en lugar de lo que había", e.pista.actual), 13.sp, C.lila)
+            Texto(if (s == null) tr("Toca uno para oírlo en el patrón {0}", e.pista.actual) else if (pulso) tr("Suena en el patrón {0}, en lugar de lo que había", e.pista.actual) else tr("Suena en el patrón {0}, en {1}", e.pista.actual, tono), 13.sp, C.lila)
         }
         Boton("Cancelar", Modifier.width(96.dp).fillMaxHeight(), tam = 15.sp, etiqueta = "Dejar el patrón como estaba") { e.cerrarEstilos(false) }
         Boton("Listo", Modifier.width(92.dp).fillMaxHeight(), true, C.acida, 15.sp) { e.cerrarEstilos(true) }
@@ -771,7 +751,8 @@ private fun Estilos(e: Estudio) = Column(Modifier.width(760.dp).shadow(16.dp, Ro
         Boton("Poner las tres", Modifier.weight(.8f).fillMaxHeight(), tam = 14.sp, tenue = s == null, etiqueta = "Base aquí, y variación y remate en los patrones vacíos que siguen") { e.ponerLasTres() }
     }
     Row(Modifier.fillMaxWidth().height(42.dp), Arrangement.spacedBy(8.dp)) {
-        Boton("Con su batería", Modifier.weight(1f).fillMaxHeight(), e.conBateria, C.calipso, 14.sp) { e.ponerEstilo(bateria = !e.conBateria) }
+        if (!pulso) Segmentos(listOf("Bajo", "Acordes"), if (e.estiloDeBajo) 0 else 1, Modifier.weight(1f)) { e.ponerBajoOAcordes(it == 0) }
+        else Boton("Con su batería", Modifier.weight(1f).fillMaxHeight(), e.conBateria, C.calipso, 14.sp) { e.ponerEstilo(bateria = !e.conBateria) }
         Boton(if (s != null && s.pulsos != e.p.pulsos || s?.pulsos == 3) "Con su tempo y compás" else "Con su tempo", Modifier.weight(1f).fillMaxHeight(), e.conTempo, C.calipso, 14.sp, etiqueta = "Cambiar el tempo de la canción al del estilo") { e.ponerEstilo(tempo = !e.conTempo) }
     }
 }
@@ -779,17 +760,22 @@ private fun Estilos(e: Estudio) = Column(Modifier.width(760.dp).shadow(16.dp, Ro
 /** Se abren sobre lo que haya, y se cierran al tocar afuera. */
 @Composable
 private fun Cuadritos(e: Estudio, cual: Cuadrito) = Box(Modifier.fillMaxSize().background(T(0x99040309)).tocable("Cerrar") { if (cual == Cuadrito.ESTILOS) e.cerrarEstilos(true) else e.cuadrito = null }, if (cual == Cuadrito.NOMBRE) Alignment.TopCenter else Alignment.Center) {
-    if (cual == Cuadrito.NOMBRE) CambiarNombre(e) else if (cual == Cuadrito.ESTILOS) Estilos(e) else Column(Modifier.width(640.dp).shadow(16.dp, RoundedCornerShape(18.dp)).background(C.riel, RoundedCornerShape(18.dp)).border(1.dp, C.activo, RoundedCornerShape(18.dp)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }.padding(18.dp), Arrangement.spacedBy(10.dp)) {
+    if (cual == Cuadrito.NOMBRE) CambiarNombre(e) else if (cual == Cuadrito.ESTILOS) Estilos(e) else Column(Modifier.width(if (cual == Cuadrito.ESCALA) 740.dp else 640.dp).shadow(16.dp, RoundedCornerShape(18.dp)).background(C.riel, RoundedCornerShape(18.dp)).border(1.dp, C.activo, RoundedCornerShape(18.dp)).pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume() } }.padding(18.dp), Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().height(42.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Texto(if (cual == Cuadrito.COMPAS) "Compás de la canción" else "Escala del teclado", 20.sp, C.claro, FontWeight.Bold, Ancho.ANCHA, modifier = Modifier.weight(1f))
+            Texto(when (cual) { Cuadrito.COMPAS -> "Compás de la canción"; Cuadrito.SECCION -> "Sección"; Cuadrito.RESPALDO -> "Respaldo"; else -> "Escala del teclado" }, 20.sp, C.claro, FontWeight.Bold, Ancho.ANCHA, modifier = Modifier.weight(1f))
             Boton("Listo", Modifier.width(92.dp).fillMaxHeight(), true, C.acida, 15.sp) { e.cuadrito = null }
         }
-        if (cual == Cuadrito.COMPAS) {
+        if (cual == Cuadrito.SECCION) CuadroDeSeccion(e) else if (cual == Cuadrito.RESPALDO) CuadroDeRespaldo(e)
+        else if (cual == Cuadrito.COMPAS) {
             Row(Modifier.fillMaxWidth().height(74.dp), Arrangement.spacedBy(8.dp)) { for (n in 3..7) Boton("$n/4", Modifier.weight(1f).fillMaxHeight(), n == e.p.pulsos, C.calipso, 26.sp, etiqueta = tr("Compás de {0}", "$n/4")) { e.ponerPulsos(n) } }
             Texto("Vale para toda la canción: los patrones, la línea de tiempo y el metrónomo. Las notas que queden fuera de un patrón se guardan, y vuelven con un compás más largo.", 15.sp, C.lila, lineas = 3)
         } else {
             Row(Modifier.fillMaxWidth().height(46.dp), Arrangement.spacedBy(5.dp)) { for (i in 0..11) { val n = nombreNota(60 + i).dropLast(1); Boton(n, Modifier.weight(1f).fillMaxHeight(), i == e.p.raiz && e.p.escala > 0, e.pista.tipo.color, 15.sp, tenue = esNegra(i), etiqueta = tr("Escala desde {0}", n)) { e.ponerEscala(i, e.p.escala.coerceAtLeast(1)) } } }
-            Escalas.lista.indices.chunked(4).forEach { f -> Row(Modifier.fillMaxWidth().height(40.dp), Arrangement.spacedBy(6.dp)) { f.forEach { i -> Boton(Escalas.lista[i].nombre, Modifier.weight(1f).fillMaxHeight(), i == e.p.escala, e.pista.tipo.color, 14.sp) { e.ponerEscala(e.p.raiz, i) } }; repeat(4 - f.size) { Spacer(Modifier.weight(1f)) } } }
+            Escalas.lista.indices.chunked(5).forEach { f -> Row(Modifier.fillMaxWidth().height(40.dp), Arrangement.spacedBy(6.dp)) { f.forEach { i -> Boton(Escalas.lista[i].nombre, Modifier.weight(1f).fillMaxHeight(), i == e.p.escala, e.pista.tipo.color, 14.sp) { e.ponerEscala(e.p.raiz, i) } }; repeat(5 - f.size) { Spacer(Modifier.weight(1f)) } } }
+            Row(Modifier.fillMaxWidth().height(46.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Texto("Acordes con un dedo", 16.sp, C.claro, FontWeight.SemiBold); Texto(if (e.pista.tipo == Tipo.ACIDA) "Ácida toca una nota a la vez: úsalos en otra máquina" else "Una fila sobre el teclado con los que calzan en la escala", 13.sp, C.lila) }
+                Segmentos(listOf("No", "Sí"), if (e.conAcordes) 1 else 0, Modifier.width(180.dp)) { e.conAcordes = it == 1 }
+            }
             Texto("El teclado, tu controlador y el teclado de PC tocan solo esas notas. Las baterías no cambian.", 14.sp, C.lila, lineas = 2)
         }
     }

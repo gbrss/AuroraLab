@@ -95,7 +95,9 @@ struct Montaje {
 };
 Montaje montajeInicial();
 
-enum class Canal : int { Volumen = kCanal, Pan, Graves, Medios, Agudos, Eco, Espacio, Mudo, Efecto1, Efecto2 = Efecto1 + kPorEfecto, Ancho = Efecto2 + kPorEfecto, Total = kParams };
+enum class Canal : int { Volumen = kCanal, Pan, Graves, Medios, Agudos, Eco, Espacio, Mudo, Efecto1, Efecto2 = Efecto1 + kPorEfecto, Ancho = Efecto2 + kPorEfecto,
+    // Cuánto baja el canal con cada bombo de Pulso, y qué tan lento vuelve.
+    Bombeo, BombeoVuelta, Total = kParams };
 
 // Cada espacio de efecto usa seis parámetros: tipo (en centésimos), cuatro perillas y encendido.
 // El orden es parte del formato: solo se agregan al final.
@@ -168,6 +170,7 @@ struct Zona {
     float caida = 0;                      // decibeles por segundo que baja desde que entra al bucle, como una cuerda
 };
 
+constexpr int kExacta = -2;
 enum class TipoEvento : int32_t { NotaOn = 1, NotaOff = 2, Control = 3, Aprendido = 4, FinToma = 5, FinCancion = 6, Transporte = 7 };
 
 struct Evento {
@@ -175,7 +178,7 @@ struct Evento {
     int32_t a = 0;      // nota o número de control
     float b = 0;        // fuerza o valor
     double posicion = -1; // pasos desde que empezó a sonar; -1 si está detenido
-    int32_t param = -1;  // en Control y Aprendido: pista * 64 + parámetro
+    int32_t param = -1;  // en Control y Aprendido: pista * 64 + parámetro; en NotaOn, kExacta si es un golpe repetido, que ya viene en su lugar
 };
 
 template <typename T, size_t N>
@@ -254,6 +257,10 @@ public:
     // Libre: tal cual, aunque la pista tenga una escala.
     void notaOn(int pista, int altura, float fuerza, bool libre = false);
     void notaOff(int pista, int altura);
+    // Mientras se mantiene apretado un golpe de Pulso, se repite cada tantos pasos. Cero no repite.
+    void ponerRepeticion(float pasos);
+    // Con qué fuerza sigue repitiéndose un golpe que está apretado.
+    void presion(int pista, int altura, float fuerza);
 
     // MIDI crudo del controlador, en trozos de cualquier tamaño.
     void midi(const uint8_t* datos, size_t n);
@@ -267,6 +274,7 @@ public:
     double posicion() const { return posPublica_.load(std::memory_order_relaxed); }
     bool sonando() const { return sonandoPublico_.load(std::memory_order_relaxed); }
     float nivel(int pista) const;
+    float nivelLado(int pista, int lado) const;  // 0 izquierda, 1 derecha; kMaster: la salida
     float nivelSalida() const { return nivelSalida_.load(std::memory_order_relaxed); }
     float carga() const { return carga_.load(std::memory_order_relaxed); }
     void onda(float* destino, int n) const;
@@ -276,7 +284,7 @@ private:
     std::array<std::atomic<Tipo>, size_t(kMaxPistas)> tipos_{};  // lo que se pidió poner en cada pista
     enum class Op : uint8_t { Param, Patron, Tempo, Shuffle, Metronomo, Tocar, Detener, Silencio,
                               NotaOn, NotaOff, Control, Flexion, PistaMidi, Aprender, Asignar,
-                              Tipo, Zona, Cancion, Recurso, Compas, Escala, Transporte, Teclas };
+                              Tipo, Zona, Cancion, Recurso, Compas, Escala, Transporte, Teclas, Repeticion, Presion };
     struct Orden { Op op{}; int32_t a = 0, b = 0; double v = 0, w = 0; Patron* p = nullptr; Maquina* m = nullptr; auroralab::Recurso* r = nullptr; };
     struct Basura { Patron* p = nullptr; Maquina* m = nullptr; auroralab::Recurso* r = nullptr; };
     struct Pista;
@@ -294,6 +302,8 @@ private:
     void soltarManos(int pista) noexcept;
     int enEscala(int pista, int nota) const noexcept;
     int apagar(int pista, int tecla) noexcept;
+    void repetir(int cuadros, double porMuestra) noexcept;
+    void bombo(const Pista& p, int altura) noexcept;
     void vaciarBasura();
     void tirar(const Basura& b) noexcept;
     static void borrar(const Basura& b);
@@ -329,9 +339,19 @@ private:
     // Con una escala, qué nota suena por cada tecla abajo; -1 si ninguna.
     std::array<std::array<int8_t, 128>, size_t(kMaxPistas)> suenaPor_{};
 
+    // Golpes apretados que se repiten. Con la canción andando siguen su rejilla; detenida, un reloj propio.
+    struct Repetido { int pista = 0, tecla = 0, altura = 0; float fuerza = 0; double falta = 0; };
+    std::array<Repetido, 16> repetidos_{};
+    int nRepetidos_ = 0;
+    double repeticion_ = 0;
+    // Segundos desde el último bombo, para el bombeo.
+    double desdeBombo_ = 1e9;
+    bool hayBombo_ = false;
+
     // Publicado hacia la interfaz.
     std::atomic<double> posPublica_{-1};
     std::atomic<bool> sonandoPublico_{false};
+    std::array<std::atomic<float>, 2> ladosSalida_{};
     std::atomic<float> nivelSalida_{0}, carga_{0}, latenciaMs_{0};
     std::atomic<uint32_t> perdidos_{0};
     static constexpr int kOnda = 4096;

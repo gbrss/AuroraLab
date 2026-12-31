@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 
 enum class Vista { MAQUINA, GRABACIONES, PRESETS, AGREGAR, EFECTOS, MEZCLA, MASTER, CANCION, MIDI, MENU, ABRIR, EXPORTAR, ACTUALIZAR, SKINS }
 /** Los cuadros que se abren sobre la pantalla. */
-enum class Cuadrito { COMPAS, ESCALA, NOMBRE, ESTILOS }
+enum class Cuadrito { COMPAS, ESCALA, NOMBRE, ESTILOS, SECCION, RESPALDO }
 
 /**
  * Todo el estado de la app. La interfaz solo lo dibuja. El proyecto es inmutable: cada
@@ -28,6 +28,8 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     val muestras = Muestrario(this, sistema)
     val teclado = Teclas(this)
     val skins = Skins(this, sistema)
+    val secciones = Secciones(this)
+    val respaldo = Respaldo(this, sistema)
     /** Con qué fuerza sonó por última vez cada golpe de Pulso. */
     val fuerzas = FloatArray(8)
 
@@ -66,7 +68,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     var grabando by mutableStateOf(false)
     var posicion by mutableStateOf(-1.0); private set
     var nivel by mutableFloatStateOf(0f); private set
-    val niveles = FloatArray(PISTAS)
+    val niveles = FloatArray(PISTAS * 3 + 2)
     private val vivos = Array(PISTAS) { FloatArray(PARAMS) }
     private var automatizados by mutableStateOf(emptyMap<Int, Set<Int>>())
     /** Cambia cuando cambian los niveles, para redibujar los medidores. */
@@ -229,7 +231,13 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         if (j !in p.pistas.indices) return
         marcar(); poner(p.copy(pistas = p.pistas.toMutableList().also { val x = it.removeAt(i); it.add(j, x) }))
     }
-    fun mudo(i: Int) { marcar(); poner(p.cambiar(i) { it.con(Ca.MUDO, if (it.mudo) 0f else 1f) }) }
+    /** Con otras en Solo, tocar la M de una que no suena la suma a ellas, y la de una que suena la saca. Lo que se silenció a mano queda guardado para cuando no haya ninguna en Solo. */
+    fun mudo(i: Int) {
+        marcar(); val unica = p.pistas.count { it.solo } == 1; val hay = p.haySolo
+        poner(p.cambiar(i) { if (!hay) it.con(Ca.MUDO, if (it.mudo) 0f else 1f) else if (it.solo && unica) it.copy(solo = false).con(Ca.MUDO, 1f) else it.copy(solo = !it.solo) })
+    }
+    /** Cómo se ve su M: 0 apagada, 1 callada porque hay otras en Solo, 2 en silencio a mano. */
+    fun silencio(q: Pista) = if (p.haySolo) (if (q.solo) 0 else if (q.mudo) 2 else 1) else if (q.mudo) 2 else 0
     fun solo(i: Int) { marcar(); poner(p.cambiar(i) { it.copy(solo = !it.solo) }) }
 
     // Parámetros
@@ -240,7 +248,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     fun param(pista: Int, par: Par, v: Float) {
         val x = v.coerceIn(0f, 1f)
         poner(conMovimiento(conValor(p, pista, par.i, x), pista, par.i, x, motor.posicion()))
-        pantalla = (if (esEfecto(pista, par.i)) nombreDeEfecto(pista, par.i - primerEfecto(pista)) else tr(nombreDe(pista, par))) + "  " + (lectura(pista, par.i, x) ?: if (par.centrado || perillaDe(pista, par.i)?.centrada == true) firmado(x) else "${(x * 100).roundToInt()}")
+        pantalla = (if (vista == Vista.MEZCLA && pista != MASTER) tr(p.pistas.find { it.id == pista }?.nombre ?: "") + " · " else "") + (if (esEfecto(pista, par.i)) nombreDeEfecto(pista, par.i - primerEfecto(pista)) else tr(nombreDe(pista, par))) + "  " + (lectura(pista, par.i, x) ?: if (par.centrado || perillaDe(pista, par.i)?.centrada == true) firmado(x) else "${(x * 100).roundToInt()}")
     }
     fun perillaDe(pista: Int, i: Int) = if (pista == MASTER) null else p.pistas.find { it.id == pista }?.montaje?.perilla(i)
     private fun nombreDe(pista: Int, par: Par) = perillaDe(pista, par.i)?.nombre ?: par.nombre
@@ -274,6 +282,8 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     /** Lo que se lee al mover una perilla por pasos. */
     private fun lectura(pista: Int, i: Int, v: Float): String? {
         val base = primerEfecto(pista)
+        if (if (pista == MASTER) i == Ma.VOLUMEN else i == Ca.VOLUMEN) return decibeles(if (pista == MASTER) v * v * 1.4f else (v / .75f).let { it * it })
+        if (pista != MASTER && i == Ca.LADO) return ((v - .5f) * 200).roundToInt().let { if (it == 0) tr("Centro") else if (it < 0) tr("Izquierda {0}", -it) else tr("Derecha {0}", it) }
         if (pista == MASTER && i == Ma.FRECUENCIA) return (200 * 30.0.pow(v.toDouble())).let { if (it < 995) "${(it / 10).roundToInt() * 10} Hz" else "${(it / 100).roundToInt() / 10.0} kHz" }
         if (esEfecto(pista, i)) { val j = i - base; val q = EFECTOS.getOrNull(efecto(pista, j / POR_EFECTO) - 1)?.perillas?.getOrNull(j % POR_EFECTO - 1)?.lectura ?: return null; return tr(q[(v * (q.size - 1)).roundToInt()]) }
         return if (pista == MASTER || i >= CANAL) null else p.pistas.find { it.id == pista }?.let { q -> q.montaje?.perilla(i)?.leer(v)?.let { tr(it) } ?: q.tipo.lectura(i, v) }
@@ -294,6 +304,12 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     val limitador get() = p.master[Ma.LIMITADOR] > .5f
     fun cambiarLimitador() { marcar(); poner(conValor(p, MASTER, Ma.LIMITADOR, if (limitador) 0f else 1f)); decir(if (limitador) "Limitador encendido" else "Limitador apagado") }
 
+    /** Una ganancia, como se lee en una mesa. */
+    fun decibeles(g: Float): String {
+        if (g < .0005f) return "−∞ dB"
+        val d = (200 * kotlin.math.log10(g)).roundToInt(); val n = kotlin.math.abs(d)
+        return (if (d > 0) "+" else if (d < 0) "−" else "") + "${n / 10}" + (if (Idioma.codigo == "en") "." else ",") + "${n % 10} dB"
+    }
     private fun conValor(q: Proyecto, pista: Int, i: Int, v: Float) = if (pista == MASTER) q.copy(master = q.master.toMutableList().also { it[i] = v }) else q.cambiar(pista) { it.con(i, v) }
     private fun firmado(x: Float) = ((x - .5f) * 24).roundToInt().let { if (it > 0) "+$it" else if (it < 0) "−${-it}" else "0" }
     fun cambiarOnda(i: Int) { marcar(); val o = (onda(i) + 1) % 4; poner(p.cambiar(p.sel) { it.con(i, o / 3f) }) }
@@ -376,6 +392,12 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         propios = propios.filterNot(mismo) + actual().copy(nombre = n)
         poner(p.cambiar(p.sel) { it.copy(preset = n) }); guardar(); decir(if (existia) "{0} actualizado" else "{0} guardado", n)
     }
+    /** Agrega los que no estén ya, con otro nombre si se repite. Devuelve cuántos. */
+    internal fun sumarPresets(l: List<Preset>): Int {
+        var van = 0
+        for (q in l) { if (q in propios) continue; var n = q.nombre; var i = 2; while (presets(q.tipo).any { it.nombre.equals(n, true) }) n = "${q.nombre.take(21)} ${i++}"; propios = propios + q.copy(nombre = n); van++ }
+        return van
+    }
     fun borrarPreset(q: Preset) { propios = propios - q; guardar(); decir("{0} borrado", q.nombre) }
     private fun texto(nombre: String, compartir: Boolean, dentro: String, t: String, g: List<Grabaciones?>) = sistema.entregar(nombre, compartir) { salida -> muestras.conGrabaciones(dentro, t, g).let { salida(it, it.size) }; true }
     fun entregarPreset(compartir: Boolean) = actual().let { texto(Archivos.nombreDe(it.nombre, Archivos.PRESET), compartir, PRESET, Archivos.preset(it), listOf(it.grabaciones)) }
@@ -406,15 +428,17 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     }
     /** Una canción o un preset con sus grabaciones, un instrumento SFZ con sus sonidos, o varios sonidos juntos. */
     private fun recibirPaquete(b: ByteArray) {
-        var l: List<Archivo>? = null; var nuevas = emptyList<Muestrario.Guardada>()
+        var l: List<Archivo>? = null; var nuevas = emptyList<Muestrario.Guardada>(); var hecho: Respaldo.Hecho? = null
         sistema.enFondo({
             l = sistema.desempaquetar(b)?.also { x ->
+                if (x.any { it.nombre == Respaldo.MARCA && Archivos.esRespaldo(it.bytes.decodeToString()) }) { hecho = respaldo.escribir(x); return@also }
                 x.firstOrNull { it.nombre == CANCION || it.nombre == PRESET }?.let { f ->
                     val t = f.bytes.decodeToString(); val g = Archivos.preset(t)?.let { listOf(it.grabaciones) } ?: Archivos.cancion(t) { 0 }?.pistas?.map { it.grabaciones }.orEmpty()
                     nuevas = muestras.guardarPaquete(x, g.flatMap { it?.zonas.orEmpty() }.associate { it.audio to it.nombre })
                 }
             }
         }) {
+            hecho?.let { return@enFondo respaldo.terminar(it) }
             val x = l ?: return@enFondo decir("No se pudo leer ese archivo")
             val propio = x.firstOrNull { it.nombre == CANCION || it.nombre == PRESET }
             if (propio != null) { muestras.sumar(nuevas); if (!recibirTexto(propio.bytes.decodeToString())) decir("No es un archivo que AuroraLab pueda abrir") }
@@ -436,7 +460,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     private fun abrirProyecto(q: Proyecto) {
         parar(); marcar(); callarTodo()
         enMotor?.pistas?.forEach { motor.tipo(it.id, 0) }; enMotor = null  // nada del proyecto anterior sigue sonando
-        editando = false; editandoFormula = false; editandoLetra = false; editandoTrama = false; lugar = 0; errorFormula = null; carril = null; muestras.olvidar(); partir = 0; verDesde = 0; desde = 0; pantalla = null; lugares.clear(); editor.clear(); eligiendoEfecto = null; ajustando = false; reemplazando = false
+        editando = false; editandoFormula = false; editandoLetra = false; editandoTrama = false; lugar = 0; errorFormula = null; carril = null; muestras.olvidar(); partir = 0; verDesde = 0; desde = 0; pantalla = null; lugares.clear(); editor.clear(); eligiendoEfecto = null; ajustando = false; secciones.elegir(null); eligiendoRepeticion = false; reemplazando = false
         poner(q); verCompases = listOf(16, 32, 64, 128).firstOrNull { it >= q.compases } ?: 128; ajustarVista(); guardar()
     }
     fun nuevo() {
@@ -530,7 +554,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     fun dejarDescarga() { dejar = true }
 
     // Patrones
-    fun elegirPatron(k: String) { recordar(); poner(p.cambiar(p.sel) { it.copy(actual = k) }); desde = 0; if (editando) ajustarVista() }
+    fun elegirPatron(k: String) { eligiendoRepeticion = false; recordar(); poner(p.cambiar(p.sel) { it.copy(actual = k) }); desde = 0; if (editando) ajustarVista() }
     fun octava(d: Int) = poner(p.cambiar(p.sel) { it.copy(octava = (it.octava + 12 * d).coerceIn(12, 84)) })
     fun editar(si: Boolean) { recordar(); editando = si; eligiendoPatron = false; if (si) ajustarVista() }
     fun abrirPatron(pistaId: Int, k: String) { elegirPista(pistaId); elegirPatron(k); editar(true) }
@@ -648,7 +672,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         if (a >= p.compases) return decir("Ahí ya no hay canción")
         cortar { it.recortar(a, b, ::id).copy(zona = null, repetir = it.repetir && it.zona == null) }; partir = a; decir(if (b - a == 1) "Compás {0} quitado" else "Compases {0} a {1} quitados", a + 1, b)
     }
-    private fun cortar(f: (Proyecto) -> Proyecto) { val sigue = sonando && p.cancion; if (sigue) parar(); marcar(); poner(f(p)); if (p.compases == 0) modoCancion(false) else if (sigue) tocar() }
+    internal fun cortar(f: (Proyecto) -> Proyecto) { val sigue = sonando && p.cancion; if (sigue) parar(); marcar(); poner(f(p)); if (p.compases == 0) modoCancion(false) else if (sigue) tocar() }
     fun saltar(compas: Int) { partir = compas; if (ajustando) { poner(p.copy(zona = null, repetir = p.repetir && p.zona == null)); return }; if (sonando && p.cancion) motor.tocar(compas * p.porCompas.toDouble()) else decir("Empieza en el compás {0}", compas + 1) }
     var arrastrandoLinea = false
     fun ponerZona(a: Int, b: Int) = poner(p.copy(zona = min(a, b) to max(a, b), repetir = p.repetir || !ajustando))
@@ -660,7 +684,10 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     var conTempo by mutableStateOf(false); private set
     private var antesDeEstilo: Proyecto? = null
     private var sonabaAntes = false
-    fun abrirEstilos() { estilo = -1; parteDeEstilo = 0; antesDeEstilo = null; cuadrito = Cuadrito.ESTILOS }
+    /** Fuera de Pulso, si lo que se escribe es un bajo o son acordes. */
+    var estiloDeBajo by mutableStateOf(true); private set
+    fun ponerBajoOAcordes(bajo: Boolean) { estiloDeBajo = bajo; ponerEstilo() }
+    fun abrirEstilos() { estiloDeBajo = pista.tipo == Tipo.ACIDA || pista.octava <= 36; estilo = -1; parteDeEstilo = 0; antesDeEstilo = null; cuadrito = Cuadrito.ESTILOS }
     fun ponerEstilo(i: Int = estilo, parte: Int = parteDeEstilo, bateria: Boolean = conBateria, tempo: Boolean = conTempo) {
         estilo = i; parteDeEstilo = parte; conBateria = bateria; conTempo = tempo
         val s = Estilo.lista.getOrNull(i) ?: return
@@ -673,6 +700,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     /** El proyecto [a] con ese estilo en el patrón [k] de la máquina elegida. */
     private fun conEstilo(a: Proyecto, s: Estilo, parte: Int, k: String): Proyecto {
         val b = if (conTempo) a.copy(tempo = s.tempo, pulsos = s.pulsos) else a
+        if (a.pista.tipo != Tipo.PULSO) return b.cambiar(b.sel) { x -> x.copy(patrones = x.patrones + (k to EstiloTonal.lista[Estilo.lista.indexOf(s)].patron(parte, estiloDeBajo, b.raiz, b.escala, x.octava, s.pulsos, b.pulsos, ::id).copy(letra = x.patrones[k]?.letra))) }
         val q = if (conBateria) Fabrica.preset(Tipo.PULSO, s.bateria) else null
         return b.cambiar(b.sel) { x -> (if (q == null) x else x.con(q.todos()).copy(preset = q.nombre, grabaciones = q.grabaciones)).let { it.copy(patrones = it.patrones + (k to s.patron(parte, b.pulsos, ::id))) } }
     }
@@ -700,6 +728,36 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         poner(p.copy(cancion = si))
         if (sigue) tocar()
     }
+
+    // Repetición de golpes
+    /** Cuál de las [REPETICIONES], desde 1; 0 es apagada. */
+    var repeticion by mutableIntStateOf(0); private set
+    var eligiendoRepeticion by mutableStateOf(false)
+    val pasosDeRepeticion get() = REPETICIONES.getOrNull(repeticion - 1)?.second ?: 0f
+    fun ponerRepeticion(i: Int) { repeticion = i; motor.repeticion(pasosDeRepeticion); eligiendoRepeticion = false }
+
+    // Acordes con un dedo
+    var conAcordes by mutableStateOf(false)
+    /** 0 tríada, 1 con séptima, 2 abierto. */
+    var claseDeAcorde by mutableIntStateOf(0)
+    val acordes get() = Acordes.de(p.raiz, p.escala, claseDeAcorde, pista.octava)
+    private val tocados = HashMap<Int, List<Int>>()
+    /** Los que se mantienen apretados. */
+    var acordesAbajo by mutableStateOf(emptySet<Int>()); private set
+    fun apretarAcorde(i: Int, enPista: Int = p.sel) {
+        val n = acordes.getOrNull(i)?.notas ?: return; soltarAcorde(i, enPista)
+        // Las notas ya son de la escala: van tal cual.
+        n.forEach { x -> if (tocados.values.none { x in it }) motor.notaOn(enPista, x, .85f, true) }; tocados[i] = n; acordesAbajo = tocados.keys.toSet()
+    }
+    fun soltarAcorde(i: Int, enPista: Int = p.sel) { val n = tocados.remove(i) ?: return; n.forEach { x -> if (tocados.values.none { x in it }) motor.notaOff(enPista, x) }; acordesAbajo = tocados.keys.toSet() }
+
+    // Mezclador
+    /** 0 los canales, 1 todos juntos, 2 el bombeo. */
+    var verMezcla by mutableIntStateOf(0)
+    /** Elige la máquina sin salir de Mezcla. */
+    fun elegirCanal(i: Int) { val v = vista; if (i != p.sel) { elegirPista(i); vista = v } }
+    fun bombea(i: Int) = valor(i, Ca.BOMBEO) > 0f
+    fun cambiarBombeo(i: Int) { marcar(); poner(p.cambiar(i) { it.con(Ca.BOMBEO, if (it.valores[Ca.BOMBEO] > 0f) 0f else .7f) }) }
 
     // Transporte
     fun tocar() {
@@ -735,7 +793,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         decir(if (seFue) "Controlador desconectado" else "{0} conectado", nombres.lastOrNull())
     }
     /** Suelta las teclas, por ejemplo al cambiar de máquina o si se desconecta el controlador con una abajo. La canción sigue. */
-    fun callar() { motor.soltarTeclas(); teclas = emptySet() }
+    fun callar() { motor.soltarTeclas(); teclas = emptySet(); tocados.clear(); acordesAbajo = emptySet() }
     /** Apaga también lo que esté tocando la canción. */
     fun callarTodo() { motor.silencio(); teclas = emptySet() }
     fun modoAsignar() { asignando = !asignando; esperando = null; motor.aprender(0, -1); if (asignando) { vista = Vista.MAQUINA; editando = false } }
@@ -763,7 +821,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         for (i in 0 until n) {
             val a = lector[i * 5 + 1].toInt(); val b = lector[i * 5 + 2].toFloat(); val pos = lector[i * 5 + 3]; val d = lector[i * 5 + 4].toInt()
             when (lector[i * 5].toInt()) {
-                1 -> { teclas = teclas + a; if (pista.tipo == Tipo.PULSO) fuerzas[golpeDe(a)] = b; if (muestras.editando) muestras.seguir(a); if (grabando && pos >= 0) { if (pista.tipo == Tipo.PULSO) grabar(NOTAS_PULSO[golpeDe(a)], pos, pos + 1, b) else tomadas[a] = pos to b } }
+                1 -> { teclas = teclas + a; val cada = if (pista.tipo == Tipo.PULSO) pasosDeRepeticion else 0f; if (pista.tipo == Tipo.PULSO) fuerzas[golpeDe(a)] = b; if (muestras.editando) muestras.seguir(a); if (grabando && pos >= 0) { if (pista.tipo == Tipo.PULSO) grabar(NOTAS_PULSO[golpeDe(a)], pos, pos + if (cada > 0) min(1f, cada) else 1f, b, if (cada > 0) cada.toDouble() else paso.toDouble()) else tomadas[a] = pos to b } }
                 2 -> { teclas = teclas - a; tomadas.remove(a)?.let { (en, f) -> if (pos >= 0) grabar(a, en, pos, f) } }
                 3 -> {
                     ultimoControl = a to b
@@ -773,7 +831,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
                         val t = d / PARAMS; val k = d % PARAMS
                         p = conValor(p, t, k, b); enMotor = enMotor?.let { conValor(it, t, k, b) }
                         if (grabando && sonando && !p.cancion && t != MASTER) { if (t * PARAMS + k !in movidas) marcar(); poner(conMovimiento(p, t, k, b, pos)) }
-                        if (k == Ca.MUDO && t != MASTER) sincronizar()
+                        if (k == Ca.MUDO && t != MASTER) { sincronizar(); if (p.haySolo) p.pistas.find { it.id == t }?.let { motor.param(t, Ca.MUDO, if (it.solo) 0f else 1f) } }
                         val par = if (t == MASTER) Mezcla.master.getOrNull(k) else if (k >= CANAL) Mezcla.canal.getOrNull(k - CANAL) else p.pistas.find { it.id == t }?.tipo?.params?.getOrNull(k)
                         if (par != null) pantalla = tr(par.nombre) + "  " + (b * 100).roundToInt()
                     }
@@ -795,14 +853,17 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         if (cuadro % 1800 == 0) guardar()
     }
 
-    private fun grabar(altura: Int, en: Double, fin: Double, fuerza: Float) {
-        val total = patron.pasos; val k = paso.toDouble()
+    private fun grabar(altura: Int, en: Double, fin: Double, fuerza: Float, k: Double = paso.toDouble()) {
+        val total = patron.pasos
         val ini = ((en / k).roundToInt() * k % total).toFloat()
         val largo = max(k, ((fin - en) / k).roundToInt() * k).toFloat()
-        marcar(); notas { l -> l.filterNot { it.altura == altura && it.inicio == ini } + nueva(ini, altura, min(largo, total - ini), fuerza) }
+        marcar(); notas { l -> l.filterNot { it.altura == altura && kotlin.math.abs(it.inicio - ini) < .02f } + nueva(ini, altura, min(largo, total - ini), fuerza) }
     }
 
-    companion object { const val SESION = "proyecto.json"; const val AJUSTES = "ajustes.json"; const val VIEJA = "sesion.json"; const val GESTOS = "gestos.txt"; val BOTONES = listOf("Reproducir", "Detener", "Grabar"); const val CARPETA = "canciones"; const val FRECUENCIA = 48000
+    companion object {
+        /** Cómo se llama y cuántos pasos dura cada una. */
+        val REPETICIONES = listOf("1/8" to 2f, "1/16" to 1f, "1/32" to .5f, "1/8T" to 4 / 3f, "1/16T" to 2 / 3f)
+        const val SESION = "proyecto.json"; const val AJUSTES = "ajustes.json"; const val VIEJA = "sesion.json"; const val GESTOS = "gestos.txt"; val BOTONES = listOf("Reproducir", "Detener", "Grabar"); const val CARPETA = "canciones"; const val FRECUENCIA = 48000
         /** Cómo se llama el texto dentro de un paquete con grabaciones. */
         const val CANCION = "cancion.json"; const val PRESET = "preset.json" }
 }
@@ -826,7 +887,7 @@ fun enviar(motor: Motor, n: Proyecto, a: Proyecto?, grabaciones: (Int, Grabacion
         if (nueva) motor.tipo(s, x.tipo.num)
         if (nueva || otraEscala || y?.esBateria != x.esBateria) motor.escala(s, if (x.esBateria) Escalas.TODAS else n.mascara)
         if (nueva || y?.valores !== x.valores) for (i in 0 until PARAMS) if (i != Ca.MUDO && (nueva || y?.valores?.get(i) != x.valores[i])) motor.param(s, i, x.valores[i])
-        fun callada(q: Pista, hay: Boolean) = q.mudo || (hay && !q.solo)
+        fun callada(q: Pista, hay: Boolean) = if (hay) !q.solo else q.mudo
         // En Verbo cada nota sabe su sílaba: si cambia la letra, cambian también las notas.
         val canto = if (x.tipo == Tipo.VERBO) Canto.de(n, x, motor::silabas) else null
         val otraLetra = canto != null && (nueva || a == null || y == null || canto != Canto.de(a, y, motor::silabas))

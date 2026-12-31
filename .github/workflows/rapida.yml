@@ -1,12 +1,13 @@
-name: Borrador
-# Revisión rápida de lo que se está haciendo: compila, corre las pruebas de la lógica y dibuja las pantallas.
+name: Rápida
+# La prueba de cada cambio, en unos cinco minutos: compila, corre las pruebas de la lógica y dibuja las pantallas.
 on:
   push:
-    branches: [borrador]
+    branches: [borrador, main]
+    paths-ignore: ["**.md", "docs/**", "engine/web/**"]
 permissions:
   contents: write
 concurrency:
-  group: borrador
+  group: rapida-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   interfaz:

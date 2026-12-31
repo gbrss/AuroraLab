@@ -70,7 +70,7 @@ class SkinsTest {
     @Test fun archivosRaros() {
         assertEquals(null, Archivos.skin("{}")); assertEquals(null, Archivos.skin("hola")); assertEquals(null, Archivos.skin("""{"formato":"auroralab-skin","fondo":"#000000"}"""))
         val base = """"fondo":"#000000","paneles":"#111111","acento":"#ff0000","segundo":"#00ff00","texto":"#ffffff""""
-        val (k, b) = Archivos.skin("""{"formato":"auroralab-skin",$base,"perillas":99,"sombra":-5,"foto":"%%%"}""")!!; assertEquals(3, k.perillas); assertEquals(0f, k.sombra); assertEquals(null, b); assertEquals("Importada", k.nombre)
+        val (k, b) = Archivos.skin("""{"formato":"auroralab-skin",$base,"perillas":99,"sombra":-5,"foto":"%%%"}""")!!; assertEquals(3, k.perillas); assertEquals(0f, k.sombra); assertEquals(null, b); assertEquals("Importado", k.nombre)
         assertEquals(emptyList(), Archivos.skins("[1,{}]")); assertEquals(0, Archivos.skins("""[{"id":"aurora",$base}]""").size); assertEquals("", Archivos.skins("""[{"id":"mia-4",$base,"imagen":"../../x.jpg"}]""")[0].imagen)
         assertTrue(!Skins.esImagen("RIFF....WAVEfmt ....".encodeToByteArray())); assertTrue(!Skins.esImagen("....ftypM4A ....".encodeToByteArray()))
     }

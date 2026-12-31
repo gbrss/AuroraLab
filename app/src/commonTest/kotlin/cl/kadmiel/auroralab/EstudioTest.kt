@@ -38,6 +38,9 @@ class MotorFalso : MotorAparte {
     override fun compas(pasos: Int) { porCompas = pasos }
     override fun escala(pista: Int, mascara: Int) { escalas[pista] = mascara }
     override fun notaOn(pista: Int, n: Int, fuerza: Float, libre: Boolean) { tocadas += Triple(pista, n, fuerza) }
+    var repeticion = 0f
+    override fun repeticion(pasos: Float) { repeticion = pasos }
+    override fun presion(pista: Int, n: Int, fuerza: Float) {}
     override fun notaOff(pista: Int, n: Int) { tocadas += Triple(pista, n, 0f) }
     override fun pistaMidi(pista: Int) { midi = pista }
     override fun aprender(pista: Int, p: Int) {}
@@ -127,7 +130,7 @@ fun revisar(e: Estudio, m: MotorFalso) {
         if (q == null) { assertEquals(0, m.notas[s].size); assertEquals(0, m.zonas[s]?.first.orEmpty().size); continue }
         assertEquals(e.muestras.zonasDe(q.grabaciones).map { listOf(it.desde, it.hasta, it.raiz, it.inicio, it.fin).map(Int::toDouble) }, m.zonas[s]?.second.orEmpty().map { d -> listOf(d[0], d[1], d[4], d[8], d[9]) }, "grabaciones $s"); assertTrue(m.zonas[s]?.first.orEmpty().none { it == 0L })
         for (i in 0 until PARAMS) if (i != Ca.MUDO) assertEquals(q.valores[i], m.params[s][i], "pista $s parámetro $i")
-        assertEquals(if (q.mudo || (solo && !q.solo)) 1f else 0f, m.params[s][Ca.MUDO], "mudo $s")
+        assertEquals(if (if (solo) !q.solo else q.mudo) 1f else 0f, m.params[s][Ca.MUDO], "mudo $s")
         if (e.p.cancion) { assertEquals(e.p.corrido(q).toList(), m.notas[s].toList()); assertEquals(maxOf(1, e.p.compases) * e.p.porCompas, m.pasos[s]) }
         else { assertEquals(q.patron.pasos, m.pasos[s]); assertEquals(q.patron.visibles.size * 4, m.notas[s].size) }
         if (e.p.cancion) assertEquals(e.p.corridoPuntos(q).toList(), m.puntos[s].toList())

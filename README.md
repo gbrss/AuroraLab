@@ -12,7 +12,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 [![Linux](https://img.shields.io/badge/⬇_Linux-Debian_y_Ubuntu-e85fd9?style=for-the-badge)](https://kadmiel.cl/descargar/auroralab-linux)
 [![Probar en el navegador](https://img.shields.io/badge/▶_Tocar_en_el_navegador-kadmiel.cl%2FAuroraLab-a855f7?style=for-the-badge)](https://kadmiel.cl/AuroraLab)
 
-![Versión](https://img.shields.io/badge/versión-0.9.0-a855f7)
+![Versión](https://img.shields.io/badge/versión-0.10.0-a855f7)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-2dd4bf)](LICENSE)
 ![C++17](https://img.shields.io/badge/motor-C++17-00599c?logo=cplusplus&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/interfaz-Kotlin-7f52ff?logo=kotlin&logoColor=white)
@@ -48,11 +48,14 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 | ✨ **Efectos** | 24 distintos, con hasta cuatro perillas: distorsión, compresor, coro, flanger, fases, retardo, sala, ecualizador, cabina, vinilo, puerta y más. Dos por máquina y dos en el máster |
 | 📈 **Automatización** | Cualquier perilla se mueve sola: grábala en vivo o dibuja su curva |
 | 📤 **Exportar** | Canción, zona o patrón a WAV u OGG, todo junto o cada máquina en su archivo, y las notas a MIDI |
-| 🎚️ **Mezcla y máster** | Hasta 14 máquinas con ecualizador, eco a tempo, reverberación, lado, anchura, silencio y solo. En el máster, ecualizador y limitador siempre a mano |
+| 🎚️ **Mezcla y máster** | Hasta 14 máquinas con ecualizador, eco a tempo, reverberación, lado, anchura, silencio, solo en grupo y bombeo con el bombo. En el máster, ecualizador y limitador siempre a mano |
 | 🗂️ **Canción** | Línea de tiempo para poner, mover, alargar y repetir patrones, de hasta 999 compases, e insertar o quitar compases en medio |
 | 🎼 **Patrones** | 64 patrones de 1 a 8 compases, con notas de cualquier largo y fuerza propia |
 | ✏️ **Editor táctil** | Dibujar, elegir por zona o por tiempo, transponer, copiar, pegar, imán, zoom, y 80 pasos de deshacer y rehacer |
-| 🥁 **Estilos** | 18 ritmos listos para Pulso, de rock y metal a cumbia, salsa y reggaetón, cada uno con base, variación y remate |
+| 🥁 **Estilos** | 18 géneros, de rock y metal a cumbia, salsa y reggaetón, con ritmos para Pulso y bajos y acordes para las demás. Cada uno con base, variación y remate |
+| 🎹 **Acordes con un dedo** | Los siete que calzan con la escala, en una fila sobre el teclado |
+| 🧱 **Secciones** | Intro, verso, coro y las que quieras, para duplicarlas o moverlas enteras |
+| 💾 **Respaldo** | Canciones, presets, grabaciones y temas en un solo archivo |
 | 🎶 **Escalas** | Fija el teclado a una de doce escalas y no hay nota fuera de lugar, tampoco desde tu controlador |
 | ⏺️ **Grabación en vivo** | Compensa la latencia de la salida de audio y ajusta las notas a la rejilla |
 | 🎹 **Controlador USB** | Reconoce controladores MIDI al conectarlos y maneja cualquier perilla de la app, y también reproducir, detener y grabar |
@@ -60,7 +63,7 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 | ⏱️ **Ritmo** | Compases de 3/4 a 7/4, tempo de 40 a 240 BPM, marcación por toques, metrónomo y shuffle |
 | ⚡ **Baja latencia** | AAudio u OpenSL ES en Android, WASAPI en Windows, PulseAudio, ALSA o JACK en Linux |
 | 🔄 **Se actualiza sola** | Avisa cuando hay una versión nueva y la instala desde el menú |
-| 🎨 **Skins** | Nueve listas, claras y oscuras, y un editor para hacer la tuya: colores, estilo de perillas y foto de fondo |
+| 🎨 **Temas** | Nueve listos, claros y oscuros, y un editor para hacer el tuyo: colores, estilo de perillas y foto de fondo |
 | 🌍 **Seis idiomas** | Español, inglés, francés, portugués, alemán y ruso |
 | 🔒 **Privado** | Nada tuyo sale del equipo. El micrófono se pide recién si quieres grabar |
 
@@ -142,7 +145,15 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 
 ### Mezcla
 
-<img src="docs/mezcla.png" alt="Un canal por máquina" width="760">
+<img src="docs/mezcla-llena.png" alt="Siete canales a la vista y el Máster, con dos máquinas en Solo" width="760">
+
+<img src="docs/bombeo.png" alt="Las máquinas que bajan con cada bombo" width="760">
+
+### Acordes y secciones
+
+<img src="docs/acordes.png" alt="Una fila de acordes sobre el teclado" width="760">
+
+<img src="docs/secciones.png" alt="Intro, verso y coro sobre la línea de tiempo" width="760">
 
 ### Máster
 
@@ -156,13 +167,13 @@ Gratis, sin cuentas, sin anuncios y sin conexión.
 
 <img src="docs/editor.png" alt="Editor de notas con herramientas y fuerza" width="760">
 
-### Skins
+### Temas
 
-<img src="docs/skins.png" alt="Skins de fábrica" width="760">
+<img src="docs/skins.png" alt="Temas de fábrica" width="760">
 
-<img src="docs/skin-editor.png" alt="Editor de skins, con cinco colores y una foto de fondo" width="760">
+<img src="docs/skin-editor.png" alt="Editor de temas, con cinco colores y una foto de fondo" width="760">
 
-<img src="docs/skin-foto.png" alt="Prisma con una skin propia" width="760">
+<img src="docs/skin-foto.png" alt="Prisma con un tema propio" width="760">
 
 </div>
 
@@ -218,17 +229,17 @@ Con **Por máquina** sale un ZIP con un archivo de audio para cada una, todos de
 - Toca dos veces el título de una máquina para cambiarle el nombre.
 - En **Rack** también puedes cambiarle el nombre, duplicarla con sus patrones o reemplazarla por otra sin perder los patrones, la canción ni la mezcla.
 
-### 🎨 Hacer una skin
+### 🎨 Hacer un tema
 
-En **Menú**, entra a **Skins** y toca una para usarla. Con **Crear la mía** partes de la que tengas puesta:
+En **Menú**, entra a **Temas** y toca uno para usarlo. Con **Crear el mío** partes del que tengas puesto:
 
 - Son cinco colores: fondo, paneles, dos acentos y texto. Los demás tonos salen de ellos, y cada máquina conserva uno propio.
 - Las perillas tienen cuatro estilos: luces, aguja, anillo y plano.
 - Puedes poner una foto de fondo, oscurecerla, desenfocarla y tomar los colores de ella.
 - Si algo cuesta leerlo, aparece un aviso, y **Corregir** ajusta la luz lo justo.
-- Mientras la haces puedes recorrer toda la app para verla. Al guardarla, queda junto a las demás.
+- Mientras lo haces puedes recorrer toda la app para verlo. Al guardarlo, queda junto a los demás.
 
-Una skin se exporta como archivo `.auroraskin`, con su foto adentro. La foto se achica y se le quitan los datos de la cámara, como el lugar y la fecha.
+Un tema se exporta como archivo `.auroraskin`, con su foto adentro. La foto se achica y se le quitan los datos de la cámara, como el lugar y la fecha.
 
 ### 🔄 Actualizar
 
@@ -339,10 +350,11 @@ Un archivo `.aurora` es texto JSON. Cada parámetro va de 0 a 1 y los que falten
 - [x] Verbo, una voz que canta tu letra, y vocoder
 - [x] Trama, un sintetizador modular con cables
 - [x] Compases de 3/4 a 7/4, escalas, máster fijo, exportar por máquina y en OGG
-- [x] Skins, y un editor para hacer las propias
-- [ ] Estilos para bajos y acordes, primeros pasos y canciones de ejemplo
+- [x] Temas, y un editor para hacer los propios
+- [x] Mezclador nuevo, solo en grupo, bombeo, estilos para bajos y acordes, secciones y respaldo
+- [ ] Humanizar, probabilidad por nota, primeros pasos y canciones de ejemplo
 - [ ] Ajustes según el uso real, y versión 1.0
-- [ ] [Comunidad](docs/COMUNIDAD.md): compartir sonidos, skins y canciones, remixes y colaboraciones
+- [ ] [Comunidad](docs/COMUNIDAD.md): compartir sonidos, temas y canciones, remixes y colaboraciones
 
 ## 🛠️ Desarrollo
 
@@ -372,7 +384,7 @@ cp build/motor/libauroralab.so app/src/desktopMain/resources/nativo/    # aurora
 ./gradlew :app:capturas           # dibuja las pantallas en docs/
 ```
 
-En cada cambio, GitHub Actions prueba el motor en Linux y Windows, compila el APK y lo usa en Android 11, 14 y 15 emulados: cambia de idioma, pone efectos, exporta a WAV y MIDI, importa sonidos, canciones y presets, graba con el micrófono y conecta un controlador virtual. También instala el programa en Windows y Linux, lo hace sonar, importa un sonido y exporta canciones.
+En cada cambio, GitHub Actions compila la app, corre las pruebas de la lógica y dibuja las pantallas, en unos cinco minutos. Si cambia el motor, también lo prueba en Linux y Windows. Al publicar, instala y usa la app en esos dos sistemas. Con `[completa]` en el mensaje la recorre además en Android 11, 14 y 15 emulados, y con `[corta]`, unos minutos en el 15: cambia de idioma, pone efectos, exporta a WAV y MIDI, importa sonidos, canciones y presets, graba con el micrófono y conecta un controlador virtual. También instala el programa en Windows y Linux, lo hace sonar, importa un sonido y exporta canciones.
 
 **Los instrumentos de Cinta**, desde las grabaciones originales (con Python, numpy, scipy y soundfile):
 
@@ -409,6 +421,7 @@ herramientas/
   instrumentos.py       Arma los instrumentos de Cinta con grabaciones de dominio público
   golpes.py             Sintetiza las baterías Perreo y Dembow de Pulso
   prueba_android.py     Usa la app en un Android emulado
+  estado.sh             Cómo terminaron las pruebas de un cambio
 ```
 
 - El hilo de audio no reserva memoria ni espera a otros hilos: recibe órdenes por colas.

@@ -32,6 +32,8 @@ private object MotorMudo : Motor {
     override fun notaOn(pista: Int, n: Int, fuerza: Float, libre: Boolean) { tocadas += n to fuerza }
     override fun compas(pasos: Int) {}
     override fun escala(pista: Int, mascara: Int) {}
+    override fun repeticion(pasos: Float) {}
+    override fun presion(pista: Int, n: Int, fuerza: Float) {}
     override fun notaOff(pista: Int, n: Int) {}
     override fun pistaMidi(pista: Int) {}
     override fun aprender(pista: Int, p: Int) {}
@@ -172,7 +174,19 @@ fun main(args: Array<String>) {
     foto("editor-pulso") { elegirPista(1); tocar(); editar(true) }
     foto("mezcla") { vista = Vista.MEZCLA; tocar() }
     foto("master") { vista = Vista.MASTER; tocar() }
+    fun Estudio.llena() { listOf(Tipo.COBRE, Tipo.GIRO, Tipo.FIBRA, Tipo.MAREA, Tipo.CINTA).forEach { agregar(it) }; elegirPista(2); ponerEfecto(0, 0, 9); ponerEfecto(2, 1, 5); mensajeN = 0; pantalla = null; vista = Vista.MEZCLA; tocar() }
+    foto("mezcla-llena") { llena(); solo(0); mudo(2); param(0, Mezcla.canal[0], .62f) }
+    foto("mezcla-todos") { llena(); mudo(3); verMezcla = 1 }
+    foto("bombeo") { llena(); cambiarBombeo(0); cambiarBombeo(6); verMezcla = 2 }
+    foto("bombeo-pocas") { vista = Vista.MEZCLA; cambiarBombeo(2); verMezcla = 2 }
+    foto("acordes") { elegirPista(2); ponerEscala(9, 2); conAcordes = true; apretarAcorde(3); mensajeN = 0; tocar() }
+    foto("estilos-bajo") { elegirPista(0); abrirEstilos(); ponerEstilo(7); mensajeN = 0 }
+    foto("estilo-puesto") { elegirPista(2); abrirEstilos(); ponerEstilo(2); cerrarEstilos(true); mensajeN = 0; tocar(); editar(true) }
+    foto("repetir") { elegirPista(1); ponerRepeticion(2); eligiendoRepeticion = true; tocar() }
+    foto("respaldo") { vista = Vista.MENU; cuadrito = Cuadrito.RESPALDO }
     MotorMudo.donde = 16 * 5.4
+    foto("secciones") { modoCancion(true); vista = Vista.CANCION; for (i in listOf(0, 4, 8)) secciones.agregar(i); tocar() }
+    foto("seccion") { modoCancion(true); vista = Vista.CANCION; for (i in listOf(0, 4, 8)) secciones.agregar(i); cuadrito = Cuadrito.SECCION }
     foto("cancion") { modoCancion(true); ponerZona(4, 8); vista = Vista.CANCION; tocar() }
     args.getOrNull(1)?.let { m -> File(m).takeIf { it.exists() }?.let { f -> foto("importada") { recibir(f.name, f.readBytes()); mensajeN = 0; tocar() } } }
     MotorMudo.donde = 6.4
@@ -199,7 +213,7 @@ fun main(args: Array<String>) {
     foto("skin-foto") { skins.recibirFoto(atardecer); skins.cambiar(skins.actual.copy(nombre = "Atardecer", fondo = 0x1A1330, panel = 0x2C2148, acento = 0xFFB36B, acento2 = 0xF0708A, texto = 0xFFF4EA, sombra = .4f, desenfoque = 0f, perillas = 2)); vista = Vista.MAQUINA; elegirPista(2) }
     // Una hoja por idioma, para revisar que los textos quepan. No van al README.
     args.getOrNull(2)?.let { d ->
-        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "cinta" to { agregar(Tipo.CINTA) }, "verbo" to { verbo() }, "trama" to { agregar(Tipo.TRAMA) }, "trama-cables" to { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Marioneta")); lugar = 5; editandoTrama = true }, "verbo-letra" to { verbo(); editandoLetra = true }, "cinta-editor" to { agregar(Tipo.CINTA); muestras.editar(true) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR; porMaquina = true }, "compas" to { cuadrito = Cuadrito.COMPAS }, "escala" to { cuadrito = Cuadrito.ESCALA }, "estilos" to { elegirPista(1); abrirEstilos(); ponerEstilo(10) }, "pulso-cumbia" to { elegirPista(1); abrirEstilos(); ponerEstilo(10); cerrarEstilos(true) }, "compases" to { modoCancion(true); vista = Vista.CANCION; ajustando = true; ponerZona(2, 5) }, "reemplazar" to { vista = Vista.AGREGAR; reemplazando = true }, "editor-elegir" to { eligiendo = true; ponerEscala(9, 6); editar(true) }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "skins" to { vista = Vista.SKINS }, "skin-editor" to { skins.recibirFoto(atardecer) }, "pulso" to { elegirPista(1) }))
+        for ((c, _) in Idioma.lista) for ((n, f) in listOf<Pair<String, Estudio.() -> Unit>>("diez-mezcla" to { llena() }, "diez-bombeo" to { vista = Vista.MEZCLA; verMezcla = 2 }, "diez-escala" to { elegirPista(2); conAcordes = true; cuadrito = Cuadrito.ESCALA }, "diez-estilos" to { elegirPista(0); abrirEstilos(); ponerEstilo(7); mensajeN = 0 }, "diez-seccion" to { modoCancion(true); vista = Vista.CANCION; secciones.agregar(4) }, "diez-cuadro" to { modoCancion(true); vista = Vista.CANCION; secciones.agregar(4); cuadrito = Cuadrito.SECCION }, "diez-respaldo" to { vista = Vista.MENU; cuadrito = Cuadrito.RESPALDO }, "acida" to {}, "cobre" to { agregar(Tipo.COBRE) }, "giro" to { agregar(Tipo.GIRO) }, "fibra" to { agregar(Tipo.FIBRA) }, "marea" to { agregar(Tipo.MAREA) }, "cinta" to { agregar(Tipo.CINTA) }, "verbo" to { verbo() }, "trama" to { agregar(Tipo.TRAMA) }, "trama-cables" to { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Marioneta")); lugar = 5; editandoTrama = true }, "verbo-letra" to { verbo(); editandoLetra = true }, "cinta-editor" to { agregar(Tipo.CINTA); muestras.editar(true) }, "pixel" to { agregar(Tipo.PIXEL); editandoFormula = true }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "editor" to { editar(true) }, "efectos" to { vista = Vista.EFECTOS }, "mezcla" to { vista = Vista.MEZCLA }, "master" to { vista = Vista.MASTER }, "cancion" to { modoCancion(true); vista = Vista.CANCION }, "rack" to { vista = Vista.AGREGAR }, "menu" to { vista = Vista.MENU }, "exportar" to { vista = Vista.EXPORTAR; porMaquina = true }, "compas" to { cuadrito = Cuadrito.COMPAS }, "escala" to { cuadrito = Cuadrito.ESCALA }, "estilos" to { elegirPista(1); abrirEstilos(); ponerEstilo(10) }, "pulso-cumbia" to { elegirPista(1); abrirEstilos(); ponerEstilo(10); cerrarEstilos(true) }, "compases" to { modoCancion(true); vista = Vista.CANCION; ajustando = true; ponerZona(2, 5) }, "reemplazar" to { vista = Vista.AGREGAR; reemplazando = true }, "editor-elegir" to { eligiendo = true; ponerEscala(9, 6); editar(true) }, "actualizar" to { vista = Vista.ACTUALIZAR; buscarVersion() }, "midi" to { vista = Vista.MIDI }, "presets" to { vista = Vista.PRESETS }, "skins" to { vista = Vista.SKINS }, "skin-editor" to { skins.recibirFoto(atardecer) }, "pulso" to { elegirPista(1) }))
             foto("../$d/$c-$n", 1098, 494) { elegirIdioma(c); f() }
         // Y una por skin, para revisar que todo se lea.
         val pantallas = listOf<Pair<String, Estudio.() -> Unit>>("acida" to { tocar() }, "pulso" to { elegirPista(1); tocar() }, "prisma" to { elegirPista(2) }, "velo" to { elegirPista(3) }, "cinta" to { agregar(Tipo.CINTA); muestras.editar(true) }, "verbo" to { verbo() }, "trama" to { agregar(Tipo.TRAMA); cargar(Fabrica.preset(Tipo.TRAMA, "Marioneta")); lugar = 5; editandoTrama = true },

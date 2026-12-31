@@ -128,12 +128,12 @@ private fun DrawScope.miniatura(q: Tinte) {
 @Composable
 internal fun ElegirSkin(e: Estudio) = Placa(listOf(T(0xFF211C58), T(0xFF0B0920))) {
     val s = e.skins
-    Cabecera(e, "Skins", "Colores de la app", tr("En uso: {0}", tr(s.actual.nombre))) { Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { e.vista = Vista.MENU } }
+    Cabecera(e, "Temas", "Colores de la app", tr("En uso: {0}", tr(s.actual.nombre))) { Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { e.vista = Vista.MENU } }
     LazyVerticalGrid(GridCells.Fixed(4), Modifier.fillMaxWidth().weight(1f), rejilla(e, "skins"), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // Las propias primero, desde la última.
         items(s.propias.asReversed() + Skin.fabrica, key = { it.id }) { x ->
             val on = x.id == s.actual.id; val f = RoundedCornerShape(12.dp)
-            Column(Modifier.clip(f).background(if (on) C.activo else C.tecla).then(if (on) Modifier.border(2.dp, C.calipso, f) else Modifier).tocable(tr("Skin {0}", tr(x.nombre))) { s.elegir(x) }.padding(6.dp)) {
+            Column(Modifier.clip(f).background(if (on) C.activo else C.tecla).then(if (on) Modifier.border(2.dp, C.calipso, f) else Modifier).tocable(tr("Tema {0}", tr(x.nombre))) { s.elegir(x) }.padding(6.dp)) {
                 Miniatura(x, Modifier.fillMaxWidth().aspectRatio(2.12f).clip(RoundedCornerShape(8.dp)))
                 Row(Modifier.fillMaxWidth().height(36.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Texto(x.nombre, 16.sp, C.claro, FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -147,7 +147,7 @@ internal fun ElegirSkin(e: Estudio) = Placa(listOf(T(0xFF211C58), T(0xFF0B0920))
     }
     Row(Modifier.fillMaxWidth().height(50.dp), Arrangement.spacedBy(8.dp)) {
         val m = Modifier.weight(1f).fillMaxHeight()
-        Boton("Crear la mía", Modifier.weight(1.3f).fillMaxHeight(), true, C.acida, 16.sp) { s.editar() }
+        Boton("Crear el mío", Modifier.weight(1.3f).fillMaxHeight(), true, C.acida, 16.sp) { s.editar() }
         Boton("Importar", m, tam = 15.sp) { e.importar() }
         Boton("Exportar", m, tam = 15.sp) { s.entregar(false) }
         if (e.comparte) Boton("Compartir", m, tam = 15.sp) { s.entregar(true) }
@@ -199,8 +199,8 @@ internal fun EditorDeSkin(e: Estudio) = Placa(listOf(T(0xFF211C58), T(0xFF0B0920
     var nombre by remember(s.id) { mutableStateOf(s.nombre) }
     Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(C.fondo).padding(horizontal = 14.dp), Alignment.CenterStart) {
-            if (nombre.isEmpty()) Texto("Nombre de tu skin", 16.sp, C.apagado)
-            BasicTextField(nombre, { nombre = it.take(24) }, Modifier.fillMaxWidth().escribe(e).semantics { contentDescription = tr("Nombre de la skin") }, singleLine = true, textStyle = TextStyle(C.claro, 18.sp, FontWeight.SemiBold, fontFamily = LocalLetras.current.normal), cursorBrush = SolidColor(C.calipso))
+            if (nombre.isEmpty()) Texto("Nombre de tu tema", 16.sp, C.apagado)
+            BasicTextField(nombre, { nombre = it.take(24) }, Modifier.fillMaxWidth().escribe(e).semantics { contentDescription = tr("Nombre del tema") }, singleLine = true, textStyle = TextStyle(C.claro, 18.sp, FontWeight.SemiBold, fontFamily = LocalLetras.current.normal), cursorBrush = SolidColor(C.calipso))
         }
         Boton("Guardar", Modifier.width(104.dp).fillMaxHeight(), true, C.acida, 15.sp) { foco.clearFocus(); k.guardar(nombre) }
         // Con colores que no se leen, este botón y el aviso se tienen que ver igual.
@@ -231,7 +231,7 @@ internal fun EditorDeSkin(e: Estudio) = Placa(listOf(T(0xFF211C58), T(0xFF0B0920
                 Boton(if (s.imagen.isEmpty()) "Elegir una foto" else "Cambiar", Modifier.weight(1.3f).fillMaxHeight(), tam = 15.sp) { foco.clearFocus(); e.importar() }
                 if (s.imagen.isNotEmpty()) Boton("Quitar", Modifier.weight(1f).fillMaxHeight(), tam = 15.sp) { k.quitarFoto() }
             }
-            if (s.imagen.isEmpty()) Texto("Se guarda en tu equipo, y viaja con la skin si la compartes.", 13.sp, C.lila, lineas = 3) else {
+            if (s.imagen.isEmpty()) Texto("Se guarda en tu equipo, y viaja con el tema si lo compartes.", 13.sp, C.lila, lineas = 3) else {
                 Regla("Oscurecer", (s.sombra - .3f) / .65f) { k.cambiar(s.copy(sombra = .3f + it * .65f)) }
                 Regla("Desenfocar", s.desenfoque) { k.cambiar(s.copy(desenfoque = it)) }
                 Boton("Usar los colores de la foto", Modifier.fillMaxWidth().height(44.dp), true, C.fucsia, 15.sp) { k.coloresDeLaFoto() }

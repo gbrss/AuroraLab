@@ -741,9 +741,55 @@ static void cambiarDeMaquina() {
     Patron p; p.compases = 8; p.notas = {{0, 127, 60, .8f}}; m.ponerPatron(1, p); m.tocar(); sacar(m, fs, .5); m.notaOn(1, 60, .8f); sacar(m, fs, .2); m.soltarTeclas(); sacar(m, fs, 3); EXIGIR(pico(sacar(m, fs, .2)) > .01f, "se cortó la nota de la canción");
 }
 
+// Con cada bombo bajan las máquinas que lo piden, y las demás suenan igual que siempre.
+static void bombeo() {
+    std::puts("bombeo");
+    const double fs = 48000;
+    auto suena = [&](float baja, float vuelta, bool mudo, bool antes) {
+        const int b = antes ? 0 : 1, l = 1 - b;
+        Motor m; m.prepararSalida(fs); m.ponerTempo(120); m.ponerTipo(b, Tipo::Pulso); m.ponerTipo(l, Tipo::Giro);
+        Patron p; p.notas = {{0, 1, 36, 1}, {8, 1, 36, 1}, {4, 1, 38, 1}}; m.ponerPatron(b, p); m.ponerParam(b, int(Canal::Volumen), 0); if (mudo) m.ponerParam(b, int(Canal::Mudo), 1);
+        Patron q; q.compases = 4; q.notas = {{0, 64, 60, .8f}}; m.ponerPatron(l, q); m.ponerParam(l, int(Canal::Bombeo), baja); m.ponerParam(l, int(Canal::BombeoVuelta), vuelta);
+        m.tocar(); return sacar(m, fs, 2);
+    };
+    // El bombo cae en 0 y 1 segundos.
+    auto en = [&](const std::vector<float>& x, double a, double b) { return pico(x, size_t(a * fs), size_t(b * fs)); };
+    const auto nada = suena(0, .5f, false, true), todo = suena(1, .5f, false, true), medio = suena(.5f, .5f, false, true);
+    EXIGIR(en(todo, 1.012, 1.022) < en(nada, 1.012, 1.022) * .12f, "no baja: %f de %f", double(en(todo, 1.012, 1.022)), double(en(nada, 1.012, 1.022)));
+    EXIGIR(en(medio, 1.012, 1.022) > en(nada, 1.012, 1.022) * .4f && en(medio, 1.012, 1.022) < en(nada, 1.012, 1.022) * .65f, "a la mitad no baja la mitad");
+    EXIGIR(std::fabs(en(todo, 1.3, 1.45) - en(nada, 1.3, 1.45)) < 1e-3f, "no vuelve");
+    EXIGIR(en(todo, 1.51, 1.53) > en(nada, 1.51, 1.53) * .95f, "baja con la caja");
+    EXIGIR(en(suena(1, 1, false, true), 1.2, 1.22) < en(nada, 1.2, 1.22) * .5f, "la vuelta lenta no es más lenta");
+    EXIGIR(suena(1, .5f, true, true) == suena(0, .5f, true, true), "bombea con la batería en silencio");
+    EXIGIR(suena(0, .1f, false, true) == nada, "cambia sin bombeo");
+    EXIGIR(en(suena(1, .5f, false, false), 1.012, 1.022) < en(nada, 1.012, 1.022) * .12f, "depende del orden de las máquinas");
+}
+
+// Un golpe apretado se repite en su rejilla, y se detiene al soltarlo.
+static void repeticion() {
+    std::puts("repetición de golpes");
+    const double fs = 48000; Evento e;
+    auto golpes = [&](Motor& m, double s) { std::vector<double> v; std::vector<float> b(256); for (int i = 0; i < int(fs * s) / 128; ++i) { m.render(b.data(), 128); while (m.leerEvento(e)) if (e.tipo == TipoEvento::NotaOn && e.a == 38) v.push_back(e.posicion); } return v; };
+    Motor m; m.prepararSalida(fs); m.ponerTempo(120); m.ponerTipo(0, Tipo::Pulso); m.ponerTipo(1, Tipo::Marea);
+    m.notaOn(0, 38, 1); EXIGIR(golpes(m, 1).size() == 1, "se repite sin pedirlo"); m.notaOff(0, 38);
+    m.ponerRepeticion(1);  // semicorcheas a 120: ocho por segundo
+    m.notaOn(0, 38, 1); auto v = golpes(m, 1.02); EXIGIR(v.size() == 9, "detenida: %zu golpes", v.size()); m.notaOff(0, 38); EXIGIR(golpes(m, 1).empty(), "sigue después de soltar");
+    // Con la canción andando caen justo en la rejilla, y el primero no se dobla.
+    for (float paso : {2.f, 1.f, .5f, 4 / 3.f, 2 / 3.f}) {
+        m.ponerRepeticion(paso); m.tocar(); golpes(m, .11); m.notaOn(0, 38, 1); v = golpes(m, 1.5); m.notaOff(0, 38); m.detener(); golpes(m, .1);
+        bool bien = v.size() >= 3; for (size_t i = 1; i < v.size(); ++i) { const double k = v[i] / double(paso); bien = bien && std::fabs(k - std::round(k)) < 1e-4; if (i > 1) bien = bien && std::fabs(v[i] - v[i - 1] - double(paso)) < 1e-4; }
+        EXIGIR(bien && std::fabs(double(v.size()) - 12 / double(paso)) <= 2, "rejilla de %f: %zu golpes", double(paso), v.size());
+    }
+    // La fuerza sigue al dedo, y las otras máquinas no repiten.
+    m.ponerRepeticion(1); m.notaOn(0, 38, 1); m.presion(0, 38, .3f); float f = 1; std::vector<float> b(256); for (int i = 0; i < 200; ++i) { m.render(b.data(), 128); while (m.leerEvento(e)) if (e.tipo == TipoEvento::NotaOn) f = e.b; }
+    EXIGIR(std::fabs(f - .3f) < 1e-6f, "la fuerza no cambia: %f", double(f)); m.soltarTeclas(); EXIGIR(golpes(m, 1).empty(), "sigue al soltar todo");
+    m.notaOn(1, 38, 1); EXIGIR(golpes(m, 1).size() == 1, "repite una máquina que no es Pulso"); m.notaOff(1, 38);
+    m.notaOn(0, 38, 1); m.ponerRepeticion(0); golpes(m, .1); EXIGIR(golpes(m, 1).empty(), "sigue al apagarla");
+}
+
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // si algo se cae, que se vea hasta dónde llegó
-    trama(); verbo(); afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); lecturaJusta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); compases(); salidaFinal(); anchura(); escalaYTransporte(); cambiarDeMaquina(); hilos(); rendimiento();
+    trama(); verbo(); afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); lecturaJusta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); compases(); salidaFinal(); anchura(); escalaYTransporte(); cambiarDeMaquina(); bombeo(); repeticion(); hilos(); rendimiento();
     std::printf(fallas ? "%d fallas\n" : "todo en orden\n", fallas);
     return fallas ? 1 : 0;
 }

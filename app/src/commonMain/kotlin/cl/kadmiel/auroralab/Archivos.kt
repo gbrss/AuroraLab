@@ -127,12 +127,17 @@ object Archivos {
         }.toMap(), letra(p, t))
     }.toMap()
 
+    /** Lo que reconoce a un respaldo. */
+    fun respaldo() = buildJsonObject { put("formato", "auroralab-respaldo"); put("version", 1) }.toString()
+    fun esRespaldo(texto: String) = raiz(texto)?.tex("formato") == "auroralab-respaldo"
+
     fun cancion(p: Proyecto): String = buildJsonObject {
-        put("formato", "auroralab-cancion"); put("version", 2); put("nombre", p.nombre); put("tempo", p.tempo); put("shuffle", p.shuffle); put("shuffle16", p.shuffle16)
+        put("formato", "auroralab-cancion"); put("version", 3); put("nombre", p.nombre); put("tempo", p.tempo); put("shuffle", p.shuffle); put("shuffle16", p.shuffle16)
         put("cancion", p.cancion); put("repetir", p.repetir); put("elegida", p.sel)
         if (p.pulsos != 4) put("pulsos", p.pulsos)
         if (p.escala > 0) { put("escala", Escalas.lista[p.escala].clave); put("raiz", p.raiz) }
         p.zona?.let { (a, b) -> put("zona", buildJsonArray { add(JsonPrimitive(a)); add(JsonPrimitive(b)) }) }
+        if (p.secciones.isNotEmpty()) put("secciones", buildJsonArray { p.secciones.forEach { s -> add(buildJsonObject { put("inicio", s.inicio); put("largo", s.largo); put("nombre", s.nombre); put("color", s.color) }) } })
         put("master", valores(Mezcla.master) { p.master[it.i] })
         put("pistas", buildJsonArray { p.pistas.forEach { t -> add(buildJsonObject {
             put("id", t.id); put("maquina", t.tipo.clave); put("nombre", t.nombre); put("preset", t.preset); put("actual", t.actual); put("octava", t.octava); put("solo", t.solo)
@@ -162,11 +167,19 @@ object Archivos {
             ).con(valores(tipo.params, t.obj("parametros")) + valores(Mezcla.canal, t.obj("canal")) + efectosViejos(t.obj("canal"), Ca.EFECTO)).copy(formulas = formulas(t, tipo), grabaciones = grabaciones(t, tipo), letra = letra(t, tipo) ?: if (tipo == Tipo.VERBO) tr(LETRA) else "", montaje = montaje(t, tipo))
         }
         if (pistas.isEmpty()) return null
+        // Hasta la versión 2, una en Solo y también en silencio no se oía. Ahora Solo manda: se le quita para que suene igual.
+        val antigua = (o.ent("version") ?: 1) < 3 && pistas.any { it.solo && !it.mudo }
+        val iguales = if (antigua) pistas.map { if (it.solo && it.mudo) it.copy(solo = false) else it } else pistas
+        var hasta = 0
+        val secciones = o.lista("secciones").mapNotNull { x ->
+            val s = x as? JsonObject ?: return@mapNotNull null; val i = s.ent("inicio") ?: return@mapNotNull null; val l = s.ent("largo") ?: return@mapNotNull null
+            if (i !in 0..998 || l < 1) null else Seccion(id(), i, l.coerceAtMost(999 - i), limpiar(s.tex("nombre") ?: ""), (s.ent("color") ?: 0).coerceIn(0, Seccion.COLORES - 1))
+        }.sortedBy { it.inicio }.filter { s -> (s.inicio >= hasta).also { if (it) hasta = s.fin } }
         val z = o["zona"]?.numeros()?.takeIf { it.size == 2 }?.let { it[0].toInt().coerceIn(0, 998) to it[1].toInt().coerceIn(1, 999) }?.takeIf { it.first < it.second }
         val m = valores(Mezcla.master, o.obj("master")) + efectosViejos(o.obj("master"), Ma.EFECTO)
-        return Proyecto(limpiar(o.tex("nombre") ?: "", 40), pistas, o.ent("elegida")?.takeIf { it in usados } ?: pistas[0].id, Mezcla.master.map { m[it.i] ?: it.inicial },
+        return Proyecto(limpiar(o.tex("nombre") ?: "", 40), iguales, o.ent("elegida")?.takeIf { it in usados } ?: pistas[0].id, Mezcla.master.map { m[it.i] ?: it.inicial },
             (o.ent("tempo") ?: 124).coerceIn(40, 240), (o.num("shuffle") ?: 0f).coerceIn(0f, 1f), o.sino("shuffle16") ?: true, o.sino("cancion") ?: false, o.sino("repetir") ?: false, z,
-            (o.ent("pulsos") ?: 4).coerceIn(3, 7), (o.ent("raiz") ?: 0).coerceIn(0, 11), Escalas.lista.indexOfFirst { it.clave == o.tex("escala") }.coerceAtLeast(0)).medido()
+            (o.ent("pulsos") ?: 4).coerceIn(3, 7), secciones, (o.ent("raiz") ?: 0).coerceIn(0, 11), Escalas.lista.indexOfFirst { it.clave == o.tex("escala") }.coerceAtLeast(0)).medido()
     }
 
     /** La versión 0.1.0 guardaba solo Ácida. */
@@ -192,7 +205,7 @@ object Archivos {
     private val CLAVES = listOf("fondo", "paneles", "acento", "segundo", "texto")
     private fun skin(o: JsonObject, id: String): Skin? {
         val c = CLAVES.map { Lab.deHex(o.tex(it)) ?: return null }
-        return Skin(id, limpiar(o.tex("nombre") ?: "").ifEmpty { "Importada" }, c[0], c[1], c[2], c[3], c[4], (o.ent("perillas") ?: 0).coerceIn(0, 3), "", (o.num("sombra") ?: .42f).coerceIn(0f, 1f), (o.num("desenfoque") ?: .08f).coerceIn(0f, 1f))
+        return Skin(id, limpiar(o.tex("nombre") ?: "").ifEmpty { "Importado" }, c[0], c[1], c[2], c[3], c[4], (o.ent("perillas") ?: 0).coerceIn(0, 3), "", (o.num("sombra") ?: .42f).coerceIn(0f, 1f), (o.num("desenfoque") ?: .08f).coerceIn(0f, 1f))
     }
     private val FOTO = Regex("[0-9a-f]{32}\\.jpg")
     /** Las propias, como quedan en el equipo: la foto va aparte. */

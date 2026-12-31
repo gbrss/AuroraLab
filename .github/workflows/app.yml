@@ -1,4 +1,8 @@
 name: App
+# Cada cambio pasa por la prueba rápida (rapida.yml). Esto corre solo si el mensaje lo pide:
+#   [publicar]  arma, instala y prueba los programas de Windows y Linux, arma el APK y publica
+#   [corta]     además usa la app unos minutos en Android 15
+#   [completa]  además la recorre entera en Android 11, 14 y 15
 on:
   push:
     branches: [main]
@@ -12,6 +16,7 @@ concurrency:
 jobs:
   android:
     name: APK de Android
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[publicar]') || contains(github.event.head_commit.message, '[corta]') || contains(github.event.head_commit.message, '[completa]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,14 +55,12 @@ jobs:
   emulador:
     name: Prueba en Android ${{ matrix.api }}
     needs: android
+    if: contains(github.event.head_commit.message, '[completa]') || contains(github.event.head_commit.message, '[corta]')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { api: 30, gpu: swiftshader_indirect }
-          - { api: 34, gpu: lavapipe }
-          - { api: 35, gpu: swangle_indirect }
+        include: ${{ fromJSON(contains(github.event.head_commit.message, '[completa]') && '[{"api":30,"gpu":"swiftshader_indirect"},{"api":34,"gpu":"lavapipe"},{"api":35,"gpu":"swangle_indirect"}]' || '[{"api":35,"gpu":"swangle_indirect"}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -72,6 +75,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        env: { CORTA: "${{ !contains(github.event.head_commit.message, '[completa]') && '1' || '0' }}" }
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
@@ -103,6 +107,7 @@ jobs:
 
   escritorio:
     name: Programa para ${{ matrix.nombre }}
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[publicar]') || contains(github.event.head_commit.message, '[corta]') || contains(github.event.head_commit.message, '[completa]')
     runs-on: ${{ matrix.en }}
     strategy:
       fail-fast: false
@@ -246,8 +251,8 @@ jobs:
 
   publicar:
     name: Publicar la versión
-    needs: [emulador, escritorio]
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[publicar]')
+    needs: [android, emulador, escritorio]
+    if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[publicar]') && needs.android.result == 'success' && needs.escritorio.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.emulador.result)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -179,13 +179,16 @@ fun Modifier.girar(nombre: String, valor: Float, inicial: Float, recorrido: Dp, 
                 val t = toca
                 if (t != null) { t(); return@awaitEachGesture }
                 if (d.uptimeMillis - ultimo < 330) { ini(); set(inicial); ultimo = -1000; do { val ev = awaitPointerEvent() } while (ev.changes.any { it.pressed }); fin(); return@awaitEachGesture }
-                val v0 = v; var mueve = false
+                // Con el dedo corrido hacia un lado se mueve más lento, para afinar.
+                val v0 = v; var mueve = false; var y = d.position.y; var va = 0f
                 while (true) {
                     val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
                     if (!c.pressed) break
                     val dy = d.position.y - c.position.y
                     if (!mueve && abs(dy) > 3.dp.toPx()) { mueve = true; ini() }
-                    if (mueve) set((v0 + dy / recorrido.toPx()).coerceIn(0f, 1f))
+                    val lejos = (abs(c.position.x - d.position.x) - 44.dp.toPx()).coerceAtLeast(0f) / 36.dp.toPx()
+                    va += (y - c.position.y) / (1 + lejos * 2); y = c.position.y
+                    if (mueve) set((v0 + va / recorrido.toPx()).coerceIn(0f, 1f))
                     c.consume()
                 }
                 ultimo = if (mueve) -1000 else d.uptimeMillis
@@ -310,6 +313,7 @@ private fun Modifier.dedos(e: Estudio, clave: Any, fuerza: (Float) -> Float = { 
                         if (n != null) { e.motor.notaOn(pista, n, fuerza(c.position.y / size.height)); dedos[id] = n }
                         if (antes != null) { if (dedos.none { it.key != id && it.value == antes }) e.motor.notaOff(pista, antes); if (n == null) dedos.remove(id) }
                     }
+                    else if (n != null && e.repeticion > 0 && c.position != c.previousPosition) e.motor.presion(pista, n, fuerza(c.position.y / size.height))
                     c.consume()
                 }
                 e.dedos = dedos.size
@@ -321,6 +325,11 @@ private fun Modifier.dedos(e: Estudio, clave: Any, fuerza: (Float) -> Float = { 
 /** Quince teclas blancas. Con [zona], las de afuera se ven apagadas. */
 @Composable
 fun Teclado(e: Estudio, modifier: Modifier = Modifier, zona: IntRange? = null) {
+    if (e.conAcordes && zona == null && e.pista.tipo != Tipo.ACIDA && !e.pista.esBateria) androidx.compose.foundation.layout.Column(modifier, androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp)) { FilaAcordes(e, Modifier.fillMaxWidth().weight(.8f)); Piano(e, Modifier.fillMaxWidth().weight(1f), null) }
+    else Piano(e, modifier, zona)
+}
+@Composable
+private fun Piano(e: Estudio, modifier: Modifier, zona: IntRange?) {
     val base = e.pista.octava; val color = e.pista.tipo.color
     val blancas = listOf(0, 2, 4, 5, 7, 9, 11)
     fun nota(x: Float, y: Float, w: Float, h: Float): Int {
