@@ -195,6 +195,8 @@ print(sh(f"am start -W -n {APP}/cl.kadmiel.auroralab.MainActivity"))
 time.sleep(8)
 foto("1-inicio")
 revisar("abre", al_frente())
+# La primera vez se ofrece la guía: se salta.
+buscar(r"Skip the guide", 4)
 pistas = sh("dumpsys media.audio_flinger")
 pid = sh(f"pidof {APP}").strip()
 revisar("proceso vivo", bool(pid), pid)

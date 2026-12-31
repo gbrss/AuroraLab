@@ -48,8 +48,8 @@ JNI(void, patron)(JNIEnv* e, jobject, jlong h, jint t, jint pasos, jfloatArray n
     p.pasos = pasos;
     std::vector<float> d(size_t(e->GetArrayLength(notas)));
     e->GetFloatArrayRegion(notas, 0, jsize(d.size()), d.data());
-    p.notas.reserve(d.size() / 4);
-    for (size_t i = 0; i + 3 < d.size(); i += 4) p.notas.push_back({d[i], d[i + 1], int(d[i + 2]), d[i + 3]});
+    p.notas.reserve(d.size() / 5);
+    for (size_t i = 0; i + 4 < d.size(); i += 5) p.notas.push_back({d[i], d[i + 1], int(d[i + 2]), d[i + 3], -1, d[i + 4]});
     std::vector<jint> q(std::min(p.notas.size(), size_t(e->GetArrayLength(silabas)))); e->GetIntArrayRegion(silabas, 0, jsize(q.size()), q.data());
     for (size_t i = 0; i < q.size(); ++i) p.notas[i].silaba = q[i];
     d.resize(size_t(e->GetArrayLength(puntos)));
@@ -160,8 +160,9 @@ JNI(jdouble, posicion)(JNIEnv*, jobject, jlong h) { return en(h).posicion(); }
 JNI(jboolean, sonando)(JNIEnv*, jobject, jlong h) { return en(h).sonando(); }
 JNI(jfloat, nivel)(JNIEnv*, jobject, jlong h) { return en(h).nivelSalida(); }
 JNI(void, niveles)(JNIEnv* e, jobject, jlong h, jfloatArray destino) {
-    // Una por pista, y si caben, los dos lados de cada una y los de la salida.
-    constexpr int n = kMaxPistas * 3 + 2; float b[n];
+    // Una por pista, y si caben, los dos lados de cada una, los de la salida y su sonoridad.
+    constexpr int n = kMaxPistas * 3 + 3; float b[n];
+    b[n - 1] = en(h).sonoridad();
     for (int i = 0; i < kMaxPistas; ++i) b[i] = en(h).nivel(i);
     for (int i = 0; i < 2 * (kMaxPistas + 1); ++i) b[kMaxPistas + i] = en(h).nivelLado(i / 2 == kMaxPistas ? kMaster : i / 2, i % 2);
     e->SetFloatArrayRegion(destino, 0, std::min<jsize>(n, e->GetArrayLength(destino)), b);

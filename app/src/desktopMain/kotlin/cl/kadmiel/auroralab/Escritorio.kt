@@ -207,6 +207,7 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == "--prueba") return prueba(e, sistema, File(args[1]))
     e.buscarAlAbrir()
     if (args.firstOrNull() == "--prueba-actualizar") return pruebaActualizar(e, sistema, File(args[1]))
+    if (e.primeraVez) e.verGuia()
     args.map(::File).filter { it.isFile }.takeIf { it.isNotEmpty() }?.let(sistema::abrir)
     abrirVentana(e, sistema)
 }

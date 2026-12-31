@@ -11,6 +11,7 @@
 #include "../src/Muestra.h"
 #include "../src/Habla.h"
 #include "../src/Vocoder.h"
+#include "../src/Sonoridad.h"
 #include "auroralab/Analisis.h"
 
 using namespace auroralab;
@@ -787,9 +788,33 @@ static void repeticion() {
     m.notaOn(0, 38, 1); m.ponerRepeticion(0); golpes(m, .1); EXIGIR(golpes(m, 1).empty(), "sigue al apagarla");
 }
 
+static void sonoridad() {
+    for (const double fs : {44100.0, 48000.0}) {
+        auroralab::Sonoridad s; s.preparar(fs);
+        for (int i = 0; i < int(fs * 4); ++i) { const float v = 0.1f * float(std::sin(2 * 3.14159265358979 * 997 * i / fs)); s.paso(v, v); }
+        EXIGIR(std::fabs(s.lufs() + 20.0f) < 0.3f, "un tono de -20 en los dos lados mide -20 LUFS: %f", double(s.lufs()));
+        for (int i = 0; i < int(fs * 4); ++i) s.paso(0, 0);
+        EXIGIR(s.lufs() == auroralab::Sonoridad::kSilencio, "el silencio: %f", double(s.lufs()));
+    }
+    Motor m; limpio(m, 1); Patron p; p.notas = {{0, 16, 60, .8f}}; m.ponerPatron(0, p); m.tocar(); sacar(m, 48000, 3.5);
+    EXIGIR(m.sonoridad() > -50 && m.sonoridad() < 0, "la salida: %f", double(m.sonoridad()));
+}
+
+static void suerte() {
+    const auto cuenta = [](float s) {
+        Motor m; limpio(m, 1); Patron p; p.notas = {{0, .5f, 60, .8f, -1, s}}; m.ponerPatron(0, p); m.ponerTempo(120); m.tocar();
+        const auto x = sacar(m, 48000, 63.9); size_t n = 0, callado = 100000; for (float v : x) { if (std::fabs(v) > 0.004f) { if (callado > 600) ++n; callado = 0; } else ++callado; } return n;
+    };
+    EXIGIR(cuenta(1) == 32, "siempre: %zu", cuenta(1));
+    EXIGIR(cuenta(0) == 0, "nunca");
+    const auto media = cuenta(.5f);
+    EXIGIR(media > 7 && media < 25, "a medias: %zu", media);
+    EXIGIR(cuenta(.5f) == media, "cada Tocar repite lo mismo");
+}
+
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // si algo se cae, que se vea hasta dónde llegó
-    trama(); verbo(); afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); lecturaJusta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); compases(); salidaFinal(); anchura(); escalaYTransporte(); cambiarDeMaquina(); bombeo(); repeticion(); hilos(); rendimiento();
+    trama(); verbo(); afinacion(); aliasing(); ritmo(); extremos(); ligado(); entradaMidi(); pedal(); grabacion(); pulso(); prisma(); velo(); nuevas(); cinta(); lecturaJusta(); pulsoGrabado(); analisis(); formulas(); efectos(); limpieza(); automatizacion(); mezcla(); cancion(); controlesPorPista(); compases(); salidaFinal(); anchura(); escalaYTransporte(); cambiarDeMaquina(); bombeo(); repeticion(); suerte(); sonoridad(); hilos(); rendimiento();
     std::printf(fallas ? "%d fallas\n" : "todo en orden\n", fallas);
     return fallas ? 1 : 0;
 }

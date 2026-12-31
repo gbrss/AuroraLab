@@ -65,11 +65,12 @@ class MainActivity : ComponentActivity(), SistemaJvm {
         System.loadLibrary("auroralab")
         val motor = MotorNativo(Jni.vivo())
         estudio = Estudio(motor, this)
+        if (estudio.primeraVez && savedInstanceState == null) estudio.verGuia()
         midi = EntradaMidi(this, motor) { nombres, seFue -> estudio.conexion(nombres, seFue) }
         midi.iniciar()
         setContent {
-            BackHandler(estudio.cuadrito != null || estudio.editando || estudio.muestras.editando || estudio.vista != Vista.MAQUINA) {
-                if (estudio.cuadrito == Cuadrito.ESTILOS) estudio.cerrarEstilos(false) else if (estudio.cuadrito != null) estudio.cuadrito = null
+            BackHandler(estudio.guia != null || estudio.cuadrito != null || estudio.editando || estudio.muestras.editando || estudio.vista != Vista.MAQUINA) {
+                if (estudio.guia != null) estudio.cerrarGuia() else if (estudio.cuadrito == Cuadrito.ESTILOS) estudio.cerrarEstilos(false) else if (estudio.cuadrito != null) estudio.cuadrito = null
                 else when (estudio.vista) { Vista.MAQUINA -> if (estudio.muestras.editando) estudio.muestras.editar(false) else estudio.editar(false); Vista.ABRIR, Vista.EXPORTAR, Vista.ACTUALIZAR -> estudio.vista = Vista.MENU; Vista.SKINS -> if (estudio.skins.editando) estudio.skins.cancelar() else estudio.vista = Vista.MENU; Vista.MENU -> estudio.cerrarMenu(); else -> estudio.vista = Vista.MAQUINA }
             }
             App(estudio)

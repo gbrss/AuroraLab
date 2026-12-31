@@ -124,6 +124,7 @@ struct Nota {
     int32_t altura = 60;
     float fuerza = 0.8f;
     int32_t silaba = -1;  // en Verbo, cuál dice; -1: la que siga
+    float suerte = 1;     // probabilidad de sonar en cada vuelta, de 0 a 1
 };
 
 // Automatización: desde ese paso, el parámetro toma ese valor.
@@ -275,6 +276,7 @@ public:
     bool sonando() const { return sonandoPublico_.load(std::memory_order_relaxed); }
     float nivel(int pista) const;
     float nivelLado(int pista, int lado) const;  // 0 izquierda, 1 derecha; kMaster: la salida
+    float sonoridad() const;  // cuánto se oye la salida, en LUFS de los últimos 3 s; -70 es silencio
     float nivelSalida() const { return nivelSalida_.load(std::memory_order_relaxed); }
     float carga() const { return carga_.load(std::memory_order_relaxed); }
     void onda(float* destino, int n) const;
@@ -345,6 +347,10 @@ private:
     int nRepetidos_ = 0;
     double repeticion_ = 0;
     // Segundos desde el último bombo, para el bombeo.
+    // Para la probabilidad de cada nota. Parte igual en cada Tocar: exportar da siempre lo mismo.
+    static constexpr uint32_t kSemilla = 0x9E3779B9u;
+    uint32_t dado_ = kSemilla;
+    float dado() noexcept { dado_ ^= dado_ << 13; dado_ ^= dado_ >> 17; dado_ ^= dado_ << 5; return float(dado_ >> 8) / 16777216.f; }
     double desdeBombo_ = 1e9;
     bool hayBombo_ = false;
 
@@ -352,6 +358,7 @@ private:
     std::atomic<double> posPublica_{-1};
     std::atomic<bool> sonandoPublico_{false};
     std::array<std::atomic<float>, 2> ladosSalida_{};
+    std::atomic<float> sonoridad_{-70};
     std::atomic<float> nivelSalida_{0}, carga_{0}, latenciaMs_{0};
     std::atomic<uint32_t> perdidos_{0};
     static constexpr int kOnda = 4096;
