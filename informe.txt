@@ -1,0 +1,29 @@
+Windows Server 2025 10.0, idioma en
+bien  audio Null|24.000000|0|48000|-1
+bien  el teclado toca un acorde [0, 4, 7] ventana con foco: true, lo tiene org.jetbrains.skiko.SkiaLayer$1, llegaron 3
+bien  mantenerlas no las repite 0
+bien  Shift sostiene [0, 4, 7]
+bien  al soltar calla []
+bien  X sube la octava 72
+bien  Z la baja 60
+bien  suena 0.9083529
+bien  avanza 121.06453333333596
+bien  exporta 5778628 bytes, 39 veces más rápido que en vivo
+bien  exporta en OGG (329807, 0.9625538) de 329806.4516129032
+bien  exporta por máquina [(01 Ácida.ogg, (329807, 0.3955504)), (02 Pulso.ogg, (329807, 0.67394024)), (03 Prisma.ogg, (329807, 0.3241676)), (04 Velo.ogg, (329807, 0.35914183))]
+bien  pone una foto en la skin 859678 a 18816 bytes
+bien  la guarda y la reconoce De prueba
+bien  toca en 3/4 159.2405333333295
+bien  carga un instrumento grabado 44
+bien  suena el piano 0.3632704
+bien  recibe un sonido y reconoce su nota Ready: play the keyboard [Zona(audio=#0939036c41bcbdf900a3cc114e3833c8, nombre=propio, desde=0, hasta=127, suave=1, fuerte=127, raiz=57, afinar=0.0, volumen=0.0, lado=0.0, inicio=0, fin=0, bucle=0, bucleA=0, bucleB=0, cruce=0.0, alReves=false, vuelta=0, vueltas=1, grupo=0, caida=0.0)]
+bien  suena el propio 0.078112125
+bien  separa la letra en sílabas [Qué, lin, do, es, can, tar]
+bien  canta la letra 0.39994526
+bien  suena Trama 0.14983296
+bien  suena un arpegio 0.38090774
+bien  sin el cable de salida calla 9.237698E-21
+bien  canta con una grabación Ready: each key sings the next syllable [Zona(audio=#0939036c41bcbdf900a3cc114e3833c8, nombre=propio, desde=0, hasta=127, suave=1, fuerte=127, raiz=57, afinar=0.0, volumen=0.0, lado=0.0, inicio=0, fin=0, bucle=0, bucleA=0, bucleB=0, cruce=0.0, alReves=false, vuelta=0, vueltas=1, grupo=0, caida=0.0)]
+bien  suena la voz grabada 0.33096316
+bien  importa la canción [Bass, Piano, Strings, Guitar, Flute, Drums]
+bien  se exporta con sus instrumentos 0.1024979086675078
