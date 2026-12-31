@@ -109,7 +109,7 @@ object Archivos {
         m.filterValues { !it.vacio || it.compases > 1 || it.letra != null }.forEach { (k, p) ->
             put(k, buildJsonObject {
                 put("compases", p.compases); p.letra?.let { put("letra", it) }
-                put("notas", buildJsonArray { p.notas.forEach { n -> add(buildJsonArray { add(JsonPrimitive(n.inicio)); add(JsonPrimitive(n.altura)); add(JsonPrimitive(n.largo)); add(JsonPrimitive(n.fuerza)) }) } })
+                put("notas", buildJsonArray { p.notas.forEach { n -> add(buildJsonArray { add(JsonPrimitive(n.inicio)); add(JsonPrimitive(n.altura)); add(JsonPrimitive(n.largo)); add(JsonPrimitive(n.fuerza)); if (n.suerte < 1f) add(JsonPrimitive(n.suerte)) }) } })
                 if (p.curvas.isNotEmpty()) put("curvas", buildJsonObject { p.curvas.forEach { (i, l) -> nombres[i]?.let { n -> put(n, buildJsonArray { l.forEach { q -> add(buildJsonArray { add(JsonPrimitive(q.paso)); add(JsonPrimitive(q.valor)) }) } }) } } })
             })
         }
@@ -119,7 +119,7 @@ object Archivos {
         val p = v as? JsonObject ?: return@mapNotNull null
         k to Patron((p.ent("compases") ?: 1).coerceIn(1, 8), p.lista("notas").mapNotNull { n ->
             val a = n.numeros()?.takeIf { it.size >= 4 } ?: return@mapNotNull null
-            Nota(id(), a[0].coerceIn(0f, ULTIMO), a[1].toInt().coerceIn(0, 127), a[2].coerceIn(.02f, 4096f), a[3].coerceIn(0f, 1f))
+            Nota(id(), a[0].coerceIn(0f, ULTIMO), a[1].toInt().coerceIn(0, 127), a[2].coerceIn(.02f, 4096f), a[3].coerceIn(0f, 1f), suerte = a.getOrNull(4)?.coerceIn(0f, 1f) ?: 1f)
         }, p.obj("curvas").orEmpty().mapNotNull { (n, l) ->
             val i = claves(t)[n] ?: return@mapNotNull null
             val q = (l as? JsonArray).orEmpty().mapNotNull { x -> x.numeros()?.takeIf { it.size >= 2 }?.let { Punto(it[0].coerceIn(0f, ULTIMO), it[1].coerceIn(0f, 1f)) } }.sortedBy { it.paso }

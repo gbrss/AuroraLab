@@ -68,7 +68,9 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     var grabando by mutableStateOf(false)
     var posicion by mutableStateOf(-1.0); private set
     var nivel by mutableFloatStateOf(0f); private set
-    val niveles = FloatArray(PISTAS * 3 + 2)
+    val niveles = FloatArray(PISTAS * 3 + 3).also { it[it.size - 1] = -70f }
+    /** Cuánto se oye la salida, en LUFS. */
+    val sonoridad get() = niveles[niveles.size - 1]
     private val vivos = Array(PISTAS) { FloatArray(PARAMS) }
     private var automatizados by mutableStateOf(emptyMap<Int, Set<Int>>())
     /** Cambia cuando cambian los niveles, para redibujar los medidores. */
@@ -123,12 +125,16 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     private val futuro = ArrayDeque<Proyecto>()
     var hayRehacer by mutableStateOf(false); private set
 
+    /** Si la app no tenía nada guardado al partir. */
+    var primeraVez = false; private set
+
     init {
         val vieja = sistema.leer(VIEJA)
         val a = (sistema.leer(AJUSTES) ?: vieja)?.let(Archivos::ajustes) ?: Archivos.Ajustes()
         teclado.idioma = sistema.idioma; Idioma.poner(a.idioma.ifEmpty { sistema.idioma }); idiomaElegido = a.idioma; avisar = a.avisar; api = a.api; volMetro = a.volMetro; controles = a.controles; propios = a.propios; muestras.leerLista()
         motor.metronomo(false, volMetro)
         controles.forEach { (cc, d) -> motor.asignar(cc, d / PARAMS, d % PARAMS) }
+        primeraVez = sistema.leer(SESION) == null && vieja == null
         val n = (sistema.leer(SESION) ?: vieja)?.let { Archivos.cancion(it, ::id) } ?: muestra(::id)
         partir = n.zona?.first?.takeIf { n.cancion && n.repetir } ?: 0
         poner(n)
@@ -302,6 +308,12 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     fun encenderEfecto(pista: Int, k: Int) { marcar(); poner(conValor(p, pista, primerEfecto(pista) + k * POR_EFECTO + 5, if (encendido(pista, k)) 0f else 1f)) }
 
     val limitador get() = p.master[Ma.LIMITADOR] > .5f
+    /** El sonido de un toque que está puesto, o -1. */
+    val unToque get() = UnToque.lista.indexOfFirst { t -> t.valores.all { (i, v) -> kotlin.math.abs(p.master[i] - v) < .001f } }
+    fun ponerUnToque(i: Int) {
+        val t = UnToque.lista[i]; if (unToque == i) return
+        marcar(); poner(t.valores.entries.fold(p) { q, (k, v) -> conValor(q, MASTER, k, v) }); decir(tr("Máster: {0}. Deshacer lo quita", tr(t.nombre)))
+    }
     fun cambiarLimitador() { marcar(); poner(conValor(p, MASTER, Ma.LIMITADOR, if (limitador) 0f else 1f)); decir(if (limitador) "Limitador encendido" else "Limitador apagado") }
 
     /** Una ganancia, como se lee en una mesa. */
@@ -476,6 +488,16 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         val bien = sistema.escribir(ruta(n), Archivos.cancion(p)); guardar()
         decir(if (bien) "{0} guardada" else "No se pudo guardar", n)
     }
+    fun abrirEjemplo(i: Int) {
+        val q = Ejemplo.lista[i].proyecto(::id)
+        abrirProyecto(q); vista = Vista.CANCION; decir("{0} abierta", q.nombre)
+    }
+
+    /** El paso de la guía que se está mostrando, o ninguno. */
+    var guia by mutableStateOf<Int?>(null); private set
+    fun verGuia(n: Int = 0) { guia = n; cuadrito = null; editar(false); vista = PasoDeGuia.lista[n].vista }
+    fun cerrarGuia() { guia = null; vista = Vista.MAQUINA }
+
     fun abrirCancion(n: String) {
         val q = sistema.leer(ruta(n))?.let { Archivos.cancion(it, ::id) } ?: return decir("No se pudo abrir {0}", n)
         abrirProyecto(q); vista = if (q.cancion) Vista.CANCION else Vista.MAQUINA; decir("{0} abierta", n)
@@ -502,7 +524,7 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         val ogg = formato == 3; val ext = if (ogg) "ogg" else "wav"
         val solas = if (!porMaquina) emptyList() else {
             val a = (zona?.first ?: 0) * q.porCompas; val b = (zona?.second ?: q.compases) * q.porCompas
-            q.audibles.filter { t -> q.corrido(t).let { n -> (n.indices step 4).any { n[it] < b && n[it] + n[it + 1] > a } } }
+            q.audibles.filter { t -> q.corrido(t).let { n -> (n.indices step POR_NOTA).any { n[it] < b && n[it] + n[it + 1] > a } } }
         }
         if (porMaquina && solas.isEmpty()) return decir("Ninguna máquina suena ahí")
         parar(); cancelar = false; avance = 0f
@@ -609,6 +631,24 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
         val ids = s.mapTo(HashSet()) { it.id }
         marcar(); notas { l -> l.map { if (it.id in ids) it.copy(altura = va(it).let { x -> if (pulso) NOTAS_PULSO[x] else x }) else it } }
         if (!pulso) { val x = patron.visibles.filter { it.elegida }; if (d == 12 || d == -12) baseEditor = (baseEditor + d).coerceIn(12, 97) else if (x.none { it.altura in baseEditor until baseEditor + 12 }) baseEditor = (x.minOf { it.altura } - 2).coerceIn(12, 97) }
+    }
+    /**
+     * Corre un poco cada golpe y le cambia la fuerza, a lo elegido o a todo el patrón. Las notas que empiezan juntas se
+     * corren juntas y terminan donde terminaban. Partiendo siempre del paso, repetirlo no las va alejando.
+     */
+    fun humanizar(azar: kotlin.random.Random = kotlin.random.Random.Default) {
+        val vis = patron.visibles; if (vis.isEmpty()) return decir("No hay notas que humanizar")
+        val solo = vis.any { it.elegida }
+        val corre = HashMap<Float, Float>()
+        marcar(); notas { l -> l.map { n ->
+            if (n.inicio >= patron.pasos || (solo && !n.elegida)) return@map n
+            val base = floor(n.inicio); val cerca = n.inicio - base <= HUMANO
+            // Una nota montada en la anterior la liga: esa se queda en su lugar.
+            val ligada = l.any { o -> o.inicio < n.inicio && o.inicio + o.largo > n.inicio }
+            val t = if (cerca && !ligada) base + corre.getOrPut(base) { azar.nextFloat() * HUMANO } else n.inicio
+            n.copy(inicio = t, largo = max(.1f, n.inicio + n.largo - t), fuerza = (n.fuerza + (azar.nextFloat() - .5f) * .16f).coerceIn(.2f, 1f))
+        } }
+        decir("Humanizado. Deshacer lo quita")
     }
     fun ponerEscala(raiz: Int, escala: Int) { if (raiz == p.raiz && escala == p.escala) return; callar(); poner(p.copy(raiz = raiz, escala = escala)) }
     /** Como "Re Menor", o vacío si se tocan todas las notas. */
@@ -861,6 +901,8 @@ class Estudio(val motor: Motor, private val sistema: Sistema) {
     }
 
     companion object {
+        /** Hasta cuánto de un paso se atrasa un golpe al humanizar. */
+        const val HUMANO = .18f
         /** Cómo se llama y cuántos pasos dura cada una. */
         val REPETICIONES = listOf("1/8" to 2f, "1/16" to 1f, "1/32" to .5f, "1/8T" to 4 / 3f, "1/16T" to 2 / 3f)
         const val SESION = "proyecto.json"; const val AJUSTES = "ajustes.json"; const val VIEJA = "sesion.json"; const val GESTOS = "gestos.txt"; val BOTONES = listOf("Reproducir", "Detener", "Grabar"); const val CARPETA = "canciones"; const val FRECUENCIA = 48000
@@ -897,7 +939,7 @@ fun enviar(motor: Motor, n: Proyecto, a: Proyecto?, grabaciones: (Int, Grabacion
         if (nueva || y?.grabaciones != x.grabaciones) grabaciones(s, x.grabaciones)
         if (nueva || y == null || callada(x, solo) != callada(y, soloA)) motor.param(s, Ca.MUDO, if (callada(x, solo)) 1f else 0f)
         if (n.cancion) { if (nueva || todas || otraLetra || y?.clips !== x.clips || y.patrones !== x.patrones || (y.valores !== x.valores && x.automatizados.isNotEmpty())) { val dicen = ArrayList<Int>(); motor.patron(s, max(1, compases) * n.porCompas, n.corrido(x, canto, dicen), n.corridoPuntos(x), dicen.toIntArray()) } }
-        else if (nueva || todas || otraLetra || y?.patron !== x.patron) x.patron.let { q -> motor.patron(s, q.pasos, q.visibles.flatMap { listOf(it.inicio, it.largo, it.altura.toFloat(), it.fuerza) }.toFloatArray(), buildList { q.puntos { t, p, v -> add(t); add(p.toFloat()); add(v) } }.toFloatArray(), canto?.silabas(x.actual, q.visibles) ?: IntArray(0)) }
+        else if (nueva || todas || otraLetra || y?.patron !== x.patron) x.patron.let { q -> motor.patron(s, q.pasos, q.visibles.flatMap { listOf(it.inicio, it.largo, it.altura.toFloat(), it.fuerza, it.suerte) }.toFloatArray(), buildList { q.puntos { t, p, v -> add(t); add(p.toFloat()); add(v) } }.toFloatArray(), canto?.silabas(x.actual, q.visibles) ?: IntArray(0)) }
     }
     if (modo) motor.cancion(n.cancion)
     if (todas || a?.pulsos != n.pulsos || a.zona != n.zona || a.repetir != n.repetir) {

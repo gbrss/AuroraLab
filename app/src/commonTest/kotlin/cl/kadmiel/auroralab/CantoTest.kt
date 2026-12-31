@@ -25,7 +25,7 @@ class CantoTest {
         // En una canción van todas juntas, y cada patrón parte en la suya.
         val p = e.p.copy(cancion = true).cambiar(k) { it.copy(clips = listOf(Clip(90, 0, 2, "A1"), Clip(91, 2, 1, "A2"))) }
         val c = Canto.de(p, p.cambiar(k) { it }.pistas.first { it.id == k }, m::silabas); assertEquals("la le\nsol mar luz", c.texto); assertEquals(mapOf("A1" to (0 to 2), "A2" to (2 to 3)), c.partes)
-        val dicen = ArrayList<Int>(); val l = p.corrido(p.pistas.first { it.id == k }, c, dicen); assertEquals(l.size / 4, dicen.size); assertEquals(listOf(0, 1, 0, 1, 2, 3, 4), dicen)
+        val dicen = ArrayList<Int>(); val l = p.corrido(p.pistas.first { it.id == k }, c, dicen); assertEquals(l.size / POR_NOTA, dicen.size); assertEquals(listOf(0, 1, 0, 1, 2, 3, 4), dicen)
         e.elegirPatron("A2"); e.apartarLetra(false); assertEquals("la le", e.letra); assertNull(e.patron.letra)
     }
     @Test fun seGuardaConLaCancionYConElPreset() {

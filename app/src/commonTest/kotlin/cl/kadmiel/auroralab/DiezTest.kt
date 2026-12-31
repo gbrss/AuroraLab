@@ -70,7 +70,7 @@ class DiezTest {
         e.elegirPista(3); e.abrirEstilos(); assertTrue(!e.estiloDeBajo); e.ponerEstilo(2); e.ponerLasTres(); assertEquals(1, e.pista.patrones.getValue("A4").compases); assertTrue(e.pista.lleno("A3"))
     }
     @Test fun secciones() {
-        val (e, m, _) = abierto(); e.vista = Vista.CANCION; fun oye(p: Proyecto) = p.pistas.map { q -> p.corrido(q).toList().chunked(4).sortedWith(compareBy({ it[0] }, { it[2] })) }
+        val (e, m, _) = abierto(); e.vista = Vista.CANCION; fun oye(p: Proyecto) = p.pistas.map { q -> p.corrido(q).toList().chunked(POR_NOTA).sortedWith(compareBy({ it[0] }, { it[2] })) }
         fun quien() = e.p.secciones.map { Triple(it.nombre, it.inicio, it.largo) }
         val s = e.secciones
         s.agregar(0); s.agregar(5); s.agregar(8); s.agregar(2); assertEquals(listOf(Triple("Intro", 0, 4), Triple("Verso", 4, 4), Triple("Coro", 8, 4)), quien())

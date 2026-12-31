@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class CompasesTest {
     private val m = MotorFalso(); private val s = SistemaFalso(); private val e = Estudio(m, s)
     /** Todo lo que suena en la canción, como texto. */
-    private fun suena(p: Proyecto = e.p) = p.pistas.map { q -> p.corrido(q).toList().chunked(4).sortedWith(compareBy({ it[0] }, { it[2] })) }
+    private fun suena(p: Proyecto = e.p) = p.pistas.map { q -> p.corrido(q).toList().chunked(POR_NOTA).sortedWith(compareBy({ it[0] }, { it[2] })) }
 
     @Test fun compas() {
         e.ponerPulsos(3); revisar(e, m); assertEquals(12, e.patron.pasos); assertTrue(e.patron.visibles.size < e.patron.notas.size); assertEquals(12, m.porCompas)

@@ -156,6 +156,7 @@ private fun Marco(e: Estudio, animar: Boolean) {
             }
         }
         e.cuadrito?.let { Cuadritos(e, it) }
+        e.guia?.let { Guia(e, it) }
         if (aviso) Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).shadow(8.dp, RoundedCornerShape(22.dp)).background(C.claro, RoundedCornerShape(22.dp)).padding(20.dp, 9.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
             Texto(e.mensaje, 15.sp, C.tecla, FontWeight.SemiBold, lineas = 3)
         }
@@ -449,12 +450,12 @@ private fun Master(e: Estudio, tiempo: () -> Float) = Placa(listOf(T(0xFF3B1C6B)
     Cabecera(e, "Máster", "Salida final", "Eco, espacio, ecualizador y limitador de todo")
     Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(6.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth().height(118.dp), Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().height(104.dp), Arrangement.spacedBy(6.dp)) {
                 Seccion("Eco", Modifier.weight(1f).fillMaxHeight()) { Row { for (i in 0..3) Perilla(e, MASTER, m[i], 60.dp, 78.dp, C.acida, grupo = "Eco") } }
                 Seccion("Espacio", Modifier.weight(1f).fillMaxHeight()) { Row { for (i in 4..7) Perilla(e, MASTER, m[i], 60.dp, 78.dp, C.violeta, grupo = "Espacio") } }
             }
             // Siempre están en la salida, después de los dos efectos.
-            Row(Modifier.fillMaxWidth().height(118.dp), Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().height(104.dp), Arrangement.spacedBy(6.dp)) {
                 Seccion("Ecualizador", Modifier.weight(1f).fillMaxHeight()) { Row { for (i in Ma.GRAVES..Ma.AGUDOS) Perilla(e, MASTER, m[i], 60.dp, 78.dp, C.indigo, grupo = "Ecualizador") } }
                 Seccion("Limitador", Modifier.weight(1f).fillMaxHeight()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -463,10 +464,36 @@ private fun Master(e: Estudio, tiempo: () -> Float) = Placa(listOf(T(0xFF3B1C6B)
                     }
                 }
             }
-            Aurora(e, tiempo, Modifier.fillMaxWidth().weight(1f))
+            Seccion("Un toque", Modifier.fillMaxWidth().height(76.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp), Arrangement.spacedBy(5.dp)) {
+                    UnToque.lista.forEachIndexed { i, t -> Boton(t.nombre, Modifier.weight(1f).height(44.dp), e.unToque == i, C.calipso, 14.sp, etiqueta = tr("Máster de un toque: {0}", tr(t.nombre))) { e.ponerUnToque(i) } }
+                }
+            }
+            // La aurora de la salida, con su volumen percibido encima.
+            Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) {
+                Aurora(e, tiempo, Modifier.fillMaxSize())
+                Sonoridad(e, Modifier.fillMaxWidth().padding(horizontal = 6.dp).clip(RoundedCornerShape(8.dp)).background(C.riel.copy(alpha = .84f)).padding(horizontal = 10.dp, vertical = 5.dp))
+            }
         }
         Seccion("Volumen", Modifier.width(112.dp).fillMaxHeight()) { Row(Modifier.fillMaxHeight().padding(bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Deslizador(e, MASTER, m[Ma.VOLUMEN], 270.dp, C.calipso, 50.dp); Medidor(e, MASTER, C.calipso, Modifier.size(16.dp, 250.dp)) } }
     }
+}
+
+/** Cuánto se oye lo que sale, con la zona donde suelen quedar las canciones que se publican. */
+@Composable
+private fun Sonoridad(e: Estudio, modifier: Modifier) = Row(modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    e.pulso
+    val l = e.sonoridad; val calla = l <= -60f
+    val juicio = if (calla) "Toca la canción para medirla" else if (l < -18f) "Suave" else if (l <= -9f) "Bien" else "Muy fuerte"
+    val color = if (calla) C.lila else if (l < -18f) C.lila else if (l <= -9f) C.acida else C.ambar
+    Texto("Volumen percibido", 12.sp, C.lila, FontWeight.SemiBold)
+    Canvas(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(C.fondo).semantics { contentDescription = tr("Volumen percibido") + ": " + tr(juicio) }) {
+        fun x(v: Float) = ((v + 36f) / 36f).coerceIn(0f, 1f) * size.width
+        drawRect(C.acida.copy(alpha = .22f), Offset(x(-16f), 0f), Size(x(-10f) - x(-16f), size.height))
+        if (!calla) drawRect(color, Offset.Zero, Size(x(l), size.height))
+    }
+    Texto(if (calla) "—" else "${l.roundToInt()} LUFS", 14.sp, C.claro, FontWeight.Bold, modifier = Modifier.width(72.dp))
+    Texto(juicio, 12.sp, color, FontWeight.SemiBold, modifier = Modifier.width(if (calla) 190.dp else 76.dp), lineas = 2)
 }
 
 @Composable
@@ -572,6 +599,7 @@ private fun Menu(e: Estudio) = Placa(listOf(T(0xFF211C58), T(0xFF0B0920))) {
             Accion("Exportar o compartir", "M12 15V3M7 8l5-5 5 5M4 14v6h16v-6", f) { foco.clearFocus(); e.vista = Vista.EXPORTAR }
             Accion("Temas", "M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.500-2-1-2 0-3.500 2-3.500H18a3 3 0 0 0 3-3C21 7 17 3 12 3zM8 10.500v.1M12 7.500v.1M16 10.500v.1", f, e.skins.editando, C.fucsia) { foco.clearFocus(); e.vista = Vista.SKINS }
             Accion("Respaldo", "M12 3a9 9 0 1 0 9 9M21 4v5h-5M12 7.500V12l3 2", f) { foco.clearFocus(); e.cuadrito = Cuadrito.RESPALDO }
+            Accion("Primeros pasos", "M12 17v.1M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.400-1 .900-1 1.700M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", f) { foco.clearFocus(); e.verGuia() }
             val n = e.nueva
             Accion(if (n != null) tr("Actualizar a {0}", n.version) else "Buscar actualización", "M20 6v5h-5M4 18v-5h5M5.500 9a7 7 0 0 1 12-2.500L20 11M4 13l2.500 4.500a7 7 0 0 0 12-2.500", f, n != null, C.ambar) { foco.clearFocus(); e.vista = Vista.ACTUALIZAR; if (n == null) e.buscarVersion() }
         }
@@ -784,6 +812,16 @@ private fun Cuadritos(e: Estudio, cual: Cuadrito) = Box(Modifier.fillMaxSize().b
 @Composable
 private fun Abrir(e: Estudio) = Placa(listOf(T(0xFF211C58), T(0xFF0B0920))) {
     Cabecera(e, "Abrir", "Tus canciones", if (e.canciones.isEmpty()) "Aún no guardas canciones" else tr("Guardadas: {0}", e.canciones.size)) { Boton("Volver", Modifier.width(76.dp).fillMaxHeight(), tam = 15.sp) { e.vista = Vista.MENU } }
+    Texto("Canciones de ejemplo", 13.sp, C.lila, FontWeight.SemiBold)
+    Row(Modifier.fillMaxWidth().height(70.dp), Arrangement.spacedBy(7.dp)) {
+        Ejemplo.lista.forEachIndexed { i, x ->
+            val color = listOf(C.calipso, C.fucsia, C.ambar)[i]
+            Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(color.copy(alpha = .55f), C.tecla))).tocable(tr("Abrir {0}", tr(x.nombre))) { e.abrirEjemplo(i) }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icono("M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z", C.claro, Modifier.size(28.dp))
+                Column(Modifier.padding(start = 10.dp)) { Texto(x.nombre, 16.sp, C.claro, FontWeight.Bold); Texto(x.estilo, 12.sp, C.claro) }
+            }
+        }
+    }
     if (e.canciones.isEmpty()) Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) { Texto("Guarda tu proyecto desde el menú y aparecerá aquí.", 17.sp, C.lila) }
     else LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxWidth().weight(1f), rejilla(e, "canciones"), verticalArrangement = Arrangement.spacedBy(7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         items(e.canciones, key = { it }) { n ->

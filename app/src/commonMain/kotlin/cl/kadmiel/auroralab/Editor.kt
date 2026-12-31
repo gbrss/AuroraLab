@@ -51,6 +51,9 @@ import kotlin.math.roundToInt
 private val Estudio.esPulso get() = pista.tipo == Tipo.PULSO
 private val Estudio.filas get() = if (esPulso) 8 else 12
 /** La nota de cada fila, contando desde arriba. */
+/** El carril de la probabilidad; no es una perilla. */
+private const val SUERTE = -1
+
 private fun Estudio.notaDe(fila: Int) = if (esPulso) NOTAS_PULSO[7 - fila] else baseEditor + 11 - fila
 /** Las filas oscuras: las teclas negras o, con una escala puesta, las que quedan fuera de ella. */
 private fun Estudio.negra(fila: Int) = if (esPulso) fila % 2 == 1 else if (p.escala > 0 && !pista.esBateria) !Escalas.tiene(p.mascara, notaDe(fila)) else esNegra(notaDe(fila))
@@ -89,6 +92,7 @@ fun ColumnScope.Editor(e: Estudio) {
                 Boton("Oct+", alto.width(48.dp), etiqueta = "Subir octava") { e.baseEditor = min(97, e.baseEditor + 12) }
             }
             }
+            Boton("Humanizar", alto.width(92.dp), tam = 13.sp, etiqueta = "Humanizar: que no suene a máquina") { e.humanizar() }
             Deshacer(e)
             Boton("Listo", alto.width(74.dp), true, C.acida, 15.sp) { e.editar(false) }
         }
@@ -114,11 +118,11 @@ fun ColumnScope.Editor(e: Estudio) {
                 Column(Modifier.width(58.dp).fillMaxHeight(), Arrangement.spacedBy(4.dp)) {
                     Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(7.dp)).background(if (e.eligiendoCarril) C.calipso else C.tecla).tocable("Elegir qué se edita aquí: fuerza o una perilla") { e.eligiendoCarril = !e.eligiendoCarril }.padding(horizontal = 3.dp), Arrangement.Center, Alignment.CenterHorizontally) {
                         val k = if (e.eligiendoCarril) C.fondo else C.calipso
-                        Texto(if (c == null) "Fuerza" else e.nombreParam(c), 12.sp, k, FontWeight.SemiBold, Ancho.ANGOSTA, androidx.compose.ui.text.style.TextAlign.Center, 2); Icono("M7 10l5 5 5-5", k, Modifier.size(12.dp), 3f)
+                        Texto(if (c == null) "Fuerza" else if (c == SUERTE) "Probabilidad" else e.nombreParam(c), if (c == SUERTE) 9.5.sp else 12.sp, k, FontWeight.SemiBold, Ancho.ANGOSTA, androidx.compose.ui.text.style.TextAlign.Center, 2); Icono("M7 10l5 5 5-5", k, Modifier.size(12.dp), 3f)
                     }
                     if (c != null && e.patron.curvas.containsKey(c)) Boton("Quitar", Modifier.fillMaxWidth().height(34.dp), tam = 12.sp, etiqueta = "Quitar la curva") { e.borrarCurva(c) }
                 }
-                if (c == null) Fuerzas(e, Modifier.weight(1f).fillMaxHeight()) else Curva(e, c, Modifier.weight(1f).fillMaxHeight())
+                if (c == null || c == SUERTE) Barras(e, c == SUERTE, Modifier.weight(1f).fillMaxHeight()) else Curva(e, c, Modifier.weight(1f).fillMaxHeight())
             }
         }
     }
@@ -261,6 +265,8 @@ private fun Rejilla(e: Estudio, modifier: Modifier) {
             if (f !in 0 until e.filas || n.inicio + n.largo <= desde || n.inicio >= desde + ver) continue
             val o = Offset((n.inicio - desde) * px + u, f * alto + u); val t = Size(max(3 * u, n.largo * px - 2 * u), alto - 2 * u); val r = CornerRadius(5 * u)
             drawRoundRect(e.pista.tipo.color, o, t, r, alpha = if (n.elegida) 1f else .42f + n.fuerza * .5f)
+            // Las que no siempre suenan llevan un punto.
+            if (n.suerte < 1f) drawCircle(T(0xFF05040F), min(4 * u, t.height / 3), Offset(o.x + min(8 * u, t.width / 2), o.y + t.height / 2))
             if (t.width > 14 * u) drawRoundRect(T(0x8CE9FFFB), Offset(o.x + t.width - 6 * u, o.y), Size(6 * u, t.height), CornerRadius(3 * u))
             if (n.elegida) drawRoundRect(T(0xFFFFFFFF), o, t, r, Stroke(2 * u))
             // En Verbo, cada nota lleva escrita su sílaba.
@@ -272,31 +278,31 @@ private fun Rejilla(e: Estudio, modifier: Modifier) {
 }
 
 @Composable
-private fun Fuerzas(e: Estudio, modifier: Modifier) = Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(C.fondo).semantics { contentDescription = tr("Fuerza de cada nota") }.pointerInput(Unit) {
+private fun Barras(e: Estudio, suerte: Boolean, modifier: Modifier) = Canvas(modifier.clip(RoundedCornerShape(7.dp)).background(C.fondo).semantics { contentDescription = tr(if (suerte) "Probabilidad de cada nota" else "Fuerza de cada nota") }.pointerInput(suerte) {
     fun poner(p: Offset) {
         val x = e.inicioVista() + p.x / size.width * e.ver(); val v = (1 - p.y / size.height).coerceIn(.05f, 1f); val vis = e.patron.visibles
         val cerca = vis.minOfOrNull { abs(it.inicio + .25f - x) } ?: return
         if (cerca > 1.2f * min(e.zoom, e.patron.compases)) return
         fun esta(n: Nota) = abs(n.inicio + .25f - x) <= cerca + .01f
         val varias = vis.count { it.elegida } > 1 && vis.any { it.elegida && esta(it) }
-        e.notas { l -> l.map { if (it.inicio < e.patron.pasos && (if (varias) it.elegida else esta(it))) it.copy(fuerza = v) else it } }
+        e.notas { l -> l.map { if (it.inicio < e.patron.pasos && (if (varias) it.elegida else esta(it))) if (suerte) it.copy(suerte = if (v > .96f) 1f else v) else it.copy(fuerza = v) else it } }
     }
     awaitEachGesture { val d = awaitFirstDown(); d.consume(); e.marcar(); poner(d.position); while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break; poner(c.position); c.consume() } }
 }) {
     val px = size.width / e.ver(); val desde = e.inicioVista(); val u = 1.dp.toPx()
     drawLine(T(0x66FFFFFF), Offset(0f, size.height * .12f), Offset(size.width, size.height * .12f), u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3 * u, 5 * u)))
-    for (n in e.patron.visibles) if (n.inicio >= desde && n.inicio < desde + e.ver()) drawRoundRect(if (n.elegida) T(0xFFFFFFFF) else e.pista.tipo.color, Offset((n.inicio - desde) * px + 3 * u, size.height * (1 - n.fuerza)), Size(9 * u, size.height * n.fuerza), CornerRadius(4 * u))
+    for (n in e.patron.visibles) if (n.inicio >= desde && n.inicio < desde + e.ver()) drawRoundRect(if (n.elegida) T(0xFFFFFFFF) else e.pista.tipo.color, Offset((n.inicio - desde) * px + 3 * u, size.height * (1 - if (suerte) n.suerte else n.fuerza)), Size(9 * u, size.height * if (suerte) n.suerte else n.fuerza), CornerRadius(4 * u))
 }
 
 /** Todo lo que se puede automatizar en esta máquina. Lo que ya tiene curva va marcado. */
 @Composable
 private fun ElegirCarril(e: Estudio, modifier: Modifier) {
     val q = e.pista
-    val lista = listOf<Int?>(null) + q.tipo.params.filter { !it.clave.startsWith("onda") }.map { it.i }.filter { i -> q.montaje == null || i >= Tm.SOLTAR || q.montaje.perilla(i) != null } + (CANAL until Ca.MUDO) + Ca.ANCHO + (0..1).filter { e.efecto(q.id, it) > 0 }.flatMap { k -> EFECTOS[e.efecto(q.id, k) - 1].perillas.indices.map { j -> Ca.EFECTO + k * POR_EFECTO + 1 + j } }
+    val lista = listOf<Int?>(null, SUERTE) + q.tipo.params.filter { !it.clave.startsWith("onda") }.map { it.i }.filter { i -> q.montaje == null || i >= Tm.SOLTAR || q.montaje.perilla(i) != null } + (CANAL until Ca.MUDO) + Ca.ANCHO + (0..1).filter { e.efecto(q.id, it) > 0 }.flatMap { k -> EFECTOS[e.efecto(q.id, k) - 1].perillas.indices.map { j -> Ca.EFECTO + k * POR_EFECTO + 1 + j } }
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(5), modifier, rejilla(e, "carril ${e.p.sel}"), verticalArrangement = Arrangement.spacedBy(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         items(lista.size) { k ->
-            val i = lista[k]; val con = i != null && e.patron.curvas.containsKey(i)
-            Boton(if (i == null) "Fuerza" else e.nombreParam(i), Modifier.fillMaxWidth().height(44.dp), i == e.carril, if (con) C.ambar else C.calipso, tenue = false, etiqueta = (if (i == null) tr("Fuerza") else e.nombreParam(i)) + if (con) ", " + tr("con curva") else "") { e.carril = i; e.eligiendoCarril = false }
+            val i = lista[k]; val con = if (i == SUERTE) e.patron.visibles.any { it.suerte < 1f } else i != null && e.patron.curvas.containsKey(i)
+            Boton(if (i == null) "Fuerza" else if (i == SUERTE) "Probabilidad" else e.nombreParam(i), Modifier.fillMaxWidth().height(44.dp), i == e.carril, if (con) C.ambar else C.calipso, tenue = false, etiqueta = (if (i == null) tr("Fuerza") else if (i == SUERTE) tr("Probabilidad") else e.nombreParam(i)) + if (con && i != SUERTE) ", " + tr("con curva") else "") { e.carril = i; e.eligiendoCarril = false }
         }
     }
 }

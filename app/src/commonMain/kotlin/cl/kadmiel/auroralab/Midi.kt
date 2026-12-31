@@ -199,7 +199,7 @@ object Midi {
             // Los canales se acaban en dieciséis: después se comparten.
             val canal = if (q.tipo == Tipo.PULSO || q.grabaciones?.instrumento == "bateria") 9 else (libre++ % 15).let { if (it >= 9) it + 1 else it }
             val n = p.corrido(q); val ev = ArrayList<Triple<Int, Int, IntArray>>()
-            for (k in n.indices step 4) {
+            for (k in n.indices step POR_NOTA) {
                 val t = (n[k] * div / 4).roundToInt(); val f = max(t + 1, ((n[k] + n[k + 1]) * div / 4).roundToInt()); val a = n[k + 2].toInt()
                 ev += Triple(t, 1, intArrayOf(0x90 or canal, a, (n[k + 3] * 127).roundToInt().coerceIn(1, 127))); ev += Triple(f, 0, intArrayOf(0x80 or canal, a, 0))
             }

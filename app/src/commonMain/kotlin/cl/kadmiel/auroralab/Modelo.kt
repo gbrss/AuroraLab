@@ -60,7 +60,7 @@ interface Motor {
     fun posicion(): Double
     fun sonando(): Boolean
     fun nivel(): Float
-    /** El de cada pista y, después, izquierda y derecha de cada una y de la salida. */
+    /** El de cada pista; después, izquierda y derecha de cada una y de la salida, y al final la sonoridad de la salida en LUFS. */
     fun niveles(destino: FloatArray)
     /** Los parámetros de una pista como suenan ahora, con la automatización. */
     fun vivos(pista: Int, destino: FloatArray)
@@ -302,10 +302,24 @@ object Mezcla {
     val masterNuevo = master.map { when (it.i) { Ma.LIMITADOR -> 1f; Ma.FUERZA -> .2f; Ma.TECHO -> .97f; else -> it.inicial } }
 }
 
+/** El final de la canción resuelto con un botón: pone el ecualizador y el limitador del máster. */
+class UnToque(val nombre: String, graves: Float, medios: Float, agudos: Float, empuje: Float, soltar: Float = .4f) {
+    val valores = mapOf(Ma.GRAVES to graves, Ma.MEDIOS to medios, Ma.FRECUENCIA to .5f, Ma.AGUDOS to agudos, Ma.FUERZA to empuje, Ma.TECHO to .97f, Ma.SOLTAR to soltar, Ma.LIMITADOR to 1f)
+    companion object {
+        val lista = listOf(UnToque("Limpio", .5f, .5f, .5f, .2f), UnToque("Cálido", .57f, .5f, .44f, .28f), UnToque("Brillante", .5f, .47f, .59f, .28f),
+            UnToque("Más graves", .62f, .47f, .52f, .3f), UnToque("Fuerte", .54f, .5f, .54f, .5f, .3f))
+    }
+}
+
 /** La letra con que parte Verbo. */
 const val LETRA = "Aurora, luz de la mañana"
 
-data class Nota(val id: Int, val inicio: Float, val altura: Int, val largo: Float, val fuerza: Float, val elegida: Boolean = false)
+data class Nota(val id: Int, val inicio: Float, val altura: Int, val largo: Float, val fuerza: Float, val elegida: Boolean = false,
+    /** Probabilidad de que suene en cada vuelta: 1 es siempre. */
+    val suerte: Float = 1f)
+
+/** Cuántos números lleva cada nota al motor: inicio, largo, altura, fuerza y probabilidad. */
+const val POR_NOTA = 5
 
 /** Un punto de automatización: desde ese paso, ese valor. */
 data class Punto(val paso: Float, val valor: Float)
@@ -400,7 +414,7 @@ data class Proyecto(
             while (d < c.fin) {
                 pt.visibles.forEachIndexed { i, n ->
                     val t = d * k + n.inicio
-                    if (t >= c.inicio * k && t < c.fin * k) { l += t; l += minOf(n.largo, total - t); l += n.altura.toFloat(); l += n.fuerza; if (dicen != null) silabas?.add(dicen[i]) }
+                    if (t >= c.inicio * k && t < c.fin * k) { l += t; l += minOf(n.largo, total - t); l += n.altura.toFloat(); l += n.fuerza; l += n.suerte; if (dicen != null) silabas?.add(dicen[i]) }
                 }
                 d += pt.compases
             }

@@ -132,7 +132,7 @@ fun revisar(e: Estudio, m: MotorFalso) {
         for (i in 0 until PARAMS) if (i != Ca.MUDO) assertEquals(q.valores[i], m.params[s][i], "pista $s parámetro $i")
         assertEquals(if (if (solo) !q.solo else q.mudo) 1f else 0f, m.params[s][Ca.MUDO], "mudo $s")
         if (e.p.cancion) { assertEquals(e.p.corrido(q).toList(), m.notas[s].toList()); assertEquals(maxOf(1, e.p.compases) * e.p.porCompas, m.pasos[s]) }
-        else { assertEquals(q.patron.pasos, m.pasos[s]); assertEquals(q.patron.visibles.size * 4, m.notas[s].size) }
+        else { assertEquals(q.patron.pasos, m.pasos[s]); assertEquals(q.patron.visibles.size * POR_NOTA, m.notas[s].size) }
         if (e.p.cancion) assertEquals(e.p.corridoPuntos(q).toList(), m.puntos[s].toList())
     }
     e.p.pistas.forEach { q -> assertEquals(if (q.esBateria) 0xFFF else e.p.mascara, m.escalas[q.id], "escala ${q.id}"); assertEquals(e.p.porCompas, q.porCompas); q.patrones.values.forEach { assertEquals(e.p.porCompas, it.porCompas) } }
@@ -173,7 +173,7 @@ class EstudioTest {
         val total = kotlin.math.ceil(14 * 240.0 / 124 * 48000).toInt() + 3 * 48000; assertEquals(44 + total * 4, s.bytes.size); assertNull(e.avance)
         assertTrue(s.bytes[100_000 + 45].toInt() in 63..64); assertTrue(s.bytes.takeLast(2)[1].toInt() in -1..0)
         e.formato = 1; e.entregar(false); val r = assertNotNull(Midi.leer(s.bytes, "x.mid", e::id)); assertEquals(14, r.proyecto.compases); assertEquals(124, r.proyecto.tempo); assertEquals(4, r.proyecto.pistas.size); assertTrue(r.avisos.isEmpty())
-        val a = e.p.corrido(e.p.pistas[3]).toList().chunked(4).sortedWith(compareBy({ it[0] }, { it[2] })); val b = r.proyecto.corrido(r.proyecto.pistas[3]).toList().chunked(4).sortedWith(compareBy({ it[0] }, { it[2] }))
+        val a = e.p.corrido(e.p.pistas[3]).toList().chunked(POR_NOTA).sortedWith(compareBy({ it[0] }, { it[2] })); val b = r.proyecto.corrido(r.proyecto.pistas[3]).toList().chunked(POR_NOTA).sortedWith(compareBy({ it[0] }, { it[2] }))
         assertEquals(a.size, b.size); a.zip(b).forEach { (x, y) -> assertEquals(x[0], y[0], .02f); assertEquals(x[1], y[1], .05f); assertEquals(x[2], y[2]); assertEquals(x[3], y[3], .01f) }
         e.queExportar = 1; val antes = s.exportado; e.entregar(false); assertTrue(s.exportado === antes); e.queExportar = 2; e.nuevo(); e.entregar(false); assertEquals("Sin nombre.mid", s.exportado!!.first)
         e.formato = 2; e.entregar(true); assertNotNull(Archivos.cancion(s.exportado!!.second, e::id))
@@ -329,13 +329,13 @@ class MidiTest {
         assertEquals(listOf("Bajo", "Piano", "Batería"), p.pistas.map { it.nombre }); assertTrue(p.pistas.all { it.tipo == Tipo.CINTA }); assertEquals(listOf("bajo", "piano", "bateria"), p.pistas.map { it.grabaciones?.instrumento })
         // Los dos trozos de cuatro compases son iguales: un patrón y un solo clip.
         p.pistas.forEach { assertEquals(1, it.patrones.size); assertEquals(8, it.clips.single().largo) }
-        val b = p.corrido(p.pistas[0]); assertEquals(16 * 4, b.size); assertEquals(listOf(0f, 8f, 16f, 24f), (0 until 4).map { b[it * 4] }); assertEquals(40f, b[2]); assertTrue(b[1] in 7.9f..8f)
+        val b = p.corrido(p.pistas[0]); assertEquals(16 * POR_NOTA, b.size); assertEquals(listOf(0f, 8f, 16f, 24f), (0 until 4).map { b[it * POR_NOTA] }); assertEquals(40f, b[2]); assertTrue(b[1] in 7.9f..8f)
         val a = p.corrido(p.pistas[1]); assertEquals(listOf(0f, 16f, 60f), a.take(3)); assertEquals(80 / 127f, a[3], .001f); assertEquals(1f, p.pistas[1].valores[Ca.LADO])
         assertTrue(p.pistas[1].valores[Ca.VOLUMEN] < p.pistas[0].valores[Ca.VOLUMEN])
     }
     @Test fun tresillosIgualesCompartenPatron() {
         val c = ArrayList<Int>(); repeat(40 * 12) { c += v(if (it == 0) 0 else 57) + listOf(0x90, 60 + it % 12, 90) + v(103) + listOf(60 + it % 12, 0) }
-        val q = assertNotNull(Midi.leer(archivo(0, 480, c + fin), "x", ::id)).proyecto; assertEquals(40, q.compases); assertEquals(1, q.pistas[0].patrones.size); assertEquals(1, q.pistas[0].clips.size); assertEquals(480 * 4, q.corrido(q.pistas[0]).size)
+        val q = assertNotNull(Midi.leer(archivo(0, 480, c + fin), "x", ::id)).proyecto; assertEquals(40, q.compases); assertEquals(1, q.pistas[0].patrones.size); assertEquals(1, q.pistas[0].clips.size); assertEquals(480 * POR_NOTA, q.corrido(q.pistas[0]).size)
     }
     @Test fun pedalTempoYSilencioInicial() {
         // Formato 1: tempo en la pista 0; en la 1, dos compases vacíos y una nota sostenida por el pedal.
@@ -351,12 +351,12 @@ class MidiTest {
         var r = 99; repeat(3000) { val b = bueno.copyOf(); repeat(4) { r = r * 1103515245 + 12345; b[14 + ((r ushr 8) % (b.size - 14))] = (r ushr 16).toByte() }; Midi.leer(b, "x", ::id) }
         val riff = ("RIFF".map { it.code } + listOf(0, 0, 0, 0) + "RMIDdata".map { it.code } + listOf(0, 0, 0, 0)).map { it.toByte() }.toByteArray() + bueno; assertNotNull(Midi.leer(riff, "x", ::id))
         // Nota sin soltar y división SMPTE (25 cuadros, 40 tics: un milisegundo por tic).
-        val s = assertNotNull(Midi.leer(archivo(0, 0xE728, listOf(0, 0x90, 60, 100) + v(1000) + listOf(0x90, 62, 100) + v(500) + fin.drop(1)), "x", ::id)).proyecto; val x = s.corrido(s.pistas[0]); assertEquals(8f, x[4]); assertEquals(120, s.tempo)
+        val s = assertNotNull(Midi.leer(archivo(0, 0xE728, listOf(0, 0x90, 60, 100) + v(1000) + listOf(0x90, 62, 100) + v(500) + fin.drop(1)), "x", ::id)).proyecto; val x = s.corrido(s.pistas[0]); assertEquals(8f, x[POR_NOTA]); assertEquals(120, s.tempo)
     }
     @Test fun muchasPistasYMuyLarga() {
         val p = (0 until 20).map { k -> listOf(0, 0x90 + k % 9, 40 + k, 100) + v(96) + listOf(40 + k, 0) + fin }.toTypedArray()
-        val r = assertNotNull(Midi.leer(archivo(1, 96, *p), "x", ::id)); assertTrue(r.proyecto.pistas.size in 9..PISTAS); assertEquals(20 * 4, r.proyecto.pistas.sumOf { q -> r.proyecto.corrido(q).size })
+        val r = assertNotNull(Midi.leer(archivo(1, 96, *p), "x", ::id)); assertTrue(r.proyecto.pistas.size in 9..PISTAS); assertEquals(20 * POR_NOTA, r.proyecto.pistas.sumOf { q -> r.proyecto.corrido(q).size })
         val largo = (0 until 600).flatMap { listOf(0, 0x90, 30 + it % 90, 100) + v(96 * 4) + listOf(30 + it % 90, 0) } + fin
-        val q = assertNotNull(Midi.leer(archivo(0, 96, largo), "x", ::id)); assertEquals(512, q.proyecto.compases); assertTrue(q.avisos.isNotEmpty()); assertEquals(512 * 4, q.proyecto.corrido(q.proyecto.pistas[0]).size)
+        val q = assertNotNull(Midi.leer(archivo(0, 96, largo), "x", ::id)); assertEquals(512, q.proyecto.compases); assertTrue(q.avisos.isNotEmpty()); assertEquals(512 * POR_NOTA, q.proyecto.corrido(q.proyecto.pistas[0]).size)
     }
 }
